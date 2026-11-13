@@ -9,6 +9,7 @@ dist/
 build/
 packages/backend/client/
 packages/backend/assets.js
+packages/backend/migrations-bundle.js
 packages/backend/google-client.generated.json
 packages/backend/dmmarket-app
 packages/backend/dmmarket-app.exe

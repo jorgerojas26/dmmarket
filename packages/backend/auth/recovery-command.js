@@ -48,6 +48,7 @@ async function runAccessCommand(mode, args) {
     throw new Error("Usa una terminal interactiva; no se entregan credenciales a logs o redirecciones.");
   const options = parseOptions(args);
   return withStoppedWeb(async (db) => {
+    await require("../seeds/001_default_roles").seed(db);
     const accounts = await require("./accounts").createAccountService({ db });
     const result = await accounts.recoverLocally({ mode, ...options });
     process.stdout.write(
@@ -74,6 +75,7 @@ async function withStoppedWeb(work) {
   let db;
   try {
     db = require("knex")(require("../knexfile"));
+    await require("../migrate").runEmbeddedMigrations();
     return await work(db);
   } catch (error) {
     if (error.sql || error.sqlMessage || error.code?.startsWith("ER_")) {

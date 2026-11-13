@@ -258,9 +258,8 @@ exports.up = async (db) => {
     const control = await transaction("dmmarket_auth_control").where("id", 1).forUpdate().first();
     if (!control) throw new Error("Falta el control transaccional de acceso.");
     if (Number(control.operational_roles) === 1) return;
-    const existingRoles = Number((await transaction("dmmarket_auth_roles").count("* as total").first()).total);
     const existingUsers = Number((await transaction("dmmarket_auth_users").count("* as total").first()).total);
-    if (!existingRoles && !existingUsers) {
+    if (!existingUsers) {
       await transaction("dmmarket_auth_control").where("id", 1).update({ operational_roles: 1 });
       return;
     }

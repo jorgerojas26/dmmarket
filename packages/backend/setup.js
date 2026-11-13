@@ -173,7 +173,7 @@ function createSetupApp({
       preparedFingerprint = fingerprint;
       const settings = firewallSettings(input, configuration);
       await checkPort(configuration, existing, installed);
-      await prepareSchema(configuration, { firstInstallation: !installed });
+      await prepareSchema(configuration);
       installStartedAt = Date.now();
       await install(configuration);
       applied = configuration;
@@ -234,12 +234,12 @@ function createSetupApp({
       certificateAvailable: Boolean(ca),
       certificateFingerprint: ca?.fingerprint || null,
       bootstrapInstructions: identity.initialSetupPending
-        ? "Abre DMMarket por HTTPS desde el propio servidor para crear el primer administrador. No necesitas un código de activación ni una terminal."
+        ? "Abre DMMarket por HTTPS y crea el primer administrador desde el navegador. No necesitas un código de activación ni una terminal."
         : identity.firstAdministratorRequired === false
           ? identity.administratorReady
             ? "El administrador inicial ya está configurado. Abre DMMarket para iniciar sesión."
             : "Ya existe una cuenta. Abre DMMarket e inicia sesión para completar los pasos pendientes; no necesitas crear otro administrador."
-          : "Desde una terminal administrativa en la carpeta permanente: detén el servicio de DMMarket, ejecuta el binario con --bootstrap-access --username admin-acceso --display-name Administrador --reason Inicializacion y vuelve a iniciar el servicio. La contraseña temporal sólo se entrega en esa terminal; cambia la contraseña desde el acceso HTTPS. Si ya existe una cuenta temporal, completa ese acceso en lugar de crear otra.",
+          : "La base no tiene cuentas y la creación inicial ya se cerró. Desde una terminal administrativa en la carpeta permanente, con el servicio detenido, ejecuta el binario con --bootstrap-access --username admin-acceso --display-name Administrador --reason Recuperacion y vuelve a iniciar el servicio. La contraseña temporal sólo se entrega en esa terminal.",
       startupError,
       urls,
       warnings: webEnabled(applied)
@@ -247,7 +247,7 @@ function createSetupApp({
             ...warnings,
             "El acceso requiere HTTPS confiable. Configura DNS e instala la CA pública de DMMarket en cada equipo autorizado; no ignores advertencias de certificado. La comprobación local no verifica el DNS o la confianza de otras máquinas.",
           ]
-        : warnings,
+        : [...warnings, "El acceso no está cifrado: úsalo solo en una red local de confianza."],
       dnsRecords,
       directory,
       diagnostic: webEnabled(applied)

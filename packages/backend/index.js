@@ -38,7 +38,7 @@ const { driveBackupService } = require("./drive-backups");
 const { bcvRateService } = require("./bcv");
 
 let authRuntime = null;
-const { createAuthRuntime, validateAuthConfig } = require("./auth/runtime");
+const { createAuthRuntime, validateAuthConfig, ensureAccessConfiguration } = require("./auth/runtime");
 const { trustLocalProxy, authErrorHandler } = require("./auth/http-security");
 const { createBusinessRouter } = require("./routes");
 app.set("trust proxy", trustLocalProxy);
@@ -138,12 +138,13 @@ if (require.main === module) {
   bootstrap().catch(failStartup);
 }
 
-// En el binario compilado: limpieza de arranque, migraciones pendientes (si una falla, no se levanta
-// el server con la DB medio migrada), y después el server. En dev estos pasos no hacen nada.
+// En el binario compilado: limpieza de arranque, claves de acceso si la .env aún no las tiene,
+// migraciones pendientes (si una falla, no se levanta el server con la DB medio migrada), y después el server.
 async function bootstrap() {
   const options = serverOptions();
-  validateAuthConfig(process.env);
   cleanupStartup();
+  if (IS_STANDALONE) await ensureAccessConfiguration();
+  validateAuthConfig(process.env);
   await runEmbeddedMigrations();
   await initializeAuth();
   const server = await startServer(app, options, () => {

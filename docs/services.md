@@ -2,13 +2,20 @@
 
 La instalación de servidor es la opción recomendada en Ubuntu, Windows y macOS. Se hace una sola vez con permisos de administrador. Después, DMMarket arranca al encender la máquina, sin que nadie inicie sesión, y vuelve a arrancar si el proceso termina. No abre un navegador ni espera interacción en consola.
 
-La instalación básica registra únicamente el servicio de DMMarket y usa acceso directo. No requiere Caddy, un dominio ni DNS. **Configuración de dominio local** y cambios de firewall son opciones adicionales, deshabilitadas por defecto en instalaciones nuevas. Se pueden configurar más adelante desde el mismo asistente; al reinstalar se conserva un dominio previamente habilitado para revisarlo antes de confirmar. Sin autorización explícita no se modifican reglas de firewall; las reglas existentes no se eliminan.
+El servicio admite dos modos de acceso, se elige en el `.env` con `WEB_MODE`:
+
+| Modo | Cómo se accede | Cuándo usarlo |
+| --- | --- | --- |
+| `direct` | `http://IP-DEL-SERVIDOR:8000`, sin cifrar | Red local de confianza, sin DNS ni certificados. Es el modo de las instalaciones anteriores. |
+| `caddy` | `https://nombre.interno`, con Caddy y certificado propio | Recomendado: tráfico cifrado y origen fijo. Requiere nombre DNS y confiar en la CA de DMMarket en cada equipo. |
+
+El instalador del ZIP configura `caddy`. Una instalación existente en `direct` sigue funcionando y se actualiza desde la propia aplicación sin tocar el `.env`; para pasar a HTTPS se ejecuta el asistente en una ventana de mantenimiento. Ambos modos comparten cuentas, sesiones, CSRF, límites de intentos y auditoría: lo único que cambia es el cifrado del transporte. En `direct` la contraseña y la cookie de sesión viajan sin cifrar por la red local; no lo uses en redes compartidas con equipos que no controlas. Los cambios de firewall son opcionales y deshabilitados por defecto en instalaciones nuevas. Sin autorización explícita no se modifican reglas de firewall; las reglas existentes no se eliminan.
 
 El ejecutable incluye aplicación, interfaz web y runtime: el servidor no necesita Node.js ni Bun. MySQL debe estar disponible por separado; no se instala con DMMarket. Si la base de datos no está lista al arrancar, el supervisor reintenta el inicio. Respaldar la base de datos antes de instalar o actualizar: al iniciar solo se aplican las migraciones de tablas propias de DMMarket. Los índices y triggers de las tablas compartidas se administran por separado, con autorización y ventana de mantenimiento; consulta la [política de cambios compartidos](adr/0003-esquema-compartido-y-migraciones.md).
 
 ## Instalación recomendada: asistente gráfico
 
-Descargar el ZIP `DMMarket-<versión>-linux.zip`, `DMMarket-<versión>-windows.zip` o `DMMarket-<versión>-macos.zip` desde [Releases](https://github.com/jorgerojas26/dmmarket/releases) y extraer todos sus archivos. Cada ZIP incluye ejecutable, hash de verificación, instrucciones, un lanzador **Instalar** y Caddy con su licencia. Caddy es opcional: el acceso directo sigue disponible. No se descarga software durante la instalación.
+Descargar el ZIP `DMMarket-<versión>-linux.zip`, `DMMarket-<versión>-windows.zip` o `DMMarket-<versión>-macos.zip` desde [Releases](https://github.com/jorgerojas26/dmmarket/releases) y extraer todos sus archivos. Cada ZIP incluye ejecutable, hash de verificación, instrucciones, un lanzador **Instalar** y Caddy con su licencia. El asistente instala el acceso HTTPS con nombre DNS; el acceso directo por HTTP se conserva solo en instalaciones que ya lo usaban. No se descarga software durante la instalación.
 
 | Plataforma | Cómo abrir el asistente |
 | --- | --- |
@@ -23,9 +30,9 @@ El lanzador verifica el hash del ejecutable, pide los permisos de administrador 
 1. **Bienvenida:** detecta configuración existente y explica qué se va a instalar.
 2. **Base de datos:** servidor, puerto, base, usuario y contraseña de MySQL. Si hay contraseña guardada, puede reutilizarse sin mostrarla ni enviarla al navegador.
 3. **Comprobación:** conecta con MySQL y verifica las tablas principales, sin escrituras ni migraciones. Si falla, explica cómo corregir los datos.
-4. **Acceso:** acceso directo (red local o solo este servidor, puerto fijo), disponible sin configurar extras. El apartado **Configuración adicional (opcional)** permite habilitar **Configuración de dominio local** y autorizar cambios de firewall por separado; ninguna de estas opciones se activa automáticamente en una instalación nueva. Las reglas automáticas se restringen a una red privada indicada; en Ubuntu usan UFW sin activarlo ni cambiar SSH, y en Windows se limitan a perfiles privado/dominio. Otros firewalls y macOS requieren revisión manual.
+4. **Acceso:** nombre DNS del servicio, por ejemplo `reportes.solser.internal`, y puerto HTTPS (443 por omisión). El asistente registra Caddy delante de DMMarket, que queda escuchando solo en `127.0.0.1`. El apartado **Configuración adicional (opcional)** permite autorizar cambios de firewall; no se activa automáticamente en una instalación nueva. Las reglas automáticas se restringen a una red privada indicada; en Ubuntu usan UFW sin activarlo ni cambiar SSH, y en Windows se limitan a perfiles privado/dominio. Otros firewalls y macOS requieren revisión manual.
 5. **Confirmación:** muestra el resumen sin contraseña y exige confirmar respaldo e instalación. Solo entonces guarda la configuración y registra el servicio.
-6. **Resultado:** espera hasta 45 segundos para comprobar que la aplicación responde como servicio —a través de Caddy si fue seleccionado—, muestra la dirección de acceso y las advertencias. Para Caddy también muestra los registros DNS sugeridos; no afirma que el nombre ya funciona en las otras máquinas. Si aún no responde, no muestra un éxito falso: permite volver a comprobar y ofrece el comando de diagnóstico.
+6. **Resultado:** espera hasta 45 segundos para comprobar que la aplicación responde como servicio a través de Caddy, muestra la dirección HTTPS y las advertencias. También muestra los registros DNS sugeridos y el certificado público de la CA para instalarlo en los equipos; no afirma que el nombre ya funciona en las otras máquinas. Si aún no responde, no muestra un éxito falso: permite volver a comprobar y ofrece el comando de diagnóstico.
 
 El asistente permite corregir la configuración y reinstalar. Conserva los valores anteriores como punto de partida, pero actualiza explícitamente los campos confirmados y mantiene las otras variables del `.env`. El comando manual `--install-service`, en cambio, sigue conservando el `.env` permanente sin sobrescribirlo.
 
@@ -64,9 +71,16 @@ DATABASE_PORT=3306
 DATABASE_USER=dmmarket
 DATABASE_PASSWORD=tu-clave
 DATABASE_NAME=tu-base
-HOST=0.0.0.0
+HOST=127.0.0.1
 PORT=8000
+WEB_MODE=caddy
+WEB_HOSTNAME=reportes.solser.internal
+AUTH_PUBLIC_ORIGIN=https://reportes.solser.internal
 ```
+
+Las claves `AUTH_SESSION_SECRET` y `AUTH_MFA_KEY` no se escriben a mano: el binario las genera una sola vez al primer arranque y las guarda en la misma `.env` con permisos restringidos. Si la base ya tiene cuentas y esas claves faltan, el arranque se detiene para no invalidar los autenticadores MFA existentes; en ese caso hay que restaurar las claves originales.
+
+Para acceso directo por HTTP en la red local, el bloque de acceso es `HOST=0.0.0.0`, `PORT=8000` y `WEB_MODE=direct`, sin `WEB_HOSTNAME` ni `AUTH_PUBLIC_ORIGIN`; ver [acceso directo por HTTP](#acceso-directo-por-http-red-local).
 
 3. Ejecutar la instalación desde esa carpeta. El instalador copia el ejecutable y `.env` a una ubicación permanente y registra el arranque automático. No mover la carpeta permanente ni lanzar otra copia del programa.
 
@@ -172,37 +186,53 @@ sudo "/Library/Application Support/DMMarket/dmmarket-app" --uninstall-service
 
 ## Acceso desde otras máquinas
 
-Abrir `http://IP-DEL-SERVIDOR:8000`. Por ejemplo: `http://192.168.1.50:8000`.
+Con `WEB_MODE=caddy`, abrir `https://reportes.solser.internal` (sin puerto si se usó 443). Con `WEB_MODE=direct`, abrir `http://IP-DEL-SERVIDOR:8000`.
 
 - Reservar una IP fija para el servidor en el router o configurar una IP estática.
-- Permitir el puerto TCP elegido **solo desde la red local de confianza** en el firewall. El asistente puede agregar una regla privada si lo confirmas; el comando manual `--install-service` no cambia el firewall.
+- En modo `caddy`, instalar el certificado público de la CA de DMMarket en cada equipo autorizado. El asistente lo descarga desde **Resultado → Descargar certificado** o con la opción de confianza del propio servidor; también se puede copiar a mano. No ignorar las advertencias del navegador. En modo `direct` no hay certificados que instalar.
+- Permitir el puerto en uso **solo desde la red local de confianza** en el firewall: 443 en modo `caddy`, 8000 en modo `direct`. El asistente puede agregar una regla privada para HTTPS si lo confirmas; el comando manual `--install-service` no cambia el firewall.
 - Ejemplo Ubuntu con UFW, reemplazando el rango por el de tu negocio:
 
 ```sh
-sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp
+sudo ufw allow from 192.168.1.0/24 to any port 443 proto tcp
 ```
 
 - En Windows, configurar una regla entrante TCP para ese puerto en el perfil privado, restringiendo las IP remotas a la red local.
 - Las reglas opcionales de firewall no se eliminan al quitar el servicio. En UFW, una reinstalación que cambie puerto o red tampoco borra reglas anteriores; revisar y eliminar manualmente las que ya no se necesiten. En Windows se reemplaza la regla propia `DMMarket-LAN`.
-- No configurar redirección de puertos en el router ni exponer directamente DMMarket en Internet. La aplicación no ofrece autenticación ni HTTPS para acceso público.
-- Para limitar el acceso a la propia máquina, usar `HOST=127.0.0.1`.
+- No configurar redirección de puertos en el router ni exponer DMMarket en Internet. El acceso está autenticado con cuentas propias y MFA opcional, pero no se ha diseñado para ser público.
+- DMMarket escucha siempre en `127.0.0.1`; el único acceso es a través de Caddy.
 
-## Configuración de dominio local (opcional)
+## Acceso directo por HTTP (red local)
 
-Esta opción sirve para una LAN de confianza. Usa **HTTP sin cifrado**, no configura certificados y no agrega autenticación. El proxy no vuelve seguro el acceso desde Internet.
+Es el modo de las instalaciones anteriores. El `.env` permanente queda así:
+
+```dotenv
+HOST=0.0.0.0
+PORT=8000
+WEB_MODE=direct
+```
+
+Sin `AUTH_PUBLIC_ORIGIN`, sin Caddy y sin certificados. El binario genera las claves de acceso en el primer arranque y el servicio escucha directamente en el puerto indicado. Si vienes de una versión anterior con este modo, **no hay que tocar el `.env`**: la actualización lo conserva y solo añade el login.
+
+Cuentas, sesiones, CSRF, límites de intentos y auditoría funcionan igual que en modo `caddy`; lo único que cambia es que el transporte no está cifrado. En una red local de confianza eso mantiene fuera a quien no tenga una cuenta, pero alguien con acceso a la red podría capturar una contraseña al iniciar sesión. Recomendaciones mientras uses este modo: restringe el puerto al rango privado en el firewall, no lo uses en redes con invitados o equipos que no controlas, activa MFA en las cuentas de acceso y ejecuta el asistente para pasar a HTTPS cuando puedas coordinar el DNS y el certificado.
+
+Para volver de `caddy` a `direct`, cambiar esas tres líneas del `.env` y ejecutar `--install-service`. El asistente no ofrece este modo porque recomienda HTTPS.
+
+## Acceso HTTPS con dominio local (recomendado)
+
+El asistente instala Caddy delante de DMMarket y emite un certificado interno. No hay HTTP sin cifrar en este modo, y el backend no se publica: queda en `127.0.0.1`.
 
 En el paso **Acceso** del asistente:
 
-1. Abrir **Configuración adicional (opcional)** y elegir **Configuración de dominio local**. Esta opción instala Caddy para ofrecer acceso HTTP mediante el dominio; no es necesaria para el servicio básico.
-2. Indicar un nombre, por ejemplo `reportes.solser.internal`. Usar `.internal` o un subdominio de un dominio propio; evitar dominios ajenos y `.local`, reservado para mDNS. No incluir esquema, puerto ni ruta.
-3. Mantener `8000` como puerto interno, o elegir otro puerto no privilegiado. DMMarket escuchará en `127.0.0.1`, no en todas las interfaces.
-4. Si se autoriza una regla de firewall, se abre **TCP 80**, no el puerto interno, y solo desde la red privada indicada. En macOS se revisa manualmente.
-5. Confirmar y esperar la comprobación a través del proxy.
+1. Indicar un nombre, por ejemplo `reportes.solser.internal`. Usar `.internal` o un subdominio de un dominio propio; evitar dominios ajenos y `.local`, reservado para mDNS. No incluir esquema, puerto ni ruta.
+2. Mantener `443` como puerto HTTPS, o elegir otro puerto superior a 1024. DMMarket escuchará en `127.0.0.1` y Caddy publicará el nombre.
+3. Si se autoriza una regla de firewall, se abre **TCP 443**, no el puerto interno, y solo desde la red privada indicada. En macOS se revisa manualmente.
+4. Confirmar y esperar la comprobación a través del proxy.
 
-El asistente comprueba los puertos; la instalación verifica el ejecutable de Caddy contra un SHA-256 fijado en el programa y valida la configuración. Estas comprobaciones se hacen antes de detener el servicio anterior. Si el puerto 80 pertenece a otro servidor web, no lo detiene ni lo reemplaza: hay que resolver el conflicto o continuar con acceso directo.
+El asistente comprueba los puertos; la instalación verifica el ejecutable de Caddy contra un SHA-256 fijado en el programa y valida la configuración. Estas comprobaciones se hacen antes de detener el servicio anterior. Si el puerto 443 pertenece a otro servidor web, no lo detiene ni lo reemplaza: hay que resolver el conflicto antes de instalar.
 
 ```text
-Navegador → servidor:80 (Caddy) → 127.0.0.1:8000 (DMMarket)
+Navegador → servidor:443 (Caddy, TLS interno) → 127.0.0.1:8000 (DMMarket)
 ```
 
 El proxy atiende el nombre elegido; la IP por sí sola no es una URL alternativa en este modo. La comprobación local usa ese nombre en la cabecera Host y verifica la respuesta de DMMarket, sin depender de que el DNS ya esté configurado.
@@ -220,7 +250,7 @@ reportes.solser.internal → 192.168.1.50
 
 - Configurar DHCP para anunciar ese DNS a los equipos y renovar sus concesiones. No anunciar un DNS público como alternativo para este nombre interno.
 - Si aparecen varias interfaces privadas en el asistente, elegir la IP de la LAN correcta, no crear automáticamente todos los registros sugeridos.
-- Desde otra computadora, ejecutar `nslookup reportes.solser.internal` y abrir **`http://reportes.solser.internal`**. Usar HTTP explícitamente si el navegador intenta HTTPS.
+- Desde otra computadora, ejecutar `nslookup reportes.solser.internal` y abrir **`https://reportes.solser.internal`** con la CA de DMMarket instalada.
 - No redirigir puertos del router hacia Internet.
 
 ### Archivos, arranque y mantenimiento
@@ -231,11 +261,11 @@ reportes.solser.internal → 192.168.1.50
 | Windows | `%ProgramData%\\DMMarket-web` | Servicio nativo `DMMarket-Web` |
 | macOS | `/Library/Application Support/DMMarket-web` | LaunchDaemon `com.dmmarket.web` |
 
-La configuración generada se llama `Caddyfile`. La API de administración de Caddy y HTTPS automático están deshabilitados. Los logs de Caddy quedan en `logs/caddy.log`, con rotación de 10 MiB y hasta tres archivos anteriores.
+La configuración generada se llama `Caddyfile`. La API de administración de Caddy está deshabilitada y el TLS es interno: Caddy emite su propia CA y el certificado del nombre, sin Internet ni Let's Encrypt. Los logs de Caddy quedan en `logs/caddy.log`, con rotación de 10 MiB y hasta tres archivos anteriores.
 
-En Ubuntu corre como `dmmarket`, con únicamente la capacidad de enlazar puertos privilegiados. En Windows corre como LOCAL SERVICE. En macOS el proxy corre como root para enlazar el puerto 80, pero su ejecutable y configuración quedan en una carpeta separada, propiedad de root; DMMarket sigue ejecutándose como el usuario habitual. El instalador no reutiliza un Caddy/Nginx ajeno ni su configuración.
+En Ubuntu corre como `dmmarket`, con únicamente la capacidad de enlazar puertos privilegiados. En Windows corre como LOCAL SERVICE. En macOS el proxy corre como root para enlazar el puerto 443, pero su ejecutable y configuración quedan en una carpeta separada, propiedad de root; DMMarket sigue ejecutándose como el usuario habitual. El instalador no reutiliza un Caddy/Nginx ajeno ni su configuración.
 
-Volver a ejecutar el asistente actualiza nuestro proxy y su configuración. Elegir acceso directo desregistra el arranque de nuestro proxy y conserva sus archivos. `--uninstall-service` también quita el arranque del proxy, sin borrar configuración ni logs. Las reglas anteriores de firewall pueden requerir limpieza manual, igual que en el modo directo.
+Volver a ejecutar el asistente actualiza nuestro proxy y su configuración. `--uninstall-service` también quita el arranque del proxy, sin borrar configuración ni logs. Las reglas anteriores de firewall pueden requerir limpieza manual.
 
 No editar manualmente el `Caddyfile` para cambios permanentes: el instalador lo regenera. Cambiar el nombre o el puerto interno desde el asistente para mantener sincronizados proxy, aplicación y configuración. Las actualizaciones desde la interfaz reemplazan solo el ejecutable de DMMarket; **Caddy se actualiza reinstalando desde un ZIP nuevo**.
 
@@ -246,6 +276,7 @@ HOST=127.0.0.1
 PORT=8000
 WEB_MODE=caddy
 WEB_HOSTNAME=reportes.solser.internal
+AUTH_PUBLIC_ORIGIN=https://reportes.solser.internal
 ```
 
 El ejecutable busca Caddy dentro de `web/<plataforma>-<arquitectura>/` junto al binario descargado, o en su instalación permanente si coincide con la versión fijada. Un binario individual descargado no incluye Caddy: para instalarlo o actualizarlo usar el ZIP completo.
@@ -271,13 +302,38 @@ Después de instalar, verificar acceso desde otra máquina y reiniciar físicame
 
 Las actualizaciones desde la interfaz descargan y verifican el nuevo binario. En modo servicio se coloca el reemplazo antes de salir; el supervisor vuelve a iniciar la misma ruta. No se crea una instancia independiente ni se modifica el registro de arranque automático.
 
+### Actualizar desde una versión sin acceso (1.16.0 o anterior)
+
+Esta versión añade cuentas, sesiones y su propio esquema en MySQL. El modo de acceso que ya tengas se conserva, así que en ambos casos la actualización se hace desde la propia aplicación o reemplazando el ejecutable; el primer arranque completa solo la configuración que falte y abre el alta del administrador en el navegador.
+
+| Acceso actual | Qué ocurre al actualizar |
+| --- | --- |
+| HTTP directo por IP y puerto (`WEB_MODE=direct`) | Se conserva el modo: misma URL y mismo puerto, ahora con login. Solo se generan las claves de acceso en la `.env`. |
+| HTTPS con Caddy y nombre DNS (`WEB_MODE=caddy`) | Se conserva el modo y se completa `AUTH_PUBLIC_ORIGIN` si faltaba. |
+
+Un servicio con `WEB_MODE=direct` **no** cambia a HTTPS durante una actualización: migrar a Caddy requiere instalar el ZIP y confiar en su CA en cada equipo, así que es una decisión aparte, en una ventana de mantenimiento. Mientras sigas en `direct`, el tráfico de la red local no está cifrado.
+
+Pasos en ambos casos:
+
+1. Respaldar MySQL, la configuración y las claves, y probar la restauración antes de tocar el servidor.
+2. Reservar la IP del servidor y crear el registro DNS del nombre elegido; comprobar la resolución desde otra máquina.
+3. Actualizar con **Actualizar** desde la interfaz o reemplazando el ejecutable. El arranque genera `AUTH_SESSION_SECRET` y `AUTH_MFA_KEY` si faltan (y `AUTH_PUBLIC_ORIGIN` en modo `caddy`), las guarda en la `.env` con permisos restringidos y prepara el esquema propio. La primera preparación puede tardar varios minutos y no toca índices ni triggers de las tablas del negocio.
+4. Abrir la dirección de acceso (la misma de antes) e instalar el certificado de la CA en cada equipo si usas `caddy`. Mientras no exista ninguna cuenta, la aplicación muestra el formulario para crear el primer administrador, como el instalador de WordPress: nombre, usuario, contraseña y confirmación. Se crea como Superusuario y entra directamente, sin MFA obligatorio ni cambio de contraseña forzado.
+5. Revisar los siete roles base creados (Superusuario, Administrador, Consultor, Cobranza, Vendedor, Anulación de abonos y Cierre de deudas) y crear el resto de cuentas. MFA es opcional por cuenta.
+
+Quien abra la dirección antes que tú puede crear ese primer administrador: hazlo en cuanto termine la actualización y no dejes la instalación sin cuentas durante horas. Si el formulario ya no aparece y no hay cuentas, el acceso se cerró por seguridad y solo se recupera desde el servidor con `--bootstrap-access`, que exige permisos de administrador, terminal interactiva, el servicio detenido y entrega una contraseña temporal de un solo uso.
+
+Reinstalar desde el asistente no restablece los roles base que ya se hayan editado, y repetir el arranque no duplica tablas ni migraciones. Si ya hay cuentas y faltan las claves, el arranque se detiene para no invalidar los autenticadores MFA existentes: hay que restaurar las claves originales.
+
+La edición de porcentajes de comisión depende además de un cambio manual autorizado en `vendedor_comisiones` (motor InnoDB, `comision` como `DECIMAL(7,4)` y unicidad por vendedor y grupo). Mientras no se prepare, la pantalla muestra el aviso de comisiones no habilitadas, igual que la cartera. Es una tabla del negocio: se cambia en mantenimiento, con respaldo y autorización del responsable de la base.
+
 Hay una interrupción mientras reinicia y prepara sus tablas propias. La primera preparación puede tardar varios minutos; el asistente muestra un error de arranque real si se produce y espera hasta diez minutos antes de pedir una nueva comprobación. Esto no es alta disponibilidad: no se puede atender mientras el servidor está apagado, suspendido, sin red o con la base de datos caída. Desactivar la suspensión automática y, si MySQL es local, habilitar también su arranque automático.
 
 Al terminar la instalación, comprobar el estado y acceder desde otra máquina. Luego reiniciar físicamente el servidor y verificar que la misma URL vuelve a responder sin iniciar sesión.
 
 ### Actualizar Ubuntu por terminal sin abrir la aplicación
 
-Si DMMarket ya está instalado como `dmmarket.service`, puedes reemplazar solo su ejecutable, incluso si la versión anterior no consigue arrancar. No necesitas abrir el asistente, reinstalar el servicio ni tener Node.js o Bun en el servidor. Se conservan el `.env`, Docker, el acceso de red y Caddy.
+Si DMMarket ya está instalado como `dmmarket.service` y no cambia el esquema de acceso, puedes reemplazar solo su ejecutable, incluso si la versión anterior no consigue arrancar. No necesitas abrir el asistente, reinstalar el servicio ni tener Node.js o Bun en el servidor. Se conservan el `.env`, Docker, el acceso de red y Caddy. Reemplazar el ejecutable sirve también para llegar a una versión que introduce el acceso con cuentas, en cualquiera de los dos modos: el primer arranque completa la `.env` y crea el esquema propio.
 
 Antes de actualizar, detén el servicio, comprueba que no haya otra instancia usando la misma base y guarda un respaldo actualizado de MySQL. Una copia del ejecutable no sustituye el respaldo de la base de datos.
 

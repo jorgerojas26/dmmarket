@@ -106,14 +106,19 @@ test("Administrador no recibe técnicos, Consultor no recibe finanzas y Superusu
   expect(collection.privileged).toBe(true);
 });
 
-test("repetir seed restablece las definiciones seed y no revoca sesiones cuando no hay cambios", async () => {
+test("repetir seed respeta un rol personalizado y no revoca sesiones", async () => {
   await seed(environment.db);
   const rows = await roles();
   const id = rows.find((row) => row.name === "Administrador").id;
   await environment.db("dmmarket_auth_roles").where("id", id).update({ name: "Administrador personalizada" });
   await environment.db("dmmarket_auth_role_capabilities").where("role_id", id).delete();
+  await environment.db("dmmarket_auth_role_capabilities").insert({ role_id: id, capability: "settings.rates.read" });
   await seed(environment.db);
-  await matrix();
+  expect(await environment.db("dmmarket_auth_roles").where("id", id).first()).toEqual({
+    id,
+    name: "Administrador personalizada",
+  });
+  expect(await grants(id)).toEqual([{ capability: "settings.rates.read" }]);
   const before = await environment.db("dmmarket_auth_events").orderBy("id");
   await seed(environment.db);
   expect(await environment.db("dmmarket_auth_events").orderBy("id")).toEqual(before);

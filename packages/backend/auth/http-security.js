@@ -1,4 +1,5 @@
 const session = require("express-session");
+const { networkInterfaces } = require("node:os");
 const { randomBytes } = require("node:crypto");
 const NEXT_SESSION_ID = Symbol("nextSessionId");
 
@@ -23,20 +24,33 @@ const IDLE_SESSION_MS = 30 * 60 * 1000;
 const RECENT_AUTH_MS = 5 * 60 * 1000;
 const MFA_ENROLLMENT_MS = 30 * 60 * 1000;
 
-function canonicalOrigin(value) {
+function canonicalOrigin(value, protocols = ["https:"]) {
   let url;
   try {
     url = new URL(value);
   } catch {
     throw new TypeError("El origen público de acceso no es válido.");
   }
-  if (url.protocol !== "https:" || url.origin !== value) {
+  if (!protocols.includes(url.protocol) || url.origin !== value) {
     throw new TypeError("El origen público debe ser HTTPS, sin ruta, credenciales ni barra final.");
   }
   return url;
 }
 
-function sessionOptions({ store, secret }) {
+function hostEntry(address, port) {
+  return address.includes(":") ? `[${address}]:${port}` : `${address}:${port}`;
+}
+
+function localHosts(port, hostname) {
+  const hosts = new Set([hostEntry("127.0.0.1", port), `localhost:${port}`, hostEntry("::1", port)]);
+  for (const entry of Object.values(networkInterfaces()).flat())
+    if (entry?.address && !entry.address.includes("%")) hosts.add(hostEntry(entry.address, port).toLowerCase());
+  if (hostname) hosts.add(`${String(hostname).trim().toLowerCase()}:${port}`);
+  if (Number(port) === 80) for (const host of [...hosts]) hosts.add(host.replace(/:80$/, ""));
+  return hosts;
+}
+
+function sessionOptions({ store, secret, security }) {
   if (!store || store instanceof session.MemoryStore || !(store instanceof session.Store)) {
     throw new TypeError("Se requiere un store persistente de express-session validado.");
   }
@@ -46,14 +60,14 @@ function sessionOptions({ store, secret }) {
     throw new TypeError("El secreto de sesión debe contener al menos 32 bytes aleatorios en Base64 canónico.");
   }
   return {
-    name: "__Host-dmmarket.sid",
+    name: security.cookieName,
     genid: (req) => req[NEXT_SESSION_ID] || newSessionId(),
     secret,
     store,
     resave: false,
     saveUninitialized: false,
     rolling: false,
-    cookie: { path: "/", httpOnly: true, secure: true, sameSite: "lax", maxAge: ABSOLUTE_SESSION_MS },
+    cookie: { ...security.cookieOptions, maxAge: ABSOLUTE_SESSION_MS },
   };
 }
 
@@ -61,18 +75,25 @@ function trustLocalProxy(address, hop) {
   return hop === 0 && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(address);
 }
 
-function createHttpSecurity(publicOrigin) {
-  const url = canonicalOrigin(publicOrigin);
+function createHttpSecurity(env) {
+  const encrypted = env.WEB_MODE === "caddy";
+  const url = encrypted ? canonicalOrigin(env.AUTH_PUBLIC_ORIGIN) : null;
+  const hosts = encrypted ? new Set([url.host]) : localHosts(env.PORT || 80, env.WEB_HOSTNAME);
   const csrf = csrfSync({ getTokenFromRequest: (req) => req.get("x-csrf-token"), size: 32 });
   const forbidden = (res) => res.status(403).json({ error: { message: "La solicitud de acceso no está autorizada." } });
   return Object.freeze({
+    encrypted,
+    cookieName: encrypted ? "__Host-dmmarket.sid" : "dmmarket.sid",
+    cookieOptions: { path: "/", httpOnly: true, secure: encrypted, sameSite: "lax" },
     transport(req, res, next) {
       res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" });
-      if (!req.secure || req.get("host")?.toLowerCase() !== url.host) return forbidden(res);
+      const host = String(req.get("host") || "").toLowerCase();
+      if (!hosts.has(host)) return forbidden(res);
+      if (encrypted && !req.secure) return forbidden(res);
       if (req.get("sec-fetch-site") === "cross-site") return forbidden(res);
-      if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.get("origin") !== url.origin) {
+      const origin = req.get("origin");
+      if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && origin !== `${encrypted ? "https" : "http"}://${host}`)
         return forbidden(res);
-      }
       next();
     },
     issueCsrfToken(req) {

@@ -59,6 +59,7 @@ test("reemplaza permisos seed anteriores sin compatibilidad y revoca sesiones un
 });
 
 test("restablece un seed modificado sin conservar su nombre ni sus permisos previos", async () => {
+  await environment.seedUser({ permissions: [] });
   const vendor = legacyRoles.find((role) => role.name === "Vendedor");
   await environment.db("dmmarket_auth_roles").insert({ id: vendor.id, name: "Vendedor personalizado" });
   await environment.db("dmmarket_auth_role_capabilities").where("role_id", vendor.id).delete();

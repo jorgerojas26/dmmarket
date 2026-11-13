@@ -23,7 +23,7 @@ sudo ./dmmarket-app-linux --install-service
 sudo systemctl status dmmarket.service
 ```
 
-The executable and configuration are copied to `/var/lib/dmmarket/`, and the process runs as the unprivileged `dmmarket` system account. The default LAN address is `http://SERVER-IP:8000`. Allow that port only from a trusted local network. See [the service installation guide](services.md) for Ubuntu, Windows, macOS, firewall configuration, logs, and removal.
+The executable and configuration are copied to `/var/lib/dmmarket/`, and the process runs as the unprivileged `dmmarket` system account. With `WEB_MODE=caddy` (what the installer configures) the service listens only on `127.0.0.1:8000` and access goes through the bundled Caddy over HTTPS at `https://YOUR-NAME` (port 443 by default); allow that port only from a trusted local network and install the local CA certificate on every authorized machine. With `WEB_MODE=direct` the service listens directly on the LAN port (8000) over plain HTTP, which is only appropriate for a trusted local network. See [the service installation guide](services.md) for both modes, Ubuntu, Windows, macOS, firewall configuration, logs, and removal.
 
 ## Download and prepare
 
@@ -56,7 +56,7 @@ sudo ./dmmarket-app-linux --install-service
 
 The installed service always uses `/var/lib/dmmarket/` as its working directory. Edit the `.env` there for later configuration changes, then run `sudo systemctl restart dmmarket.service`. Reinstalling preserves that file.
 
-The service does not open a browser. Use `http://SERVER-IP:8000` from another machine, or `http://localhost:8000` on the server. `HOST` and `PORT` can be configured in `.env` (defaults: `0.0.0.0` and `8000`). An occupied port causes startup to fail and retry, not to silently change the address.
+The service does not open a browser. Use `https://YOUR-NAME` from another machine, with the local CA certificate installed, or `http://SERVER-IP:8000` in `WEB_MODE=direct`. `WEB_MODE`, `HOST`, `WEB_HOSTNAME`, `AUTH_PUBLIC_ORIGIN` and `PORT` are configured in `.env` (internal port defaults to `8000`; `direct` needs no origin or certificates). The binary writes `AUTH_SESSION_SECRET` and `AUTH_MFA_KEY` once, on first start. An occupied port causes startup to fail and retry, not to silently change the address.
 
 Launching `./dmmarket-app-linux` without arguments still runs manually and attempts to open a browser using `xdg-open`. Do not run a manual instance alongside the installed service.
 

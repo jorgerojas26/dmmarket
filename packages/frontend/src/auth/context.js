@@ -11,15 +11,7 @@ import {
 } from './transport';
 
 const SESSION_TOLERANCE_MS = 60000;
-const SESSION_STAGES = new Set([
-    'anonymous',
-    'first-user',
-    'setup-required',
-    'password',
-    'mfa',
-    'mfa-enrollment',
-    'ready',
-]);
+const SESSION_STAGES = new Set(['anonymous', 'first-user', 'password', 'mfa', 'mfa-enrollment', 'ready']);
 
 function verifiedSession(data) {
     const authenticated = ['password', 'mfa', 'mfa-enrollment', 'ready'].includes(data?.stage);

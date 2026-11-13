@@ -1,6 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { hashPassword, createTemporaryPassword } = require("./passwords");
-const { isLocalSource, initialSetupState } = require("./initial-setup");
+const { initialSetupState } = require("./initial-setup");
 const { validateGrants } = require("./capabilities");
 const { requiresCommercialProfile, validateCommercialProfile } = require("./commercial-profile");
 const { createInitialAdministratorRole } = require("./initial-administrator");
@@ -133,18 +133,18 @@ async function createAccountService({ db, sessions, now = Date.now }) {
   }
 
   return Object.freeze({
-    initialState(source) {
-      return initialSetupState(db, source);
+    initialState() {
+      return initialSetupState(db);
     },
-    async createInitialUser({ username, displayName, password, confirmation }, source) {
-      if (!isLocalSource(source)) fail(403, "El primer administrador se crea desde el servidor.");
+    async createInitialUser({ username, displayName, password, confirmation }) {
       const names = accountNames(username, displayName);
       if (typeof password !== "string" || password !== confirmation) fail(400, "Las contraseñas no coinciden.");
       return db.transaction(async (connection) => {
         await lockAccessMutation(connection);
         const control = await connection("dmmarket_auth_control").where("id", 1).first("first_setup");
         const existing = Number((await connection("dmmarket_auth_users").count("* as total").first()).total);
-        if (control.first_setup !== "pending" || existing) fail(409, "La creación inicial ya no está disponible.");
+        if (!["new", "pending"].includes(control.first_setup) || existing)
+          fail(409, "La creación inicial ya no está disponible.");
         const passwordHash = await hashPassword(password);
         const id = randomUUID();
         await connection("dmmarket_auth_users").insert({

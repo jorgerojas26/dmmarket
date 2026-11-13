@@ -12,7 +12,7 @@ const payload = () => ({
   password: randomBytes(24).toString("base64url"),
 });
 async function initialize(env = environment) {
-  await prepareAccessSchema(env.configuration, { firstInstallation: true });
+  await prepareAccessSchema(env.configuration);
   const client = env.client();
   const session = await client.request("/api/auth/session");
   expect(session.body.stage).toBe("first-user");
@@ -49,12 +49,16 @@ beforeEach(async () => {
   await environment.db("dmmarket_auth_control").where("id", 1).update({ first_setup: "new" });
 });
 
-test("preparar tablas no habilita alta; únicamente primera instalación local abre el formulario", async () => {
+test("el alta web se abre mientras no exista ninguna cuenta y se cierra al crear el administrador", async () => {
   const client = environment.client();
-  expect((await client.request("/api/auth/session")).body.stage).toBe("anonymous");
-  expect((await create(client)).response.status).toBe(409);
+  expect((await client.request("/api/auth/session")).body.stage).toBe("first-user");
   await initialize();
-  expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("pending");
+  const created = await create(client);
+  expect(created.response.status).toBe(200);
+  const other = environment.client();
+  expect((await other.request("/api/auth/session")).body.stage).toBe("anonymous");
+  expect((await create(other)).response.status).toBe(409);
+  expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("closed");
 });
 
 test("Caddy reemplaza IP de cliente y no se puede seleccionar origen mediante cabeceras del navegador", async () => {
@@ -66,10 +70,10 @@ test("Caddy reemplaza IP de cliente y no se puede seleccionar origen mediante ca
   expect(status.body.stage).toBe("first-user");
 });
 
-test("proxy TLS que identifica cliente LAN impide alta incluso con cabeceras locales falsificadas", async () => {
+test("un equipo de la LAN crea el primer administrador sin depender de cabeceras de origen", async () => {
   const remote = await startEnvironment({ web: true, proxyClientAddress: "192.0.2.90" });
   try {
-    await prepareAccessSchema(remote.configuration, { firstInstallation: true });
+    await prepareAccessSchema(remote.configuration);
     const client = remote.client();
     expect(
       (
@@ -77,18 +81,15 @@ test("proxy TLS que identifica cliente LAN impide alta incluso con cabeceras loc
           headers: { "x-dmmarket-client-ip": "127.0.0.1", "x-forwarded-for": "127.0.0.1" },
         })
       ).body.stage,
-    ).toBe("setup-required");
+    ).toBe("first-user");
     const input = payload();
-    expect(
-      (
-        await client.request("/api/auth/first-user", {
-          method: "POST",
-          headers: { "x-dmmarket-client-ip": "127.0.0.1", "x-forwarded-for": "127.0.0.1" },
-          body: { ...input, confirmation: input.password },
-        })
-      ).status,
-    ).toBe(403);
-    expect(Number((await remote.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
+    const created = await client.request("/api/auth/first-user", {
+      method: "POST",
+      headers: { "x-dmmarket-client-ip": "127.0.0.1", "x-forwarded-for": "127.0.0.1" },
+      body: { ...input, confirmation: input.password },
+    });
+    expect(created.status).toBe(200);
+    expect(Number((await remote.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(1);
   } finally {
     await remote.close();
   }
@@ -141,7 +142,7 @@ test.each(["short", "mismatch", "invalid-user"])(
       (await client.request("/api/auth/first-user", { method: "POST", body: { ...input, confirmation } })).status,
     ).toBe(400);
     expect(Number((await environment.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
-    expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("pending");
+    expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("new");
   },
 );
 
@@ -213,7 +214,7 @@ test("reinstalación, cuenta deshabilitada y pérdida de cuentas no reabren el f
   const client = await initialize();
   await create(client);
   await environment.db("dmmarket_auth_users").update({ enabled: false });
-  await prepareAccessSchema(environment.configuration, { firstInstallation: false });
+  await prepareAccessSchema(environment.configuration);
   const other = environment.client();
   expect((await other.request("/api/auth/session")).body.stage).toBe("anonymous");
   for (const table of [
@@ -224,7 +225,7 @@ test("reinstalación, cuenta deshabilitada y pérdida de cuentas no reabren el f
     "dmmarket_auth_users",
   ])
     await environment.db(table).delete();
-  await prepareAccessSchema(environment.configuration, { firstInstallation: true });
+  await prepareAccessSchema(environment.configuration);
   expect((await other.request("/api/auth/session")).body.stage).toBe("anonymous");
   expect((await create(other)).response.status).toBe(409);
 });
@@ -232,7 +233,7 @@ test("reinstalación, cuenta deshabilitada y pérdida de cuentas no reabren el f
 test("instalación anterior vacía queda cerrada por defecto al añadir estado nuevo", async () => {
   await environment.db.schema.alterTable("dmmarket_auth_control", (table) => table.dropColumn("first_setup"));
   await stateMigration.up(environment.db);
-  await prepareAccessSchema(environment.configuration, { firstInstallation: true });
+  await prepareAccessSchema(environment.configuration);
   expect((await environment.client().request("/api/auth/session")).body.stage).toBe("anonymous");
 });
 
@@ -265,7 +266,7 @@ test("error real SQL revierte la cuenta, rol inicial y cierre del formulario", a
   try {
     expect((await create(client)).response.status).toBe(503);
     expect(Number((await environment.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
-    expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("pending");
+    expect((await environment.db("dmmarket_auth_control").first()).first_setup).toBe("new");
   } finally {
     docker(
       "exec",

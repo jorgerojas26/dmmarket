@@ -42,6 +42,7 @@ test("un conflicto de nombres revierte el vaciado de permisos, la auditoría y l
 });
 
 test("los roles base tienen todos sus permisos nuevos y no se convierten tablas ajenas", async () => {
+  await environment.seedUser({ permissions: [] });
   await environment.db.schema.createTable("business_catalog_sentinel", (table) => {
     table.engine("MyISAM");
     table.charset("latin1");

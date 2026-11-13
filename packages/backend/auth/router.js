@@ -59,7 +59,7 @@ function createAuthRouter({ sessions, accounts, administration, security }) {
       if (req.session.authenticated) await replaceSession(req, newSessionId());
       const csrfToken = security.issueCsrfToken(req);
       await save(req);
-      const stage = await accounts.initialState(req.get("x-dmmarket-client-ip"));
+      const stage = await accounts.initialState();
       res.json({ user: null, stage, csrfToken });
     }),
   );
@@ -73,7 +73,7 @@ function createAuthRouter({ sessions, accounts, administration, security }) {
   router.post(
     "/first-user",
     handler(async (req, res) => {
-      const user = await accounts.createInitialUser(req.body, req.get("x-dmmarket-client-ip"));
+      const user = await accounts.createInitialUser(req.body);
       const sid = newSessionId();
       const context = await sessions.login({ sid, username: user.username, password: req.body.password }, source(req));
       await respond(req, res, context, sid);
@@ -174,7 +174,7 @@ function createAuthRouter({ sessions, accounts, administration, security }) {
     handler(async (req, res) => {
       await sessions.logout(req.sessionID);
       await new Promise((resolve, reject) => req.session.destroy((error) => (error ? reject(error) : resolve())));
-      res.clearCookie("__Host-dmmarket.sid", { path: "/", secure: true, httpOnly: true, sameSite: "lax" });
+      res.clearCookie(security.cookieName, security.cookieOptions);
       res.json({ ok: true });
     }),
   );

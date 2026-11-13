@@ -43,7 +43,7 @@ test("asistente sandbox conserva claves, verifica HTTPS real y no declara listo 
     await expect(
       page.getByRole("heading", { name: "HTTPS activo; completa la preparación de acceso", exact: true }),
     ).toBeVisible();
-    await expect(page.getByText("Desde una terminal administrativa", { exact: false })).toBeVisible();
+    await expect(page.getByText("crea el primer administrador", { exact: false })).toBeVisible();
     await expect(page.getByRole("link", { name: environment.origin, exact: true })).toBeVisible();
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: "Descargar CA pública", exact: true }).click();
@@ -75,7 +75,7 @@ test("asistente sandbox conserva claves, verifica HTTPS real y no declara listo 
   }
 });
 
-test("reinstalador compilado restablece roles seed sin conservar permisos anteriores ni asignar usuarios", async ({
+test("reinstalador compilado recrea roles faltantes y respeta los personalizados sin asignar usuarios", async ({
   page,
   environment,
 }) => {
@@ -92,7 +92,8 @@ test("reinstalador compilado restablece roles seed sin conservar permisos anteri
   const expected = require("../support/auth-environment.cjs")
     .backend("./auth/default-roles")
     .roles.find((role) => role.id === direction.id)
-    .permissions.sort();
+    .permissions.filter((capability) => capability !== "access.profile.update")
+    .sort();
   const setup = await startCompiledSetupSandbox(environment);
   try {
     await page.goto(`${setup.url}/#${setup.token}`);
@@ -107,13 +108,21 @@ test("reinstalador compilado restablece roles seed sin conservar permisos anteri
     await expect(
       page.getByRole("heading", { name: "HTTPS activo; completa la preparación de acceso", exact: true }),
     ).toBeVisible();
-    expect((await environment.db("dmmarket_auth_roles").where("id", direction.id).first()).name).toBe("Administrador");
+    expect(await environment.db("dmmarket_auth_roles").where("id", direction.id).first()).toMatchObject({
+      name: "Administrador personalizado",
+    });
     expect(
       (
         await environment.db("dmmarket_auth_role_capabilities").where("role_id", direction.id).pluck("capability")
       ).sort(),
     ).toEqual(expected);
-    expect((await environment.db("dmmarket_auth_roles").where("name", "Cobranza").first()).id).toBe(collection.id);
+    const restored = await environment.db("dmmarket_auth_roles").where("name", "Cobranza").first();
+    expect(restored.id).toBe(collection.id);
+    expect(
+      (
+        await environment.db("dmmarket_auth_role_capabilities").where("role_id", restored.id).pluck("capability")
+      ).sort(),
+    ).toEqual(["clients.receivables.payment", "clients.receivables.read", "settings.rates.read"].sort());
     expect(Number((await environment.db("dmmarket_auth_roles").count("* as n").first()).n)).toBe(7);
     expect(Number((await environment.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
     expect(Number((await environment.db("dmmarket_auth_user_roles").count("* as n").first()).n)).toBe(0);

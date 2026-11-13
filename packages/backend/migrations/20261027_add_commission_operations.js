@@ -1,4 +1,4 @@
-exports.config = { transaction: false };
+exports.config = { transaction: false, scope: "dmmarket" };
 exports.up = async (db) => {
   if (!(await db.schema.hasTable("vendedor_comisiones")))
     throw new Error("Prepara primero los porcentajes actuales de comisiones en mantenimiento.");

@@ -8,18 +8,19 @@ DMMarket - Instalacion guiada
    Ubuntu sin escritorio: entra a la carpeta y ejecuta bash Instalar.sh.
 3. Acepta los permisos de administrador. Se abre el asistente en el navegador.
 4. Completa los datos de tu base MySQL existente y prueba la conexion.
-5. Elige desde donde acceder al servicio. El acceso directo es la opcion predeterminada.
-   En Configuracion adicional puedes habilitar Configuracion de dominio local o autorizar cambios de firewall, solo si los necesitas.
+5. Indica el nombre DNS del servicio (por ejemplo reportes.solser.internal) y el puerto HTTPS.
+   Este asistente instala el acceso HTTPS recomendado. Una instalacion anterior con acceso directo por IP
+   (sin cifrar) sigue funcionando y se actualiza desde la propia aplicacion, sin pasar por aqui.
+   En Configuracion adicional puedes autorizar cambios de firewall, solo si los necesitas.
 6. Confirma la instalacion, espera la comprobacion del servicio y guarda la direccion de acceso.
 
-La instalacion basica deja DMMarket como servicio con arranque automatico tras reinicios, sin iniciar sesion.
-No requiere proxy, dominio ni DNS. No modifica el firewall salvo que lo autorices explicitamente.
-Las opciones adicionales estan deshabilitadas por defecto en una instalacion nueva y pueden configurarse despues.
+La instalacion deja DMMarket como servicio con arranque automatico tras reinicios, sin iniciar sesion.
+Siempre usa Caddy como proxy HTTPS; no modifica el firewall salvo que lo autorices explicitamente.
 
-El ZIP incluye Caddy y su licencia para la opcion de dominio local; no se instala ni se ejecuta en el modo basico.
-Para acceso por nombre, el instalador registra Caddy en el puerto 80 y deja DMMarket solo en 127.0.0.1.
-Si el puerto 80 esta ocupado, debes resolver el conflicto antes de instalar: no se modifica el otro servicio.
-HTTP no cifra el trafico. Esta opcion no configura certificados ni publica el sistema en Internet.
+El ZIP incluye Caddy y su licencia. El instalador registra Caddy en el puerto HTTPS 443 y deja DMMarket solo en 127.0.0.1.
+Si el puerto 443 esta ocupado, debes resolver el conflicto antes de instalar: no se modifica el otro servicio.
+Caddy emite su propio certificado interno (CA local): no hace falta Internet ni un certificado comprado.
+Instala el certificado publico de esa CA en cada equipo autorizado; el asistente lo ofrece al terminar.
 El nombre requiere un registro DNS local que apunte a la IP reservada del servidor y que los equipos usen ese DNS.
 El asistente muestra el registro que debes configurar; no instala DNS ni modifica el router.
 La comprobacion de Caddy no garantiza que el nombre resuelva desde otras maquinas.
@@ -27,6 +28,14 @@ La comprobacion de Caddy no garantiza que el nombre resuelva desde otras maquina
 No necesitas crear .env, instalar Node.js o Bun ni registrar servicios manualmente.
 Necesitas la base MySQL del negocio y un respaldo reciente antes de instalar.
 La comprobacion de conexion no modifica datos; las migraciones pendientes se aplican al iniciar el servicio.
+
+El acceso usa cuentas propias: no hay autorregistro ni recuperacion por correo.
+Mientras no exista ninguna cuenta, la aplicacion muestra el formulario para crear el primer administrador
+(nombre, usuario, contrasena y confirmacion), como el instalador de WordPress. Crealo en cuanto termine la
+instalacion: cualquiera que abra la direccion antes que tu puede hacerlo. MFA es opcional por cuenta.
+Si el acceso ya se cerro y no hay cuentas, el unico camino es --bootstrap-access desde el servidor, con permisos
+de administrador y el servicio detenido; el comando entrega una contrasena temporal de un solo uso.
+Nunca hay una ruta web que omita el acceso.
 
 Si no se abre el navegador, copia el enlace COMPLETO de la ventana del instalador, incluido lo que va despues de #.
 En Ubuntu sin escritorio, desde tu computadora ejecuta:
@@ -42,10 +51,12 @@ Los archivos de la aplicacion quedan en una ubicacion permanente:
   Ubuntu: /var/lib/dmmarket
   Windows: %ProgramData%\DMMarket
   macOS: /Library/Application Support/DMMarket
-Si habilitas Configuracion de dominio local, Caddy queda separado de la aplicacion, en una carpeta DMMarket-web del mismo directorio padre.
-Puedes volver a abrir el asistente para cambiar configuracion o reinstalar.
-Si vuelves al acceso directo, se deshabilita el arranque de nuestro Caddy; sus archivos se conservan.
+Caddy queda separado de la aplicacion, en una carpeta DMMarket-web del mismo directorio padre.
+Puedes volver a abrir el asistente para cambiar configuracion o reinstalar: no se sobrescriben las credenciales
+ni los roles base que ya hayas editado.
 Las actualizaciones desde la interfaz actualizan DMMarket, no Caddy. Para actualizar Caddy usa un nuevo ZIP oficial.
+Si vienes de una instalacion con acceso directo por IP, actualiza desde la aplicacion: se conserva ese modo y solo
+se anade el acceso con cuentas. Migrar a HTTPS es una decision aparte y se hace con este ZIP.
 
 Si Windows o macOS bloquean un programa descargado, verifica que lo obtuviste de la release oficial y usa las opciones del sistema para autorizarlo. El instalador no desactiva las protecciones del sistema operativo.
 

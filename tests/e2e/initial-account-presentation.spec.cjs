@@ -35,7 +35,7 @@ for (const width of [390, 1440]) {
       );
       expect((await input.boundingBox()).height).toBeGreaterThanOrEqual(44);
     }
-    await expect(page.getByLabel("Contraseña", { exact: true })).toHaveAccessibleDescription(/15/);
+    await expect(page.getByLabel("Contraseña", { exact: true })).toHaveAccessibleDescription(/8/);
     const submit = page.getByRole("button", { name: "Crear administrador", exact: true });
     await expect(submit).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

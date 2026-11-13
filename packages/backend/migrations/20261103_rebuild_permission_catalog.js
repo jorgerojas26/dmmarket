@@ -303,6 +303,7 @@ exports.up = async (db) => {
   await db.transaction(async (transaction) => {
     if (!(await transaction("dmmarket_auth_control").where("id", 1).forUpdate().first()))
       throw new Error("Falta el control transaccional de acceso.");
+    if (!Number((await transaction("dmmarket_auth_users").count("* as total").first()).total)) return;
     await transaction("dmmarket_auth_role_permissions").delete();
     for (const role of roles) {
       if (!(await transaction("dmmarket_auth_roles").where("id", role.id).first())) {

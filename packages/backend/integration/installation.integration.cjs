@@ -161,7 +161,7 @@ test("primera preparación genera claves privadas sin crear administrador por HT
       firstAdministratorRequired: true,
       administratorReady: false,
     });
-    expect(status.body.bootstrapInstructions).toContain("--bootstrap-access");
+    expect(status.body.bootstrapInstructions).toContain("desde el navegador");
     expect((await setup.request("bootstrap", { username: "forged" })).status).toBe(404);
     expect(Number((await fresh.db("dmmarket_auth_users").count("* as total").first()).total)).toBe(0);
     expect(Number((await fresh.db("masterfact").count("* as total").first()).total)).toBe(5);

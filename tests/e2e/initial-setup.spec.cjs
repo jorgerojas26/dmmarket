@@ -37,7 +37,7 @@ test("primera apertura tras instalador compilado crea administrador sin obligar 
       200,
     );
     const status = await setup.request("status");
-    expect(status.body.bootstrapInstructions).toContain("desde el propio servidor");
+    expect(status.body.bootstrapInstructions).toContain("desde el navegador");
     await page.goto(environment.origin);
     await expect(page.getByRole("heading", { name: "Crear administrador", exact: true })).toBeVisible();
     await page.getByLabel("Nombre", { exact: true }).fill("Responsable inicial");

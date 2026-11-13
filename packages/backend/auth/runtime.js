@@ -1,5 +1,7 @@
 const express = require("express");
 const session = require("express-session");
+const fs = require("node:fs");
+const path = require("node:path");
 const mysql = require("mysql2/promise");
 const knex = require("knex");
 const { timingSafeEqual } = require("node:crypto");
@@ -14,10 +16,52 @@ const { createAccessAdministration } = require("./access-administration");
 const { createHttpSecurity, sessionOptions, authErrorHandler } = require("./http-security");
 const { createAuthRouter } = require("./router");
 
+const ACCESS_KEYS = ["AUTH_SESSION_SECRET", "AUTH_MFA_KEY"];
+
+function derivedOrigin(env) {
+  if (env.AUTH_PUBLIC_ORIGIN || !env.WEB_HOSTNAME) return null;
+  const port = String(env.WEB_HTTPS_PORT || "443");
+  return `https://${String(env.WEB_HOSTNAME).trim().toLowerCase()}${port === "443" ? "" : `:${port}`}`;
+}
+
+function persistAccessKeys(file, keys, names) {
+  let content = "";
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const lines = content.split(/\r?\n/);
+  while (lines.length && lines[lines.length - 1] === "") lines.pop();
+  for (const key of names) {
+    const index = lines.findIndex((line) => new RegExp(`^\\s*${key}\\s*=`).test(line));
+    if (index === -1) lines.push(`${key}=${keys[key]}`);
+    else lines[index] = `${key}=${keys[key]}`;
+  }
+  fs.writeFileSync(file, `${lines.join("\n")}\n`, { mode: 0o600 });
+  fs.chmodSync(file, 0o600);
+}
+
+async function ensureAccessConfiguration(env = process.env, file = path.join(process.cwd(), ".env")) {
+  const origin = env.WEB_MODE === "caddy" ? derivedOrigin(env) : null;
+  const names = origin ? [...ACCESS_KEYS, "AUTH_PUBLIC_ORIGIN"] : ACCESS_KEYS;
+  if (names.every((key) => env[key])) return;
+  const prepared = await require("../setup-config").prepareAccessConfiguration({
+    ...env,
+    ...(origin ? { AUTH_PUBLIC_ORIGIN: origin } : {}),
+  });
+  persistAccessKeys(file, prepared, names);
+  for (const key of names) env[key] = prepared[key];
+  console.log(`Se completó la configuración de acceso y se guardó en ${file}.`);
+}
+
 function validateAuthConfig(env) {
-  if (env.WEB_MODE !== "caddy") throw new Error("El acceso requiere HTTPS con Caddy.");
-  if (env.HOST !== "127.0.0.1") throw new Error("El acceso protegido requiere HOST=127.0.0.1 y un proxy HTTPS.");
-  const security = createHttpSecurity(env.AUTH_PUBLIC_ORIGIN);
+  const mode = env.WEB_MODE || "direct";
+  if (!["caddy", "direct"].includes(mode))
+    throw new Error("WEB_MODE debe ser caddy (HTTPS con proxy) o direct (HTTP en la red local).");
+  if (mode === "caddy" && env.HOST !== "127.0.0.1")
+    throw new Error("El acceso con Caddy requiere HOST=127.0.0.1 y un proxy HTTPS.");
+  const security = createHttpSecurity({ ...env, WEB_MODE: mode });
   const mfa = createMfa(env.AUTH_MFA_KEY);
   createAttemptLimiter({ db: null, secret: env.AUTH_SESSION_SECRET });
   return { security, mfa };
@@ -45,16 +89,22 @@ async function createAuthRuntime({ db, env = process.env }) {
     const accounts = await createAccountService({ db, sessions });
     const administration = await createAccessAdministration({ db, sessions });
     await store.onReady();
-    const options = sessionOptions({ store, secret: env.AUTH_SESSION_SECRET });
+    const options = sessionOptions({ store, secret: env.AUTH_SESSION_SECRET, security });
     const router = express.Router();
-    const expectedProxy = Buffer.from(proxyCredential(env));
-    router.use((req, res, next) => {
-      const received = Buffer.from(req.get("x-dmmarket-proxy") || "");
-      if (received.length !== expectedProxy.length || !timingSafeEqual(received, expectedProxy)) {
-        return res.status(403).json({ error: { message: "La solicitud debe pasar por el proxy HTTPS autorizado." } });
-      }
-      next();
-    });
+    if (security.encrypted) {
+      const expectedProxy = Buffer.from(proxyCredential(env));
+      router.use((req, res, next) => {
+        const received = Buffer.from(req.get("x-dmmarket-proxy") || "");
+        if (received.length !== expectedProxy.length || !timingSafeEqual(received, expectedProxy)) {
+          return res.status(403).json({ error: { message: "La solicitud debe pasar por el proxy HTTPS autorizado." } });
+        }
+        next();
+      });
+    } else {
+      console.warn(
+        "Aviso: el acceso no está cifrado (WEB_MODE=direct). Úsalo solo en una red local de confianza y valora migrar a HTTPS con Caddy.",
+      );
+    }
     router.use(security.transport);
     router.use("/exports/sales/dispatch", express.json({ limit: "128kb", strict: true }));
     router.use(express.json({ limit: "8kb", strict: true }));
@@ -85,7 +135,7 @@ async function createAuthRuntime({ db, env = process.env }) {
       middleware: router,
       sessions,
       security,
-      publicOrigin: env.AUTH_PUBLIC_ORIGIN,
+      publicOrigin: env.AUTH_PUBLIC_ORIGIN || `http://127.0.0.1:${env.PORT || 8000}`,
       async close() {
         clearInterval(timer);
         await maintenance;
@@ -102,4 +152,4 @@ async function createAuthRuntime({ db, env = process.env }) {
   }
 }
 
-module.exports = { createAuthRuntime, validateAuthConfig };
+module.exports = { createAuthRuntime, validateAuthConfig, ensureAccessConfiguration };

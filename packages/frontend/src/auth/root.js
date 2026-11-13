@@ -10,7 +10,7 @@ import { fetcher, swrConfig } from 'swr-config';
 import App from '../App';
 import { AuthProvider, useAuth } from './context';
 import { EnrollmentForm, InitialAccountForm, LoginForm, MfaForm, PasswordForm, ReauthenticationDialog } from './forms';
-import AuthPresentation, { AuthStage } from './presentation';
+import AuthPresentation from './presentation';
 import SessionRecovery, { ConnectionNotice } from './recovery';
 import { authTransportGeneration } from './transport';
 
@@ -85,20 +85,6 @@ function BoundaryContent() {
                 <div key={`${epoch}:${session.stage}`}>
                     {session.stage === 'anonymous' ? <LoginForm /> : <MfaForm />}
                 </div>
-            </AuthPresentation>
-        );
-    }
-    if (session?.stage === 'setup-required') {
-        return (
-            <AuthPresentation setup>
-                <AuthStage
-                    title="Configuración inicial pendiente"
-                    description="Completa la creación del primer administrador desde el propio servidor de DMMarket."
-                >
-                    <button type="button" className="btn btn-primary" onClick={() => check()}>
-                        Actualizar estado
-                    </button>
-                </AuthStage>
             </AuthPresentation>
         );
     }
