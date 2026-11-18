@@ -144,7 +144,7 @@ function createReceivablesRoutes({ sessions, security }) {
     "/receivables/payments",
     handle(
       (_service, _req, query, transaction, access, user) => reviews(transaction, access, user.id).list(query),
-      ["period", "state", "search", "page", "limit"],
+      ["from", "to", "state", "search", "page", "limit"],
     ),
   );
   router.get(

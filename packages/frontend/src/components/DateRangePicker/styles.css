@@ -37,6 +37,22 @@
     white-space: nowrap;
 }
 
+.date-range-picker-left .date-range-dropdown {
+    left: 0;
+    right: auto;
+}
+@media (max-width: 700px) {
+    .date-range-picker-left .date-range-dropdown {
+        max-width: calc(100vw - 1.5rem);
+    }
+    .date-range-picker-left .rdrInputRanges,
+    .date-range-picker-left .rdrStaticRanges {
+        display: none;
+    }
+    .date-range-picker-left .rdrDefinedRangesWrapper {
+        display: none;
+    }
+}
 .date-range-dropdown {
     position: absolute;
     top: calc(100% + 8px);

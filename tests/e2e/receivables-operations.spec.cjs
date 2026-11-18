@@ -46,6 +46,7 @@ test.beforeEach(async ({ environment }) => {
 
 async function approvePending(page) {
   await page.getByRole("tab", { name: /^Abonos/ }).click();
+  await page.locator("#cxc-payments-panel tbody tr").first().click();
   await page.getByRole("button", { name: "Aprobar y siguiente", exact: true }).click();
   await page.getByRole("tab", { name: /^Con deuda actual/ }).click();
 }

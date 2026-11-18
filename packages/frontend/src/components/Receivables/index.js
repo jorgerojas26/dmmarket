@@ -1,5 +1,6 @@
 import { fetchReceivableExport } from 'api/receivables';
 import { useAuth } from 'auth/context';
+import DateRangePicker from 'components/DateRangePicker';
 import RouteFilter from 'components/RouteFilter';
 import { darkSelectStyles } from 'components/selectStyles';
 import Table from 'components/Table';
@@ -17,7 +18,7 @@ import { formatUsdMoney as formatMoney } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
 import { useReceivablesAccess } from './access';
 import ClientModal from './ClientModal';
-import { dateLabel, money } from './format';
+import { dateLabel, money, today } from './format';
 import PaymentAvailability from './PaymentAvailability';
 import PaymentDrawer from './PaymentDrawer';
 import PaymentReview from './PaymentReview';
@@ -40,6 +41,13 @@ const stateOptions = [
 
 const accountState = (client) => (Number(client.balance) > 0 ? 'Con deuda' : 'Sin deuda pendiente');
 
+const reviewStates = [
+    { value: 'pending', label: 'Pendientes' },
+    { value: 'approved', label: 'Aprobados' },
+    { value: 'rejected', label: 'Rechazados' },
+    { value: 'all', label: 'Todos' },
+];
+
 const views = [
     ['debt', 'Con deuda actual', 'cxc-portfolio-panel'],
     ['history', 'Historial de clientes', 'cxc-portfolio-panel'],
@@ -57,6 +65,9 @@ export default function Receivables() {
     const [due, setDue] = useState('all');
     const [page, setPage] = useState(1);
     const [sort, setSort] = useState({ sortBy: can('amounts') ? 'overdue' : 'name', sortDir: 'desc' });
+    const [reviewState, setReviewState] = useState('pending');
+    const [reviewRange, setReviewRange] = useState({ from: '', to: '' });
+    const [rangeKey, setRangeKey] = useState(0);
     const [selected, setSelected] = useState(null);
     const [lastSummary, setLastSummary] = useState(null);
     const pageElement = useRef(null);
@@ -75,7 +86,8 @@ export default function Receivables() {
         page,
         ...sort,
     });
-    const pending = usePaymentSubmissions({ period: 'today', state: 'pending', limit: 1 });
+    const todayDate = today();
+    const pending = usePaymentSubmissions({ state: 'pending', limit: 1 });
     const pendingCount = pending.data?.summary?.pending || 0;
     const { mutate: globalMutate } = useSWRConfig();
     const refreshReview = useCallback(
@@ -290,7 +302,10 @@ export default function Receivables() {
         setter(option?.value ?? fallback);
         setPage(1);
     };
-    const hasFilters = !!ruta || (isHistory ? state !== 'all' : due !== 'all');
+    const rangeFiltered = Boolean(reviewRange.from || reviewRange.to);
+    const hasFilters = isReview
+        ? reviewState !== 'pending' || rangeFiltered
+        : !!ruta || (isHistory ? state !== 'all' : due !== 'all');
     const changeView = (next) => {
         if (!next || next === view) return;
         setView(next);
@@ -362,51 +377,88 @@ export default function Receivables() {
             <div>
                 <Summary summary={summary} portfolio loading={summaryLoading} />
             </div>
-            {!isReview && (
-                <div className="cxc-filters clients-content-wrapper">
-                    <Form.Group className="cxc-filter cxc-route-filter">
-                        <RouteFilter
-                            enabled={can('clients.read')}
-                            inputId="cxc-route"
-                            value={ruta ? { value: ruta, label: ruta } : null}
-                            onChange={changeFilter(setRuta, '')}
+            <div className="cxc-filters clients-content-wrapper">
+                {isReview ? (
+                    <>
+                        <DateRangePicker
+                            key={rangeKey}
+                            align="left"
+                            placeholder="Todas las fechas"
+                            initialActive={rangeFiltered}
+                            initialFrom={reviewRange.from || todayDate}
+                            initialTo={reviewRange.to || todayDate}
+                            onChange={(range) => {
+                                setReviewRange(range);
+                                setPage(1);
+                            }}
                         />
-                    </Form.Group>
-                    <Form.Group className="cxc-filter">
-                        <Select
-                            inputId={isHistory ? 'cxc-state' : 'cxc-due'}
-                            aria-label={isHistory ? 'Estado' : 'Vencimiento'}
-                            options={isHistory ? stateOptions : dueOptions}
-                            value={
-                                isHistory
-                                    ? stateOptions.find((option) => option.value === state)
-                                    : dueOptions.find((option) => option.value === due)
-                            }
-                            onChange={changeFilter(isHistory ? setState : setDue, 'all')}
-                            isSearchable={false}
-                            styles={darkSelectStyles}
-                            classNamePrefix="search-select"
-                            menuPortalTarget={document.body}
-                            menuPlacement="auto"
-                        />
-                    </Form.Group>
-                    {hasFilters && (
-                        <Button
-                            variant="link"
-                            className="cxc-reset-filters"
-                            onClick={() => {
+                        <Form.Group className="cxc-filter cxc-filter-review-state">
+                            <Select
+                                inputId="cxc-review-state"
+                                aria-label="Estado del abono"
+                                options={reviewStates}
+                                value={reviewStates.find((option) => option.value === reviewState)}
+                                onChange={(option) => setReviewState(option?.value ?? 'pending')}
+                                isSearchable={false}
+                                styles={darkSelectStyles}
+                                classNamePrefix="search-select"
+                                menuPortalTarget={document.body}
+                                menuPlacement="auto"
+                            />
+                        </Form.Group>
+                    </>
+                ) : (
+                    <>
+                        <Form.Group className="cxc-filter cxc-route-filter">
+                            <RouteFilter
+                                enabled={can('clients.read')}
+                                inputId="cxc-route"
+                                value={ruta ? { value: ruta, label: ruta } : null}
+                                onChange={changeFilter(setRuta, '')}
+                            />
+                        </Form.Group>
+                        <Form.Group className="cxc-filter">
+                            <Select
+                                inputId={isHistory ? 'cxc-state' : 'cxc-due'}
+                                aria-label={isHistory ? 'Estado' : 'Vencimiento'}
+                                options={isHistory ? stateOptions : dueOptions}
+                                value={
+                                    isHistory
+                                        ? stateOptions.find((option) => option.value === state)
+                                        : dueOptions.find((option) => option.value === due)
+                                }
+                                onChange={changeFilter(isHistory ? setState : setDue, 'all')}
+                                isSearchable={false}
+                                styles={darkSelectStyles}
+                                classNamePrefix="search-select"
+                                menuPortalTarget={document.body}
+                                menuPlacement="auto"
+                            />
+                        </Form.Group>
+                    </>
+                )}
+                {hasFilters && (
+                    <Button
+                        variant="link"
+                        className="cxc-reset-filters"
+                        onClick={() => {
+                            if (isReview) {
+                                setReviewState('pending');
+                                setReviewRange({ from: '', to: '' });
+                                setRangeKey((value) => value + 1);
+                            } else {
                                 setRuta('');
                                 setDue('all');
                                 setState('all');
-                                setPage(1);
-                                document.getElementById('cxc-route')?.focus();
-                            }}
-                        >
-                            Restablecer filtros
-                        </Button>
-                    )}
-                </div>
-            )}
+                            }
+                            setPage(1);
+                            if (!isReview) document.getElementById('cxc-route')?.focus();
+                        }}
+                    >
+                        Restablecer filtros
+                    </Button>
+                )}
+            </div>
             <div className="report-tabs">
                 <div className="report-tab-nav" role="tablist" aria-label="Vistas de cuentas por cobrar">
                     {views.map(([key, label, panel]) => (
@@ -448,6 +500,9 @@ export default function Receivables() {
                 </div>
                 {isReview ? (
                     <PaymentReview
+                        from={reviewRange.from}
+                        to={reviewRange.to}
+                        state={reviewState}
                         onChanged={() => Promise.all([mutate(), refreshReview()])}
                         onCorrect={openCorrection}
                     />

@@ -94,7 +94,7 @@ test("el cajero registra el abono sin afectar la deuda ni poder aprobarlo", asyn
 test("el responsable de conciliación aprueba con su propia atribución y auditoría", async () => {
   const registered = await register(cashier);
   const id = registered.body.submission.id;
-  const pending = await reviewer.client.request("/api/receivables/payments?period=today&state=pending");
+  const pending = await reviewer.client.request("/api/receivables/payments?state=pending");
   expect(pending.status).toBe(200);
   expect(pending.body.data.map((row) => row.id)).toEqual([id]);
   expect(pending.body.summary.pending).toBe(1);

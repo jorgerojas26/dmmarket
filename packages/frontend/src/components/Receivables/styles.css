@@ -91,6 +91,12 @@
     min-width: 0;
     font-size: 0.85rem;
 }
+.cxc-filter-review-state .search-select__control {
+    min-width: 168px;
+}
+.cxc-filter-review-state .search-select__menu {
+    min-width: 168px;
+}
 .cxc-filter.cxc-route-filter {
     width: 280px;
 }
