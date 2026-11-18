@@ -364,10 +364,11 @@ export default function Receivables() {
                     <>
                         <DateRangePicker
                             key={rangeKey}
+                            align="left"
                             placeholder="Todas las fechas"
                             initialActive={rangeFiltered}
-                            initialFrom={reviewRange.from || undefined}
-                            initialTo={reviewRange.to || undefined}
+                            initialFrom={reviewRange.from || todayDate}
+                            initialTo={reviewRange.to || todayDate}
                             onChange={(range) => {
                                 setReviewRange(range);
                                 setPage(1);

@@ -106,6 +106,7 @@ const DateRangePicker = ({
     initialTo = DateTime.now().toISODate(),
     placeholder,
     initialActive = true,
+    align = 'right',
     onChange,
 }) => {
     const [active, setActive] = useState(initialActive);
@@ -161,7 +162,10 @@ const DateRangePicker = ({
     });
 
     return (
-        <div className="date-range-picker-wrapper" ref={wrapperRef}>
+        <div
+            className={`date-range-picker-wrapper${align === 'left' ? ' date-range-picker-left' : ''}`}
+            ref={wrapperRef}
+        >
             <button
                 type="button"
                 className="date-range-trigger"
