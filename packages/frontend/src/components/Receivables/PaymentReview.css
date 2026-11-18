@@ -52,6 +52,9 @@ div.cxc-review-toolbar {
     align-items: start;
     min-width: 0;
 }
+.cxc-review-list .data-table tbody tr.table-row-clickable {
+    cursor: pointer;
+}
 .cxc-review-list {
     min-width: 0;
 }
