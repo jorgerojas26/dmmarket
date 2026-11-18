@@ -326,6 +326,9 @@
     color: #e9ecef;
     color-scheme: dark;
 }
+.cxc-rejection-modal .cxc-review-reasons {
+    margin-top: 0.9rem;
+}
 .cxc-rejection-modal .form-control:focus {
     background: #202429;
     color: #e9ecef;
