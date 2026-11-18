@@ -1,23 +1,25 @@
 import { approvePaymentSubmission, rejectPaymentSubmission } from 'api/receivables';
+import { darkSelectStyles } from 'components/selectStyles';
 import { usePaymentSubmission, usePaymentSubmissions } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Spinner from 'react-bootstrap/Spinner';
+import Select from 'react-select';
 import { dateLabel, money, rateLabel } from './format';
 import './PaymentReview.css';
 
 const states = [
-    ['pending', 'Pendientes'],
-    ['approved', 'Aprobados'],
-    ['rejected', 'Rechazados'],
-    ['all', 'Todos'],
+    { value: 'pending', label: 'Pendientes' },
+    { value: 'approved', label: 'Aprobados' },
+    { value: 'rejected', label: 'Rechazados' },
+    { value: 'all', label: 'Todos' },
 ];
 const periods = [
-    ['today', 'Hoy'],
-    ['previous', 'Días anteriores'],
-    ['all', 'Todos los días'],
+    { value: 'today', label: 'Hoy' },
+    { value: 'previous', label: 'Días anteriores' },
+    { value: 'all', label: 'Todos los días' },
 ];
 const stateLabels = { PENDING: 'Pendiente', APPROVED: 'Aprobado', REJECTED: 'Rechazado' };
 const reasons = ['Referencia incorrecta', 'Importe incorrecto', 'Pago no localizado', 'Abono duplicado'];
@@ -33,7 +35,6 @@ function CopyReference({ value }) {
     return (
         <Button
             variant="link"
-            size="sm"
             className="cxc-review-copy"
             aria-label={copied ? 'Referencia copiada' : 'Copiar referencia'}
             onClick={async () => {
@@ -72,14 +73,16 @@ function RejectionForm({ busy, onCancel, onConfirm }) {
             }}
         >
             <Form.Group controlId="cxc-rejection-reason">
-                <Form.Label>Motivo del rechazo</Form.Label>
+                <Form.Label>
+                    Motivo <span className="cxc-optional">obligatorio</span>
+                </Form.Label>
                 <Form.Control
                     as="textarea"
                     ref={input}
                     rows={2}
                     maxLength={250}
                     required
-                    placeholder="Explica qué no coincide para que el empleado pueda corregirlo"
+                    placeholder="Qué no coincide, para que el empleado pueda corregirlo"
                     value={reason}
                     isInvalid={!!error}
                     onChange={(event) => {
@@ -110,49 +113,51 @@ function RejectionForm({ busy, onCancel, onConfirm }) {
                     Cancelar
                 </Button>
                 <Button type="submit" variant="outline-danger" size="sm" disabled={busy}>
-                    {busy ? 'Rechazando…' : 'Confirmar rechazo'}
+                    {busy ? 'Rechazando…' : 'Rechazar abono'}
                 </Button>
             </div>
         </Form>
     );
 }
 
-function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect }) {
+function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect, onBack }) {
     const [rejecting, setRejecting] = useState(false);
     const { submission, proposal, proposalError } = account;
     const pending = submission.state === 'PENDING';
     return (
-        <section className="cxc-review-detail" aria-label="Detalle del abono">
+        <section className="cxc-panel cxc-review-detail" aria-label="Detalle del abono">
+            <Button variant="link" className="cxc-review-back" onClick={onBack}>
+                Volver a la lista
+            </Button>
             <header className="cxc-review-detail-head">
                 <div>
-                    <h4>{submission.client.name}</h4>
-                    <p>
-                        Abono {submission.id.slice(0, 8)} ·{' '}
-                        <span className={`cxc-review-state cxc-review-state-${submission.state.toLowerCase()}`}>
+                    <p className="cxc-review-eyebrow">
+                        Abono {submission.id.slice(0, 8)}
+                        <span className={`cxc-badge cxc-badge-${submission.state.toLowerCase()}`}>
                             {stateLabels[submission.state]}
                         </span>
+                    </p>
+                    <h3>{submission.client.name}</h3>
+                    <p className="cxc-muted">
+                        {submission.client.id} · {submission.methodName}
                     </p>
                 </div>
                 <div className="cxc-review-amount">
                     <strong>{money(submission.amount, submission.currency)}</strong>
                     {submission.currency === 'BsS' && (
                         <span>
-                            = {money(submission.base)} USD · tasa {rateLabel(submission.rate)}
+                            {money(submission.base)} USD · tasa {rateLabel(submission.rate)}
                         </span>
                     )}
                 </div>
             </header>
             {submission.corrects && (
-                <Alert variant="info" className="cxc-review-note">
-                    Corrige el abono rechazado {submission.corrects.id.slice(0, 8)}.
-                </Alert>
+                <p className="cxc-muted">Corrige el abono rechazado {submission.corrects.id.slice(0, 8)}.</p>
             )}
             {submission.correctedBy && (
-                <Alert variant="info" className="cxc-review-note">
-                    Corregido mediante el abono {submission.correctedBy.id.slice(0, 8)}.
-                </Alert>
+                <p className="cxc-muted">Corregido mediante el abono {submission.correctedBy.id.slice(0, 8)}.</p>
             )}
-            <dl className="cxc-review-data">
+            <dl className="cxc-review-values">
                 <div>
                     <dt>Fecha del pago</dt>
                     <dd>{dateLabel(submission.paymentDate)}</dd>
@@ -186,22 +191,23 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                 )}
             </dl>
             {proposalError && (
-                <Alert variant="warning" role="alert">
-                    No se puede calcular la aplicación del abono: {proposalError}
+                <Alert variant="danger" role="alert">
+                    No se puede calcular la aplicación: {proposalError}
                 </Alert>
             )}
-            {proposal && (
+            {proposal && !proposalError && (pending || submission.state === 'APPROVED') && (
                 <div className="cxc-review-proposal">
-                    <h5>Aplicación propuesta</h5>
-                    <ul className="cxc-review-applications" aria-label="Importes por factura">
-                        {proposal.applications.map((application) => (
-                            <li key={application.id}>
-                                <span>Factura {application.sale}</span>
-                                <strong>{money(application.amount)}</strong>
-                            </li>
-                        ))}
-                    </ul>
-                    {proposal.applications.length === 0 && (
+                    <h4>{pending ? 'Aplicación propuesta' : 'Aplicación registrada'}</h4>
+                    {proposal.applications.length > 0 ? (
+                        <ul className="cxc-review-applications" aria-label="Importes por factura">
+                            {proposal.applications.map((application) => (
+                                <li key={application.id}>
+                                    <span>Factura {application.sale}</span>
+                                    <strong>{money(application.amount)}</strong>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
                         <p className="cxc-muted">No hay deuda pendiente para aplicar este abono.</p>
                     )}
                     <dl className="cxc-review-totals">
@@ -209,39 +215,24 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                             <dt>Aplicado a la deuda</dt>
                             <dd>{money(proposal.applied)}</dd>
                         </div>
-                        {Number(proposal.excess) > 0 && (
-                            <div>
-                                <dt>Excedente no aplicado</dt>
-                                <dd>{money(proposal.excess)}</dd>
-                            </div>
-                        )}
                         <div>
-                            <dt>Saldo después de aprobar</dt>
-                            <dd>{money(proposal.balanceAfter)}</dd>
+                            <dt>{pending ? 'Saldo si se aprueba' : 'Saldo al aprobar'}</dt>
+                            <dd className="cxc-review-total-result">{money(proposal.balanceAfter)}</dd>
                         </div>
                     </dl>
                     {Number(proposal.excess) > 0 && (
                         <p className="cxc-muted">
-                            El excedente no genera saldo a favor ni devolución; quedará informado en el abono.
+                            Excedente no aplicado: {money(proposal.excess)}. No genera saldo a favor ni devolución.
                         </p>
                     )}
                 </div>
             )}
-            {submission.state === 'REJECTED' && (
-                <div className="cxc-review-decision" role="status">
-                    <p>
-                        <strong>Rechazado</strong> el {dateLabel(submission.decidedAt)}.
-                    </p>
-                    <p>Motivo: {submission.rejectionReason}</p>
-                </div>
-            )}
-            {submission.state === 'APPROVED' && (
-                <div className="cxc-review-decision" role="status">
-                    <p>
-                        <strong>Aprobado</strong> el {dateLabel(submission.decidedAt)}. La deuda del cliente ya incluye
-                        este abono.
-                    </p>
-                </div>
+            {!pending && (
+                <p className="cxc-muted cxc-review-decision">
+                    {submission.state === 'APPROVED'
+                        ? `Aprobado el ${dateLabel(submission.decidedAt)}. La deuda del cliente ya incluye este abono.`
+                        : `Rechazado el ${dateLabel(submission.decidedAt)} · ${submission.rejectionReason}`}
+                </p>
             )}
             {error && (
                 <Alert variant="danger" role="alert">
@@ -296,6 +287,7 @@ export default function PaymentReview({ onChanged, onCorrect }) {
     const summary = data?.summary;
     const total = data?.total || 0;
     const pages = Math.ceil(total / 30);
+    const selected = rows.some((row) => row.id === selectedId);
     useEffect(() => {
         const items = data?.data || [];
         if (!items.length) {
@@ -341,84 +333,91 @@ export default function PaymentReview({ onChanged, onCorrect }) {
         done();
         await refresh();
     };
-    const change = (setter) => (value) => {
-        setter(value);
+    const change = (setter) => (option) => {
+        setter(option?.value ?? '');
         setPage(1);
         setSelectedId(null);
     };
+    const option = (items, value) => items.find((item) => item.value === value);
     return (
-        <div className="cxc-review" role="tabpanel" id="cxc-payments-panel" aria-labelledby="cxc-view-payments">
-            <header className="cxc-review-header">
-                <div className="cxc-review-summary" role="status">
-                    <strong>
-                        {summary ? summary.pending : '—'}{' '}
-                        {summary?.pending === 1 ? 'abono pendiente' : 'abonos pendientes'}
-                    </strong>
-                    <span>
-                        {summary ? money(summary.pendingBase) : '—'} USD por verificar
-                        {summary?.approvedToday > 0 && ` · ${summary.approvedToday} aprobados hoy`}
-                        {summary?.rejectedToday > 0 && ` · ${summary.rejectedToday} rechazados hoy`}
-                    </span>
-                </div>
-                <Form
-                    className="cxc-review-search"
-                    role="search"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        change(setTerm)(search.trim());
-                    }}
-                >
-                    <Form.Control
-                        type="search"
-                        placeholder="Buscar cliente o referencia"
-                        aria-label="Buscar abono por cliente o referencia"
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.target.value);
-                            if (event.target.value === '') change(setTerm)('');
+        <div
+            className="cxc-review report-tab-content"
+            role="tabpanel"
+            id="cxc-payments-panel"
+            aria-labelledby="cxc-view-payments"
+        >
+            <div className="cxc-review-toolbar">
+                <div className="cxc-review-search">
+                    <Form
+                        className="cxc-review-search-form"
+                        role="search"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            change(setTerm)({ value: search.trim() });
                         }}
-                    />
-                    <Button type="submit" variant="outline-secondary">
-                        Buscar
-                    </Button>
-                </Form>
-                <div className="cxc-review-filters">
-                    <fieldset className="cxc-review-toggle" aria-label="Período">
-                        {periods.map(([value, label]) => (
-                            <Button
-                                key={value}
-                                variant="link"
-                                aria-pressed={period === value}
-                                onClick={() => change(setPeriod)(value)}
-                            >
-                                {label}
-                            </Button>
-                        ))}
-                    </fieldset>
-                    <Form.Select
-                        aria-label="Estado del abono"
-                        value={state}
-                        onChange={(event) => change(setState)(event.target.value)}
                     >
-                        {states.map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </Form.Select>
+                        <Form.Control
+                            className="table-search-input"
+                            type="search"
+                            placeholder="Buscar cliente o referencia…"
+                            aria-label="Buscar abono por cliente o referencia"
+                            value={search}
+                            onChange={(event) => {
+                                setSearch(event.target.value);
+                                if (event.target.value === '') change(setTerm)('');
+                            }}
+                        />
+                    </Form>
                 </div>
-            </header>
-            {period === 'today' && summary?.older > 0 && (
-                <Alert variant="info" className="cxc-review-older">
-                    <span>
-                        Hay {summary.older} {summary.older === 1 ? 'abono pendiente' : 'abonos pendientes'} de días
-                        anteriores.
-                    </span>
-                    <Button variant="link" size="sm" onClick={() => change(setPeriod)('previous')}>
-                        Ver anteriores
-                    </Button>
-                </Alert>
-            )}
+                <div className="cxc-review-filters">
+                    <Select
+                        inputId="cxc-review-period"
+                        aria-label="Período"
+                        options={periods}
+                        value={option(periods, period)}
+                        onChange={change(setPeriod)}
+                        isSearchable={false}
+                        styles={darkSelectStyles}
+                        classNamePrefix="search-select"
+                        menuPortalTarget={document.body}
+                        menuPlacement="auto"
+                    />
+                    <Select
+                        inputId="cxc-review-state"
+                        aria-label="Estado del abono"
+                        options={states}
+                        value={option(states, state)}
+                        onChange={change(setState)}
+                        isSearchable={false}
+                        styles={darkSelectStyles}
+                        classNamePrefix="search-select"
+                        menuPortalTarget={document.body}
+                        menuPlacement="auto"
+                    />
+                </div>
+            </div>
+            <p className="cxc-muted cxc-review-caption" aria-live="polite">
+                {summary ? (
+                    <>
+                        Por verificar: <strong>{summary.pending}</strong> {summary.pending === 1 ? 'abono' : 'abonos'} ·{' '}
+                        <strong>{money(summary.pendingBase)}</strong> USD
+                        {summary.older > 0 && (
+                            <>
+                                {' · '}
+                                <Button
+                                    variant="link"
+                                    className="cxc-review-older-link"
+                                    onClick={() => change(setPeriod)({ value: 'previous' })}
+                                >
+                                    {summary.older} de días anteriores
+                                </Button>
+                            </>
+                        )}
+                    </>
+                ) : (
+                    'Cargando abonos…'
+                )}
+            </p>
             {list.error && (
                 <Alert variant="danger" role="alert">
                     {list.error.message}
@@ -427,68 +426,71 @@ export default function PaymentReview({ onChanged, onCorrect }) {
                     </Button>
                 </Alert>
             )}
-            <div className={`cxc-review-grid${selectedId ? ' cxc-review-grid-selected' : ''}`}>
-                <section className="cxc-review-list-panel" aria-label="Abonos">
-                    {!data && !list.error && (
+            <div className={`cxc-review-grid${selected ? ' cxc-review-grid-selected' : ''}`}>
+                <div className="cxc-review-list">
+                    {!data && !list.error ? (
                         <div className="cxc-loading" role="status">
                             <Spinner animation="border" size="sm" /> Cargando abonos…
                         </div>
-                    )}
-                    {data && rows.length === 0 && (
-                        <div className="cxc-review-empty">
-                            <h4>
-                                {term
-                                    ? 'Sin resultados'
-                                    : state === 'pending'
-                                      ? 'No hay abonos pendientes'
-                                      : 'No hay abonos en este período'}
-                            </h4>
-                            <p>
-                                {term
-                                    ? 'Prueba con otro cliente o referencia.'
-                                    : state === 'pending'
-                                      ? 'Los abonos que registren los empleados aparecerán aquí para su verificación.'
-                                      : 'Cambia el período o el estado para ver otros abonos.'}
-                            </p>
+                    ) : rows.length === 0 ? (
+                        <p className="cxc-review-empty">
+                            {term
+                                ? 'No hay abonos para esta búsqueda.'
+                                : state === 'pending'
+                                  ? 'No hay abonos pendientes en este período.'
+                                  : 'No hay abonos en este período.'}
+                        </p>
+                    ) : (
+                        <div className="table-container">
+                            <table className="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Cliente</th>
+                                        <th>Importe</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.map((row) => (
+                                        <tr
+                                            key={row.id}
+                                            className={`table-row-clickable${row.id === selectedId ? ' row-selected' : ''}`}
+                                            onClick={() => {
+                                                setSelectedId(row.id);
+                                                setError('');
+                                            }}
+                                        >
+                                            <td>
+                                                <Button
+                                                    variant="link"
+                                                    className="cxc-client-link"
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setSelectedId(row.id);
+                                                        setError('');
+                                                    }}
+                                                >
+                                                    {row.client.name}
+                                                </Button>
+                                                {state === 'all' && (
+                                                    <span className={`cxc-badge cxc-badge-${row.state.toLowerCase()}`}>
+                                                        <span className="visually-hidden">Estado: </span>
+                                                        {stateLabels[row.state]}
+                                                    </span>
+                                                )}
+                                                <small className="cxc-muted">
+                                                    {clock(row.registeredAt)} · {row.methodName}
+                                                    {row.reference ? ` · Ref. ${row.reference}` : ''}
+                                                </small>
+                                            </td>
+                                            <td>{money(row.amount, row.currency)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
                     )}
-                    {rows.length > 0 && (
-                        <ul className="cxc-review-list">
-                            {rows.map((row) => (
-                                <li key={row.id}>
-                                    <button
-                                        type="button"
-                                        className={`cxc-review-row${row.id === selectedId ? ' cxc-review-row-active' : ''}`}
-                                        aria-current={row.id === selectedId ? 'true' : undefined}
-                                        onClick={() => {
-                                            setSelectedId(row.id);
-                                            setError('');
-                                        }}
-                                    >
-                                        <span className="cxc-review-row-main">
-                                            <strong>{row.client.name}</strong>
-                                            <span className="cxc-review-row-amount">
-                                                {money(row.amount, row.currency)}
-                                            </span>
-                                        </span>
-                                        <span className="cxc-review-row-meta">
-                                            {clock(row.registeredAt)}
-                                            {row.reference ? ` · Ref. ${row.reference}` : ''} · {row.methodName}
-                                        </span>
-                                        {state === 'all' && (
-                                            <span
-                                                className={`cxc-review-state cxc-review-state-${row.state.toLowerCase()}`}
-                                            >
-                                                {stateLabels[row.state]}
-                                            </span>
-                                        )}
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
                     {pages > 1 && (
-                        <nav className="cxc-review-pages" aria-label="Páginas de abonos">
+                        <div className="cxc-review-pages">
                             <Button
                                 size="sm"
                                 variant="outline-secondary"
@@ -500,7 +502,7 @@ export default function PaymentReview({ onChanged, onCorrect }) {
                             >
                                 Anterior
                             </Button>
-                            <span>
+                            <span className="cxc-muted">
                                 Página {page} de {pages}
                             </span>
                             <Button
@@ -514,12 +516,12 @@ export default function PaymentReview({ onChanged, onCorrect }) {
                             >
                                 Siguiente
                             </Button>
-                        </nav>
+                        </div>
                     )}
-                </section>
+                </div>
                 {selectedId ? (
                     account.error ? (
-                        <section className="cxc-review-detail" aria-label="Detalle del abono">
+                        <section className="cxc-panel cxc-review-detail" aria-label="Detalle del abono">
                             <Button variant="link" className="cxc-review-back" onClick={() => setSelectedId(null)}>
                                 Volver a la lista
                             </Button>
@@ -531,30 +533,29 @@ export default function PaymentReview({ onChanged, onCorrect }) {
                             </Alert>
                         </section>
                     ) : account.data ? (
-                        <>
-                            <Button variant="link" className="cxc-review-back" onClick={() => setSelectedId(null)}>
-                                Volver a la lista
-                            </Button>
-                            <SubmissionDetail
-                                key={account.data.submission.id}
-                                account={account.data}
-                                busy={busy}
-                                error={error}
-                                onApprove={approve}
-                                onReject={reject}
-                                onCorrect={onCorrect}
-                            />
-                        </>
+                        <SubmissionDetail
+                            key={account.data.submission.id}
+                            account={account.data}
+                            busy={busy}
+                            error={error}
+                            onApprove={approve}
+                            onReject={reject}
+                            onCorrect={onCorrect}
+                            onBack={() => setSelectedId(null)}
+                        />
                     ) : (
-                        <section className="cxc-review-detail" aria-label="Detalle del abono">
+                        <section className="cxc-panel cxc-review-detail" aria-label="Detalle del abono">
                             <div className="cxc-loading" role="status">
                                 <Spinner animation="border" size="sm" /> Cargando detalle…
                             </div>
                         </section>
                     )
                 ) : (
-                    <section className="cxc-review-detail cxc-review-detail-empty" aria-label="Detalle del abono">
-                        <p>Selecciona un abono para revisar sus datos y decidir.</p>
+                    <section
+                        className="cxc-panel cxc-review-detail cxc-review-detail-empty"
+                        aria-label="Detalle del abono"
+                    >
+                        <p className="cxc-muted">Selecciona un abono para revisarlo.</p>
                     </section>
                 )}
             </div>

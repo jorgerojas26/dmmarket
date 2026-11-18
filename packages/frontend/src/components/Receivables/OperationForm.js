@@ -525,11 +525,6 @@ export default function OperationForm({
                     {(!preview || clientClosure) &&
                         (payment ? (
                             <>
-                                <p className="cxc-pending-hint">
-                                    {action.correctsId
-                                        ? 'Este registro corrige un abono rechazado y requerirá una nueva aprobación.'
-                                        : 'El abono quedará pendiente de aprobación. El saldo no cambia hasta que se apruebe.'}
-                                </p>
                                 <div className="cxc-payment-amount">
                                     <div className="cxc-form-grid">
                                         <Form.Group controlId="cxc-amount">
@@ -851,11 +846,9 @@ export default function OperationForm({
                                 ))}
                             </ul>
                             {payment && preview.residualAmount && (
-                                <Alert variant="info">
-                                    Quedará un saldo residual de{' '}
-                                    <strong>{money(preview.residualAmount, 'USD', 4)} USD</strong>. Puedes cerrarlo por
-                                    separado después.
-                                </Alert>
+                                <p className="cxc-muted">
+                                    Queda un saldo residual de {money(preview.residualAmount, 'USD', 4)} USD.
+                                </p>
                             )}
                             <div className="cxc-resulting-balance">
                                 <span>
@@ -870,12 +863,6 @@ export default function OperationForm({
                                 <Alert variant="warning">
                                     Excedente no aplicado: <strong>{money(preview.excess)}</strong>. Es informativo; no
                                     genera saldo a favor ni devolución.
-                                </Alert>
-                            )}
-                            {payment && (
-                                <Alert variant="info" className="cxc-pending-notice">
-                                    El abono quedará pendiente de aprobación. El saldo del cliente no cambiará hasta que
-                                    un encargado lo apruebe.
                                 </Alert>
                             )}
                         </div>

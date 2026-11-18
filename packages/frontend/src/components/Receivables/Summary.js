@@ -1,7 +1,7 @@
 import Spinner from 'react-bootstrap/Spinner';
 import { money } from './format';
 
-export default function Summary({ summary, portfolio = false, loading = false }) {
+export default function Summary({ summary, portfolio = false, loading = false, pendingReview = null }) {
     const cards = [
         { label: 'Saldo pendiente', value: summary ? money(summary.balance) : '—', tone: 'primary' },
         { label: 'Saldo vencido', value: summary ? money(summary.overdue) : '—', tone: 'warning' },
@@ -17,6 +17,7 @@ export default function Summary({ summary, portfolio = false, loading = false })
             tone: 'success',
         });
     }
+    const pending = Number(pendingReview) > 0 ? pendingReview : null;
     return (
         <dl className={`cxc-stats${portfolio ? ' cxc-stats-four' : ''}`} aria-busy={loading}>
             {cards.map((card) => (
@@ -31,6 +32,9 @@ export default function Summary({ summary, portfolio = false, loading = false })
                             </span>
                         )}
                     </dd>
+                    {pending && card.tone === 'primary' && (
+                        <p className="cxc-stat-note">+ {money(pending)} por verificar</p>
+                    )}
                 </div>
             ))}
         </dl>

@@ -122,12 +122,16 @@ export default function PaymentDrawer({ client = null, correction = null, onClos
                         </section>
                     )}
                     {result ? (
-                        <section className="cxc-payment-success" aria-label="Abono registrado para aprobación">
+                        <section className="cxc-payment-success" aria-label="Abono registrado">
+                            <p className="cxc-payment-success-eyebrow">
+                                Abono {result.submission.id.slice(0, 8)}
+                                <span className="cxc-badge cxc-badge-pending">Pendiente de aprobación</span>
+                            </p>
                             <h2 ref={successTitle} tabIndex={-1}>
-                                Abono registrado para aprobación
+                                Abono registrado
                             </h2>
                             <p role="status">
-                                Se registraron {money(result.submission.amount, result.submission.currency)} para{' '}
+                                {money(result.submission.amount, result.submission.currency)} de{' '}
                                 {identity.name || identity.id}.
                             </p>
                             {correction && (
@@ -135,7 +139,7 @@ export default function PaymentDrawer({ client = null, correction = null, onClos
                             )}
                             <dl>
                                 <div>
-                                    <dt>Aplicado a la deuda al aprobar · USD</dt>
+                                    <dt>Aplicado al aprobar · USD</dt>
                                     <dd>{money(result.proposal.applied)}</dd>
                                 </div>
                                 <div>
@@ -143,15 +147,11 @@ export default function PaymentDrawer({ client = null, correction = null, onClos
                                     <dd>{money(result.proposal.balanceAfter)}</dd>
                                 </div>
                             </dl>
-                            <Alert variant="info">
-                                Queda pendiente de aprobación. El saldo del cliente no cambiará hasta que un encargado
-                                lo apruebe en Cuentas por cobrar → Abonos.
-                            </Alert>
                             {Number(result.proposal.excess) > 0 && (
-                                <Alert variant="warning">
+                                <p className="cxc-muted">
                                     Excedente no aplicado: {money(result.proposal.excess)}. No genera saldo a favor ni
                                     devolución.
-                                </Alert>
+                                </p>
                             )}
                             {refreshFailed && (
                                 <Alert variant="warning" role="alert">

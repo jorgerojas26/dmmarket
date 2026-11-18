@@ -63,7 +63,10 @@ const preview = {
     snapshot: 'snapshot',
     applications: [{ id: 1, sale: 'A', amount: '100.0000' }],
 };
-const registered = (value) => ({ submission: { ...value }, proposal: { ...value } });
+const registered = (value) => ({
+    submission: { id: 'abono-0001', ...value },
+    proposal: { ...value },
+});
 const portfolio = {
     data: [{ ...client, balance: '100.0000', overdue: '50.0000', pendingCount: 1, lastPayment: null }],
     total: 1,
@@ -388,8 +391,8 @@ it('keeps a successful payment visible even if refreshing its account fails', as
     await screen.findByText('Revisa antes de confirmar');
     fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText(/El abono está guardado. No se pudo actualizar la vista/);
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toHaveTextContent('$120,00');
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('$120,00');
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent(
         'Saldo si se aprueba · USD',
     );
     expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
@@ -856,8 +859,8 @@ it('shows a local bolivar estimate but reviews and saves only the server convers
     expect(screen.getAllByText('$40,00')).toHaveLength(3);
     userEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toHaveTextContent('Bs 5.000,00');
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toHaveTextContent('$60,00');
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('Bs 5.000,00');
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('$60,00');
     expect(registerReceivablePayment).toHaveBeenCalledWith(
         'C1',
         expect.objectContaining({
@@ -925,14 +928,14 @@ it('keeps the saved result after refresh errors and retries queries without regi
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
     userEvent.click(await screen.findByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText(/El abono está guardado/);
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent(
         'Excedente no aplicado: $20,00',
     );
     userEvent.click(screen.getByRole('button', { name: 'Reintentar consulta' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar consulta' })).not.toBeInTheDocument());
     expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toBeInTheDocument();
 });
 
 it('retains the drawer request ID on retries and blocks closing a pending confirmation', async () => {
@@ -960,7 +963,7 @@ it('retains the drawer request ID on retries and blocks closing a pending confir
     expect(registerReceivablePayment.mock.calls[1][1].requestId).toBe(original);
     expect(close).not.toHaveBeenCalled();
     await act(async () => finish(registered(preview)));
-    expect(screen.getByRole('region', { name: 'Abono registrado para aprobación' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toBeInTheDocument();
 });
 
 it('returns focus to portfolio search after the paid client leaves the table', async () => {
@@ -1180,7 +1183,7 @@ it('shows two decimals in review and success while preserving the server snapsho
     expect(screen.queryByText(/40,1234|59,8766/)).not.toBeInTheDocument();
     userEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
-    const result = screen.getByRole('region', { name: 'Abono registrado para aprobación' });
+    const result = screen.getByRole('region', { name: 'Abono registrado' });
     expect(result).toHaveTextContent('Bs 4.012,34');
     expect(result).toHaveTextContent('$40,12');
     expect(result).toHaveTextContent('$59,88');
