@@ -369,7 +369,7 @@ export default function Receivables() {
                                 setPage(1);
                             }}
                         />
-                        <Form.Group className="cxc-filter">
+                        <Form.Group className="cxc-filter cxc-filter-review-state">
                             <Select
                                 inputId="cxc-review-state"
                                 aria-label="Estado del abono"
