@@ -6,6 +6,8 @@ const preparation = require("../migrations/20261031_prepare_receivables_writes")
 let environment;
 let client;
 let user;
+let reviewer;
+let reviewerClient;
 
 beforeAll(async () => {
   environment = await startEnvironment({ web: true });
@@ -18,6 +20,16 @@ beforeAll(async () => {
   client = environment.client();
   await client.login(user);
   await client.request("/api/auth/mfa", { method: "POST", body: { token: await environment.token(user.secret) } });
+  reviewer = await environment.seedUser({
+    permissions: ["receivables.read", "receivables.review"].map((capability) => ({ capability, scope: "global" })),
+    enrolled: true,
+  });
+  reviewerClient = environment.client();
+  await reviewerClient.login(reviewer);
+  await reviewerClient.request("/api/auth/mfa", {
+    method: "POST",
+    body: { token: await environment.token(reviewer.secret) },
+  });
 });
 
 afterAll(async () => {
@@ -89,22 +101,41 @@ test("actualización automática desde main conserva historia y prepara únicame
   await expect(preparation.down(environment.db)).rejects.toThrow("no se revierte");
 });
 
-test("el esquema actualizado registra abonos con actor y no duplica una solicitud repetida", async () => {
+test("el esquema actualizado registra abonos pendientes y el aprobador queda atribuido", async () => {
   const payload = { type: "payment", amount: "5", currency: "USD", date: "2026-01-10", method: "EFECTIVO" };
-  const preview = await client.request("/api/receivables/CXC-C2/preview", { method: "POST", body: payload });
-  expect(preview.status).toBe(200);
   const requestId = randomUUID();
-  const request = { ...payload, requestId, snapshot: preview.body.snapshot };
+  const request = { ...payload, requestId };
+  let submissionId;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const result = await client.request("/api/receivables/CXC-C2/operations", { method: "POST", body: request });
+    const result = await client.request("/api/receivables/CXC-C2/payments", { method: "POST", body: request });
     expect(result.status).toBe(200);
+    expect(result.body.submission.state).toBe("PENDING");
+    submissionId = result.body.submission.id;
   }
-  expect(Number((await environment.db("cxc_movimientos").count("* as n").first()).n)).toBe(1);
-  expect((await environment.db("cxc_operaciones").where("IdOperacion", requestId).first()).ActorId).toBe(user.id);
+  expect(await environment.db("cxc_movimientos")).toHaveLength(0);
   expect(
     await environment
       .db("dmmarket_auth_events")
-      .where({ actor_id: user.id, action: "receivables.payment", reason: requestId })
+      .where({ actor_id: user.id, action: "receivables.payment_registered", reason: submissionId })
+      .first(),
+  ).toBeTruthy();
+
+  const detail = await reviewerClient.request(`/api/receivables/payments/${submissionId}`);
+  expect(detail.status).toBe(200);
+  const approved = await reviewerClient.request(`/api/receivables/payments/${submissionId}/approve`, {
+    method: "POST",
+    body: { snapshot: detail.body.proposal.snapshot },
+  });
+  expect(approved.status).toBe(200);
+  expect(approved.body.submission.state).toBe("APPROVED");
+  expect(Number((await environment.db("cxc_movimientos").count("* as n").first()).n)).toBe(1);
+  expect((await environment.db("cxc_operaciones").where("IdOperacion", submissionId).first()).ActorId).toBe(
+    reviewer.id,
+  );
+  expect(
+    await environment
+      .db("dmmarket_auth_events")
+      .where({ actor_id: reviewer.id, action: "receivables.approved", reason: submissionId })
       .first(),
   ).toBeTruthy();
 });

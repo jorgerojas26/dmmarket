@@ -67,7 +67,7 @@ function expectPrivate(value) {
   expect(JSON.stringify(value)).not.toContain("PRIVATE-");
 }
 
-test("los siete roles expresan responsabilidades y Administrador excluye solo herramientas técnicas", async () => {
+test("los roles base expresan responsabilidades y Administrador excluye solo herramientas técnicas", async () => {
   expect((await environment.db("dmmarket_auth_roles")).map((row) => row.name).sort()).toEqual(
     [
       "Superusuario",
@@ -77,6 +77,7 @@ test("los siete roles expresan responsabilidades y Administrador excluye solo he
       "Vendedor",
       "Anulación de abonos",
       "Cierre de deudas",
+      "Conciliación de abonos",
     ].sort(),
   );
   const admin = createAccess((await role("Administrador")).grants);
@@ -87,6 +88,7 @@ test("los siete roles expresan responsabilidades y Administrador excluye solo he
     "clients.receivables.reopen",
     "clients.receivables.close",
     "clients.receivables.void",
+    "clients.receivables.review",
     "sales.dashboard.financial",
     "settings.currency.update",
   ])
@@ -103,6 +105,16 @@ test("los siete roles expresan responsabilidades y Administrador excluye solo he
     expect(admin.hasGlobal(capability)).toBe(false);
   const superuser = createAccess((await role("Superusuario")).grants);
   for (const capability of Object.keys(CAPABILITIES)) expect(superuser.hasGlobal(capability)).toBe(true);
+  const conciliation = createAccess((await role("Conciliación de abonos")).grants);
+  expect(conciliation.hasGlobal("clients.receivables.read")).toBe(true);
+  expect(conciliation.hasGlobal("clients.receivables.review")).toBe(true);
+  for (const capability of [
+    "clients.receivables.payment",
+    "clients.receivables.void",
+    "clients.receivables.close",
+    "clients.receivables.reopen",
+  ])
+    expect(conciliation.hasGlobal(capability)).toBe(false);
 });
 
 test("Consultor consulta todo el negocio sin operaciones, datos sensibles ni administración", async () => {
