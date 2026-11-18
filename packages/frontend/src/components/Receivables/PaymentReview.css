@@ -68,7 +68,7 @@
 .cxc-review-detail {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 0.75rem;
 }
 .cxc-review-detail-head {
     display: flex;
@@ -79,7 +79,7 @@
     border-bottom: 1px solid #2f3338;
 }
 .cxc-review-detail-head h3 {
-    margin: 0 0 0.25rem;
+    margin: 0;
     font-size: 1.05rem;
     color: #e9ecef;
     overflow-wrap: anywhere;
@@ -111,37 +111,49 @@
     color: #adb5bd;
     font-size: 0.78rem;
 }
-.cxc-review-values {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem 1rem;
-    margin: 0;
-}
-.cxc-review-values dt {
-    color: #adb5bd;
-    font-size: 0.76rem;
-    font-weight: 500;
-}
-.cxc-review-values dd {
+
+.cxc-review-facts {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
-    margin: 0.2rem 0 0;
-    min-height: 1.25rem;
-    color: #e9ecef;
-    font-size: 0.88rem;
-    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    color: #adb5bd;
+    font-size: 0.85rem;
+}
+.cxc-review-impact {
+    padding: 0.75rem 0.85rem;
+    border-radius: 8px;
+    background: #16191d;
+}
+.cxc-review-impact p {
+    margin: 0;
+    color: #c4cad4;
+    font-size: 0.85rem;
+}
+.cxc-review-balance {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.6rem !important;
+    padding-top: 0.6rem;
+    border-top: 1px solid #2a2f35;
+}
+.cxc-review-balance span {
+    color: #adb5bd;
+    font-size: 0.8rem;
+}
+.cxc-review-balance strong {
+    color: #20c997;
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
 }
 .cxc-review-copy {
     padding: 0;
     font-size: 0.75rem;
 }
-.cxc-review-proposal h4 {
-    margin: 0 0 0.5rem;
-    color: #ced4da;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
+
 .cxc-review-applications {
     display: flex;
     flex-direction: column;
@@ -163,32 +175,7 @@
     color: #e9ecef;
     font-variant-numeric: tabular-nums;
 }
-.cxc-review-totals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 2rem;
-    margin: 0;
-    padding-top: 0.6rem;
-    border-top: 1px solid #2a2f35;
-}
-.cxc-review-totals div {
-    min-width: 120px;
-}
-.cxc-review-totals dt {
-    color: #adb5bd;
-    font-size: 0.76rem;
-    font-weight: 500;
-}
-.cxc-review-totals dd {
-    margin: 0.2rem 0 0;
-    color: #e9ecef;
-    font-size: 0.95rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-.cxc-review-total-result {
-    color: #20c997;
-}
+
 .cxc-review-decision {
     margin: 0;
 }

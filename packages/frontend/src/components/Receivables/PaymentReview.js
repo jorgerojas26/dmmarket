@@ -123,64 +123,46 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                         </span>
                     </p>
                     <h3>{submission.client.name}</h3>
-                    <p className="cxc-muted">
-                        {submission.client.id} · {submission.methodName}
-                    </p>
                 </div>
                 <div className="cxc-review-amount">
                     <strong>{money(submission.amount, submission.currency)}</strong>
-                    {submission.currency === 'BsS' && (
-                        <span>
-                            {money(submission.base)} USD · tasa {rateLabel(submission.rate)}
-                        </span>
-                    )}
+                    {submission.currency === 'BsS' && <span>{money(submission.base)} USD</span>}
                 </div>
             </header>
+            <p className="cxc-review-facts">
+                {[
+                    submission.client.id,
+                    dateLabel(submission.paymentDate),
+                    submission.methodName,
+                    submission.reference && `Ref. ${submission.reference}`,
+                    submission.bank,
+                ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                {submission.reference && <CopyReference value={submission.reference} />}
+            </p>
+            {submission.notes && <p className="cxc-review-facts">{submission.notes}</p>}
             {submission.corrects && (
-                <p className="cxc-muted">Corrige el abono rechazado {submission.corrects.id.slice(0, 8)}.</p>
+                <p className="cxc-review-facts">Corrige el abono rechazado {submission.corrects.id.slice(0, 8)}.</p>
             )}
             {submission.correctedBy && (
-                <p className="cxc-muted">Corregido mediante el abono {submission.correctedBy.id.slice(0, 8)}.</p>
+                <p className="cxc-review-facts">Corregido mediante el abono {submission.correctedBy.id.slice(0, 8)}.</p>
             )}
-            <dl className="cxc-review-values">
-                <div>
-                    <dt>Fecha del pago</dt>
-                    <dd>{dateLabel(submission.paymentDate)}</dd>
-                </div>
-                <div>
-                    <dt>Registrado</dt>
-                    <dd>{clock(submission.registeredAt)}</dd>
-                </div>
-                <div>
-                    <dt>Método</dt>
-                    <dd>{submission.methodName}</dd>
-                </div>
-                <div>
-                    <dt>Banco</dt>
-                    <dd>{submission.bank || '—'}</dd>
-                </div>
-                <div>
-                    <dt>Referencia</dt>
-                    <dd>
-                        {submission.reference || '—'}
-                        {submission.reference && <CopyReference value={submission.reference} />}
-                    </dd>
-                </div>
-                <div>
-                    <dt>Observaciones</dt>
-                    <dd>{submission.notes || '—'}</dd>
-                </div>
-            </dl>
             {proposalError && (
                 <Alert variant="danger" role="alert">
                     No se puede calcular la aplicación: {proposalError}
                 </Alert>
             )}
             {proposal && !proposalError && (pending || submission.state === 'APPROVED') && (
-                <div className="cxc-review-proposal">
-                    <h4>{pending ? 'Aplicación propuesta' : 'Aplicación registrada'}</h4>
-                    {proposal.applications.length > 0 ? (
-                        <ul className="cxc-review-applications" aria-label="Importes por factura">
+                <div className="cxc-review-impact">
+                    <p>
+                        {proposal.applications.length === 1
+                            ? `Se aplica a la factura ${proposal.applications[0].sale}`
+                            : `Se aplica a ${proposal.applications.length} facturas`}
+                        {Number(proposal.excess) > 0 && ` · ${money(proposal.excess)} sin aplicar`}
+                    </p>
+                    {proposal.applications.length > 1 && (
+                        <ul className="cxc-review-applications">
                             {proposal.applications.map((application) => (
                                 <li key={application.id}>
                                     <span>Factura {application.sale}</span>
@@ -188,30 +170,17 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                                 </li>
                             ))}
                         </ul>
-                    ) : (
-                        <p className="cxc-muted">No hay deuda pendiente para aplicar este abono.</p>
                     )}
-                    <dl className="cxc-review-totals">
-                        <div>
-                            <dt>Aplicado a la deuda</dt>
-                            <dd>{money(proposal.applied)}</dd>
-                        </div>
-                        <div>
-                            <dt>{pending ? 'Saldo si se aprueba' : 'Saldo al aprobar'}</dt>
-                            <dd className="cxc-review-total-result">{money(proposal.balanceAfter)}</dd>
-                        </div>
-                    </dl>
-                    {Number(proposal.excess) > 0 && (
-                        <p className="cxc-muted">
-                            Excedente no aplicado: {money(proposal.excess)}. No genera saldo a favor ni devolución.
-                        </p>
-                    )}
+                    <p className="cxc-review-balance">
+                        <span>{pending ? 'Saldo si se aprueba' : 'Saldo al aprobar'}</span>
+                        <strong>{money(proposal.balanceAfter)}</strong>
+                    </p>
                 </div>
             )}
             {!pending && (
-                <p className="cxc-muted cxc-review-decision">
+                <p className="cxc-review-facts">
                     {submission.state === 'APPROVED'
-                        ? `Aprobado el ${dateLabel(submission.decidedAt)}. La deuda del cliente ya incluye este abono.`
+                        ? `Aprobado el ${dateLabel(submission.decidedAt)}`
                         : `Rechazado el ${dateLabel(submission.decidedAt)} · ${submission.rejectionReason}`}
                 </p>
             )}
