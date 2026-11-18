@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
+import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, money, rateLabel } from './format';
@@ -39,72 +40,83 @@ function CopyReference({ value }) {
     );
 }
 
-function RejectionForm({ busy, onCancel, onConfirm }) {
+function RejectionModal({ busy, error, onCancel, onConfirm }) {
     const [reason, setReason] = useState('');
-    const [error, setError] = useState('');
+    const [invalid, setInvalid] = useState(false);
     const input = useRef(null);
     useEffect(() => {
         input.current?.focus();
     }, []);
     return (
-        <Form
-            className="cxc-review-rejection"
-            aria-label="Motivo del rechazo"
-            onSubmit={(event) => {
-                event.preventDefault();
-                if (!reason.trim()) {
-                    setError('Indica el motivo del rechazo.');
-                    return;
-                }
-                setError('');
-                onConfirm(reason.trim());
-            }}
-        >
-            <Form.Group controlId="cxc-rejection-reason">
-                <Form.Label>
-                    Motivo <span className="cxc-optional">obligatorio</span>
-                </Form.Label>
-                <Form.Control
-                    as="textarea"
-                    ref={input}
-                    rows={2}
-                    maxLength={250}
-                    required
-                    placeholder="Qué no coincide, para que el empleado pueda corregirlo"
-                    value={reason}
-                    isInvalid={!!error}
-                    onChange={(event) => {
-                        setReason(event.target.value);
-                        setError('');
-                    }}
-                />
-                <Form.Control.Feedback type="invalid">{error}</Form.Control.Feedback>
-            </Form.Group>
-            <fieldset className="cxc-review-reasons" aria-label="Motivos frecuentes">
-                {reasons.map((option) => (
-                    <Button
-                        key={option}
-                        type="button"
-                        size="sm"
-                        variant="outline-secondary"
-                        onClick={() => {
-                            setReason(option);
-                            setError('');
-                        }}
-                    >
-                        {option}
+        <Modal show onHide={busy ? undefined : onCancel} centered className="cxc-rejection-modal">
+            <Modal.Header closeButton={!busy} closeLabel="Cerrar rechazo">
+                <Modal.Title>Rechazar abono</Modal.Title>
+            </Modal.Header>
+            <Form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!reason.trim()) {
+                        setInvalid(true);
+                        return;
+                    }
+                    setInvalid(false);
+                    onConfirm(reason.trim());
+                }}
+            >
+                <Modal.Body>
+                    <Form.Group controlId="cxc-rejection-reason">
+                        <Form.Label>
+                            Motivo <span className="cxc-optional">obligatorio</span>
+                        </Form.Label>
+                        <Form.Control
+                            as="textarea"
+                            ref={input}
+                            rows={3}
+                            maxLength={250}
+                            required
+                            placeholder="Qué no coincide, para que el empleado pueda corregirlo"
+                            value={reason}
+                            isInvalid={invalid}
+                            onChange={(event) => {
+                                setReason(event.target.value);
+                                setInvalid(false);
+                            }}
+                        />
+                        <Form.Control.Feedback type="invalid">Indica el motivo del rechazo.</Form.Control.Feedback>
+                    </Form.Group>
+                    <fieldset className="cxc-review-reasons" aria-label="Motivos frecuentes">
+                        {reasons.map((option) => (
+                            <Button
+                                key={option}
+                                type="button"
+                                size="sm"
+                                variant="outline-secondary"
+                                disabled={busy}
+                                onClick={() => {
+                                    setReason(option);
+                                    setInvalid(false);
+                                }}
+                            >
+                                {option}
+                            </Button>
+                        ))}
+                    </fieldset>
+                    {error && (
+                        <Alert variant="danger" role="alert" className="mb-0 mt-3">
+                            {error}
+                        </Alert>
+                    )}
+                </Modal.Body>
+                <Modal.Footer>
+                    <Button variant="outline-secondary" disabled={busy} onClick={onCancel}>
+                        Cancelar
                     </Button>
-                ))}
-            </fieldset>
-            <div className="cxc-actions">
-                <Button variant="outline-secondary" size="sm" disabled={busy} onClick={onCancel}>
-                    Cancelar
-                </Button>
-                <Button type="submit" variant="outline-danger" size="sm" disabled={busy}>
-                    {busy ? 'Rechazando…' : 'Rechazar abono'}
-                </Button>
-            </div>
-        </Form>
+                    <Button type="submit" variant="outline-danger" disabled={busy}>
+                        {busy ? 'Rechazando…' : 'Rechazar abono'}
+                    </Button>
+                </Modal.Footer>
+            </Form>
+        </Modal>
     );
 }
 
@@ -123,25 +135,42 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                         </span>
                     </p>
                     <h3>{submission.client.name}</h3>
+                    <p className="cxc-review-client-id">{submission.client.id}</p>
                 </div>
                 <div className="cxc-review-amount">
                     <strong>{money(submission.amount, submission.currency)}</strong>
                     {submission.currency === 'BsS' && <span>{money(submission.base)} USD</span>}
                 </div>
             </header>
-            <p className="cxc-review-facts">
-                {[
-                    submission.client.id,
-                    dateLabel(submission.paymentDate),
-                    submission.methodName,
-                    submission.reference && `Ref. ${submission.reference}`,
-                    submission.bank,
-                ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                {submission.reference && <CopyReference value={submission.reference} />}
-            </p>
-            {submission.notes && <p className="cxc-review-facts">{submission.notes}</p>}
+            <dl className="cxc-review-values">
+                <div>
+                    <dt>Fecha del pago</dt>
+                    <dd>{dateLabel(submission.paymentDate)}</dd>
+                </div>
+                <div>
+                    <dt>Método</dt>
+                    <dd>{submission.methodName}</dd>
+                </div>
+                <div>
+                    <dt>Referencia</dt>
+                    <dd>
+                        {submission.reference || '—'}
+                        {submission.reference && <CopyReference value={submission.reference} />}
+                    </dd>
+                </div>
+                {submission.bank && (
+                    <div>
+                        <dt>Banco</dt>
+                        <dd>{submission.bank}</dd>
+                    </div>
+                )}
+                {submission.notes && (
+                    <div className="cxc-review-wide">
+                        <dt>Observaciones</dt>
+                        <dd>{submission.notes}</dd>
+                    </div>
+                )}
+            </dl>
             {submission.corrects && (
                 <p className="cxc-review-facts">Corrige el abono rechazado {submission.corrects.id.slice(0, 8)}.</p>
             )}
@@ -154,28 +183,16 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                 </Alert>
             )}
             {proposal && !proposalError && (pending || submission.state === 'APPROVED') && (
-                <div className="cxc-review-impact">
-                    <p>
-                        {proposal.applications.length === 1
-                            ? `Se aplica a la factura ${proposal.applications[0].sale}`
-                            : `Se aplica a ${proposal.applications.length} facturas`}
-                        {Number(proposal.excess) > 0 && ` · ${money(proposal.excess)} sin aplicar`}
-                    </p>
-                    {proposal.applications.length > 1 && (
-                        <ul className="cxc-review-applications">
-                            {proposal.applications.map((application) => (
-                                <li key={application.id}>
-                                    <span>Factura {application.sale}</span>
-                                    <strong>{money(application.amount)}</strong>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    <p className="cxc-review-balance">
-                        <span>{pending ? 'Saldo si se aprueba' : 'Saldo al aprobar'}</span>
-                        <strong>{money(proposal.balanceAfter)}</strong>
-                    </p>
-                </div>
+                <p className="cxc-review-balance">
+                    <span>{pending ? 'Saldo si se aprueba' : 'Saldo al aprobar'}</span>
+                    <span className="cxc-review-balance-values">
+                        <strong className="cxc-review-balance-before">
+                            {money(Number(proposal.balanceAfter) + Number(proposal.applied))}
+                        </strong>
+                        <span aria-hidden="true">→</span>
+                        <strong className="cxc-review-balance-after">{money(proposal.balanceAfter)}</strong>
+                    </span>
+                </p>
             )}
             {!pending && (
                 <p className="cxc-review-facts">
@@ -204,8 +221,9 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                 </div>
             )}
             {pending && rejecting && (
-                <RejectionForm
+                <RejectionModal
                     busy={busy}
+                    error={error}
                     onCancel={() => setRejecting(false)}
                     onConfirm={(reason) => onReject(submission, reason, () => setRejecting(false))}
                 />
