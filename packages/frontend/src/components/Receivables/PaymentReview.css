@@ -17,6 +17,9 @@
 .cxc-review-list .data-table {
     height: auto;
 }
+.cxc-review-list .data-table .cxc-review-when {
+    white-space: nowrap;
+}
 .cxc-review-list .data-table td:first-child {
     max-width: 420px;
 }
@@ -113,7 +116,7 @@
 
 .cxc-review-values {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 0.8rem 1rem;
     margin: 0;
     padding: 0.85rem 0;
@@ -288,6 +291,9 @@
     }
 }
 @media (max-width: 700px) {
+    .cxc-review-list .data-table .cxc-review-when {
+        white-space: nowrap;
+    }
     .cxc-review-list .data-table td:first-child {
         max-width: 190px;
     }

@@ -7,12 +7,11 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
-import { dateLabel, money, rateLabel } from './format';
+import { dateLabel, dateTimeLabel, money, rateLabel } from './format';
 import './PaymentReview.css';
 
 const stateLabels = { PENDING: 'Pendiente', APPROVED: 'Aprobado', REJECTED: 'Rechazado' };
 const reasons = ['Referencia incorrecta', 'Importe incorrecto', 'Pago no localizado', 'Abono duplicado'];
-const clock = (value) => String(value || '').slice(11, 16) || '—';
 
 function CopyReference({ value }) {
     const [copied, setCopied] = useState(false);
@@ -146,6 +145,10 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                 <div>
                     <dt>Fecha del pago</dt>
                     <dd>{dateLabel(submission.paymentDate)}</dd>
+                </div>
+                <div>
+                    <dt>Registrado</dt>
+                    <dd>{dateTimeLabel(submission.registeredAt)}</dd>
                 </div>
                 <div>
                     <dt>Método</dt>
@@ -386,7 +389,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
                                         </Button>
                                     </td>
                                     <td>{money(row.amount, row.currency)}</td>
-                                    <td>{clock(row.registeredAt)}</td>
+                                    <td className="cxc-review-when">{dateTimeLabel(row.registeredAt)}</td>
                                     <td>{row.reference || '—'}</td>
                                     <td>
                                         <span className={`cxc-badge cxc-badge-${row.state.toLowerCase()}`}>
