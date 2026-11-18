@@ -74,7 +74,7 @@ function RejectionModal({ busy, error, onCancel, onConfirm }) {
                             rows={3}
                             maxLength={250}
                             required
-                            placeholder="Qué no coincide, para que el empleado pueda corregirlo"
+                            placeholder="Ej. la referencia no aparece en el estado de cuenta"
                             value={reason}
                             isInvalid={invalid}
                             onChange={(event) => {
