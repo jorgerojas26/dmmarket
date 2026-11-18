@@ -37,20 +37,50 @@ const IconChevron = ({ open }) => (
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease' }}
+        style={{
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.2s ease',
+        }}
     >
         <polyline points="6 9 12 15 18 9" />
     </svg>
 );
 
 const staticRanges = createStaticRanges([
-    { label: 'Hoy', range: () => ({ startDate: new Date(), endDate: new Date() }) },
-    { label: 'Ayer', range: () => ({ startDate: addDays(new Date(), -1), endDate: addDays(new Date(), -1) }) },
-    { label: 'Últimos 7 días', range: () => ({ startDate: addDays(new Date(), -7), endDate: new Date() }) },
-    { label: 'Últimos 30 días', range: () => ({ startDate: addDays(new Date(), -30), endDate: new Date() }) },
-    { label: 'Últimos 3 meses', range: () => ({ startDate: subMonths(new Date(), 3), endDate: new Date() }) },
-    { label: 'Últimos 6 meses', range: () => ({ startDate: subMonths(new Date(), 6), endDate: new Date() }) },
-    { label: 'Este mes', range: () => ({ startDate: startOfMonth(new Date()), endDate: endOfMonth(new Date()) }) },
+    {
+        label: 'Hoy',
+        range: () => ({ startDate: new Date(), endDate: new Date() }),
+    },
+    {
+        label: 'Ayer',
+        range: () => ({
+            startDate: addDays(new Date(), -1),
+            endDate: addDays(new Date(), -1),
+        }),
+    },
+    {
+        label: 'Últimos 7 días',
+        range: () => ({ startDate: addDays(new Date(), -7), endDate: new Date() }),
+    },
+    {
+        label: 'Últimos 30 días',
+        range: () => ({ startDate: addDays(new Date(), -30), endDate: new Date() }),
+    },
+    {
+        label: 'Últimos 3 meses',
+        range: () => ({ startDate: subMonths(new Date(), 3), endDate: new Date() }),
+    },
+    {
+        label: 'Últimos 6 meses',
+        range: () => ({ startDate: subMonths(new Date(), 6), endDate: new Date() }),
+    },
+    {
+        label: 'Este mes',
+        range: () => ({
+            startDate: startOfMonth(new Date()),
+            endDate: endOfMonth(new Date()),
+        }),
+    },
     {
         label: 'Mes pasado',
         range: () => ({
@@ -58,18 +88,27 @@ const staticRanges = createStaticRanges([
             endDate: endOfMonth(subMonths(new Date(), 1)),
         }),
     },
-    { label: 'Este año', range: () => ({ startDate: startOfYear(new Date()), endDate: new Date() }) },
+    {
+        label: 'Este año',
+        range: () => ({ startDate: startOfYear(new Date()), endDate: new Date() }),
+    },
     {
         label: 'Año pasado',
-        range: () => ({ startDate: startOfYear(subYears(new Date(), 1)), endDate: endOfYear(subYears(new Date(), 1)) }),
+        range: () => ({
+            startDate: startOfYear(subYears(new Date(), 1)),
+            endDate: endOfYear(subYears(new Date(), 1)),
+        }),
     },
 ]);
 
 const DateRangePicker = ({
     initialFrom = DateTime.now().minus({ years: 1 }).toISODate(),
     initialTo = DateTime.now().toISODate(),
+    placeholder,
+    initialActive = true,
     onChange,
 }) => {
+    const [active, setActive] = useState(initialActive);
     const wrapperRef = useRef(null);
     const [isOpen, setIsOpen] = useState(false);
     const [state, setState] = useState([
@@ -98,17 +137,28 @@ const DateRangePicker = ({
 
     const handleChange = (ranges) => {
         const { selection } = ranges;
+        setActive(true);
         const from = DateTime.fromJSDate(selection.startDate).toISODate();
         const to = DateTime.fromJSDate(selection.endDate).toISODate();
-        setState([{ ...state[0], startDate: selection.startDate, endDate: selection.endDate }]);
+        setState([
+            {
+                ...state[0],
+                startDate: selection.startDate,
+                endDate: selection.endDate,
+            },
+        ]);
         if (onChange) {
             onChange({ from, to });
         }
     };
 
     const { startDate, endDate } = state[0];
-    const fromLabel = DateTime.fromJSDate(startDate).toFormat('dd MMM yyyy', { locale: 'es' });
-    const toLabel = DateTime.fromJSDate(endDate).toFormat('dd MMM yyyy', { locale: 'es' });
+    const fromLabel = DateTime.fromJSDate(startDate).toFormat('dd MMM yyyy', {
+        locale: 'es',
+    });
+    const toLabel = DateTime.fromJSDate(endDate).toFormat('dd MMM yyyy', {
+        locale: 'es',
+    });
 
     return (
         <div className="date-range-picker-wrapper" ref={wrapperRef}>
@@ -120,7 +170,7 @@ const DateRangePicker = ({
             >
                 <IconCalendar />
                 <span className="date-range-label">
-                    {fromLabel} - {toLabel}
+                    {active || !placeholder ? `${fromLabel} - ${toLabel}` : placeholder}
                 </span>
                 <IconChevron open={isOpen} />
             </button>

@@ -64,6 +64,17 @@ function text(
 	return result;
 }
 
+function dateInput(value, fallback) {
+	if (value === undefined || value === null || value === "") return fallback;
+	if (
+		typeof value !== "string" ||
+		!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+		!Number.isFinite(Date.parse(`${value}T00:00:00Z`))
+	)
+		fail("Indica una fecha válida.");
+	return value;
+}
+
 function nextDay(date) {
 	const value = new Date(`${date}T00:00:00Z`);
 	value.setUTCDate(value.getUTCDate() + 1);
@@ -260,22 +271,20 @@ function createPaymentApprovals({
 		const state = filters.state || "pending";
 		if (state !== "all" && !Object.hasOwn(STATE, state))
 			fail("Estado de abono no válido.");
-		const period = filters.period || "today";
-		if (!["today", "previous", "all"].includes(period))
-			fail("Período de abonos no válido.");
+		const from = dateInput(filters.from, today);
+		const to = dateInput(filters.to, today);
+		if (from > to) fail("El rango de fechas no es válido.");
 		const page = integer(filters.page, 1);
 		const limit = integer(filters.limit, 30, 100);
 		const search = text(filters.search, 100);
-		const start = `${today} 00:00:00`;
-		const end = `${nextDay(today)} 00:00:00`;
+		const start = `${from} 00:00:00`;
+		const end = `${nextDay(to)} 00:00:00`;
 		const scope = () => {
 			const query = submissions(db);
 			if (state !== "all") query.where("s.Estado", STATE[state]);
-			if (period === "today")
-				query
-					.where("s.FechaRegistro", ">=", start)
-					.where("s.FechaRegistro", "<", end);
-			if (period === "previous") query.where("s.FechaRegistro", "<", start);
+			query
+				.where("s.FechaRegistro", ">=", start)
+				.where("s.FechaRegistro", "<", end);
 			if (search)
 				query.where(function () {
 					this.where("c.Empresa", "like", `%${search}%`)
@@ -294,13 +303,11 @@ function createPaymentApprovals({
 			.orderBy("s.Id", direction)
 			.limit(limit)
 			.offset((page - 1) * limit);
-		const pendingQuery = () =>
-			db("dmmarket_payment_submissions").where("Estado", STATE.pending);
-		const [pendingRow, olderRow, decided] = await Promise.all([
-			pendingQuery().count("* as count").sum("MontoBase as base").first(),
-			pendingQuery()
-				.where("FechaRegistro", "<", start)
+		const [pendingRow, decided] = await Promise.all([
+			db("dmmarket_payment_submissions")
+				.where("Estado", STATE.pending)
 				.count("* as count")
+				.sum("MontoBase as base")
 				.first(),
 			db("dmmarket_payment_submissions")
 				.whereIn("Estado", [STATE.approved, STATE.rejected])
@@ -314,6 +321,8 @@ function createPaymentApprovals({
 			Number(decided.find((row) => row.Estado === value)?.count || 0);
 		return {
 			today,
+			from,
+			to,
 			data: rows.map(view),
 			total: Number(count.count),
 			page,
@@ -321,9 +330,8 @@ function createPaymentApprovals({
 			summary: {
 				pending: Number(pendingRow.count || 0),
 				pendingBase: fixed(pendingRow.base || 0),
-				older: Number(olderRow.count || 0),
-				approvedToday: decidedCount(STATE.approved),
-				rejectedToday: decidedCount(STATE.rejected),
+				approved: decidedCount(STATE.approved),
+				rejected: decidedCount(STATE.rejected),
 			},
 		};
 	}

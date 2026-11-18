@@ -177,12 +177,14 @@ describeMysql("payment approvals (isolated MySQL database)", () => {
 
     const listed = await approvals.list({});
     expect(listed.total).toBe(1);
-    expect(listed.summary).toMatchObject({ pending: 1, pendingBase: "30.0000", older: 0, approvedToday: 0 });
-    expect((await approvals.list({ period: "previous" })).total).toBe(0);
+    expect(listed.summary).toMatchObject({ pending: 1, pendingBase: "30.0000", approved: 0, rejected: 0 });
+    expect((await approvals.list({ from: "2026-10-10", to: "2026-10-10" })).total).toBe(0);
     clock += 24 * 60 * 60 * 1000;
-    expect((await approvals.list({ period: "previous" })).total).toBe(1);
-    expect((await approvals.list({})).summary.older).toBe(1);
-    expect((await approvals.list({ period: "all", search: "Nadie" })).total).toBe(0);
+    expect((await approvals.list({ from: "2026-10-11", to: "2026-10-12" })).total).toBe(1);
+    expect((await approvals.list({ from: "2026-10-10", to: "2026-10-12" })).summary.pending).toBe(1);
+    expect((await approvals.list({ from: "2026-10-12", to: "2026-10-12", search: "Nadie" })).total).toBe(0);
+    await expect(approvals.list({ from: "2026-10-12", to: "2026-10-11" })).rejects.toMatchObject({ status: 400 });
+    await expect(approvals.list({ from: "ayer" })).rejects.toMatchObject({ status: 400 });
   });
 
   it("aplica el abono una sola vez al aprobarlo y conserva la aprobación al reintentar", async () => {
@@ -307,7 +309,7 @@ describeMysql("payment approvals (isolated MySQL database)", () => {
     expect(registered.body.submission.state).toBe("PENDING");
     const id = registered.body.submission.id;
 
-    const listed = await api.get("/api/receivables/payments?period=today&state=pending");
+    const listed = await api.get("/api/receivables/payments?from=2026-10-11&to=2026-10-11&state=pending");
     expect(listed.status).toBe(200);
     expect(listed.body.data).toHaveLength(1);
     expect(listed.body.summary.pending).toBe(1);
@@ -338,6 +340,6 @@ describeMysql("payment approvals (isolated MySQL database)", () => {
     const correction = await register(payment("30", { reference: "555555", correctsId: original.submission.id }), "C1");
     expect(correction.submission.client.id).toBe("C1");
     expect(correction.submission.corrects).toMatchObject({ id: original.submission.id, client: "C2" });
-    expect((await approvals.list({ state: "pending", period: "all" })).data[0].client.name).toBe("Cliente Uno");
+    expect((await approvals.list({ state: "pending", from: "2026-10-11", to: "2026-10-12" })).data[0].client.name).toBe("Cliente Uno");
   });
 });
