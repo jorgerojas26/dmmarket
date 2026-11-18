@@ -8,12 +8,11 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
-import { dateLabel, money, rateLabel } from './format';
+import { dateLabel, dateTimeLabel, money, rateLabel } from './format';
 import './PaymentReview.css';
 
 const stateLabels = { PENDING: 'Pendiente', APPROVED: 'Aprobado', REJECTED: 'Rechazado' };
 const reasons = ['Referencia incorrecta', 'Importe incorrecto', 'Pago no localizado', 'Abono duplicado'];
-const clock = (value) => String(value || '').slice(11, 16) || '—';
 
 function CopyReference({ value }) {
     const [copied, setCopied] = useState(false);
