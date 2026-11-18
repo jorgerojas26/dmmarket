@@ -752,3 +752,28 @@
     color: #77818e;
     font-size: 12px;
 }
+
+.cxc-pending-hint {
+    margin: 0 0 0.75rem;
+    color: #ffc107;
+    font-size: 0.8rem;
+}
+.cxc-pending-review {
+    margin: 0.6rem 0 0;
+    color: #ffc107;
+    font-size: 0.82rem;
+}
+.cxc-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.3rem;
+    height: 1.3rem;
+    margin-left: 0.4rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: #ffc107;
+    color: #1a1d21;
+    font-size: 0.7rem;
+    font-weight: 700;
+}

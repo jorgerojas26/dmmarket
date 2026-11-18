@@ -35,6 +35,7 @@ const presets = {
   "receivables.void": ["clients.receivables.void"],
   "receivables.close": ["clients.receivables.close"],
   "receivables.reopen": ["clients.receivables.reopen"],
+  "receivables.review": ["clients.receivables.review"],
   "preferences.read": ["settings.preferences.read", "settings.currency.read"],
   "preferences.update": ["settings.preferences.update", "settings.currency.update"],
   "rates.read": ["settings.rates.read"],

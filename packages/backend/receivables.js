@@ -345,9 +345,14 @@ function createReceivablesService({
   }
 
   async function execute(clientId, body) {
+    const storage = await assertWritableReceivables(db);
+    return db.transaction((connection) => executeInTransaction(connection, clientId, body, storage));
+  }
+
+  async function executeInTransaction(connection, clientId, body, storage = null) {
     if (typeof actorId !== "string" || !/^[a-f0-9-]{36}$/i.test(actorId))
       fail("La operación requiere una cuenta autenticada atribuible.", 503);
-    const storage = await assertWritableReceivables(db);
+    const precision = storage || (await assertWritableReceivables(db));
     await requireSchema();
     if (
       typeof body.requestId !== "string" ||
@@ -358,7 +363,7 @@ function createReceivablesService({
       fail("Revisa la previsualización antes de confirmar.");
     const payload = input(body, localDate(now()));
     const fingerprint = hash({ clientId, actorId, payload, snapshot: body.snapshot });
-    return db.transaction(async (connection) => {
+    {
       const lockKey = hash(clientId);
       await connection.raw(
         "INSERT INTO dmmarket_receivables_locks (ClientKey) VALUES (?) ON DUPLICATE KEY UPDATE ClientKey = VALUES(ClientKey)",
@@ -377,7 +382,7 @@ function createReceivablesService({
         fail("La deuda o la tasa cambió. Vuelve a revisar la previsualización antes de confirmar.", 409);
       result.operationId = body.requestId;
       result.registeredAt = timestamp(now());
-      const registeredAt = storage.fractional ? result.registeredAt : result.registeredAt.slice(0, 19);
+      const registeredAt = precision.fractional ? result.registeredAt : result.registeredAt.slice(0, 19);
       if (result.residualClosure) {
         result.residualClosure.operationId = randomUUID();
         result.residualClosure.paymentOperationId = result.operationId;
@@ -464,7 +469,7 @@ function createReceivablesService({
       }
       await onOperation(connection, result);
       return result;
-    });
+    }
   }
 
   function clientQuery(today) {
@@ -709,6 +714,16 @@ function createReceivablesService({
       const rateRow = referenceRate
         ? await connection("divisas").where("Simbolo", "BsS").orderBy("IdDivisa").first()
         : null;
+      let pendingReview = "0.0000";
+      try {
+        const pending = await connection("dmmarket_payment_submissions")
+          .where({ IdCliente: clientId, Estado: "PENDING" })
+          .sum("MontoBase as amount")
+          .first();
+        pendingReview = fixed(pending?.amount || 0);
+      } catch (error) {
+        if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+      }
       return {
         ...status,
         client: {
@@ -719,6 +734,7 @@ function createReceivablesService({
           unregistered: !!state.client.unregistered,
         },
         summary: summary(state.docs, status.today),
+        pendingReview,
         ...(referenceRate ? { rate: rateRow?.Cambio ? String(rateRow.Cambio) : null } : {}),
         documents: { data: docs.slice((page - 1) * limit, page * limit), total: docs.length, page, limit },
         timeline: {
@@ -767,6 +783,7 @@ function createReceivablesService({
     detail,
     preview,
     execute,
+    executeInTransaction,
     banks: () => activeCatalog("banks"),
     methods: () => activeCatalog("methods"),
     catalog: catalogs.list,
@@ -775,4 +792,4 @@ function createReceivablesService({
   };
 }
 
-module.exports = { createReceivablesService, localDate, input };
+module.exports = { createReceivablesService, localDate, input, timestamp, dateOnly };

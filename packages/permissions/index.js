@@ -25,7 +25,12 @@ const DEFINITIONS = [
       ["directory", "Desglose", ["amounts", "financial", "personal"], ["export"]],
       ["details", "Resumen del cliente", ["amounts", "financial", "personal"], []],
       ["documents", "Documentos del cliente", ["amounts", "financial", "personal"], ["export"]],
-      ["receivables", "Cuentas por cobrar", ["amounts", "personal"], ["export", "payment", "void", "close", "reopen"]],
+      [
+        "receivables",
+        "Cuentas por cobrar",
+        ["amounts", "personal"],
+        ["export", "payment", "void", "close", "reopen", "review"],
+      ],
     ],
   ],
   [
@@ -95,9 +100,22 @@ const LABELS = {
   void: "Anular abonos",
   close: "Cerrar deuda",
   reopen: "Reabrir deuda",
+  review: "Revisar abonos",
 };
 const INFORMATION = ["amounts", "financial", "personal", "inventory"];
-const PRIVILEGED = ["update", "create", "assign", "execute", "sync", "clear", "payment", "void", "close", "reopen"];
+const PRIVILEGED = [
+  "update",
+  "create",
+  "assign",
+  "execute",
+  "sync",
+  "clear",
+  "payment",
+  "void",
+  "close",
+  "reopen",
+  "review",
+];
 const NAVIGATION = {
   sales: ["dashboard", "breakdown", "dispatch"],
   purchases: ["dashboard", "breakdown"],

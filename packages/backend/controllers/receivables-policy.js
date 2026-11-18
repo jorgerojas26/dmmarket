@@ -15,6 +15,10 @@ function requireReceivables(access) {
   if (!access.hasGlobal("read")) denied();
 }
 
+function requireReceivablesReview(access) {
+  if (!access.hasGlobal("read") || !access.hasGlobal("review")) denied();
+}
+
 function requireReceivablesOperation(access, operation) {
   if (
     !access.hasGlobal("read") ||
@@ -24,4 +28,4 @@ function requireReceivablesOperation(access, operation) {
     denied();
 }
 
-module.exports = { requireReceivables, requireReceivablesOperation, OPERATION_CAPABILITIES };
+module.exports = { requireReceivables, requireReceivablesOperation, requireReceivablesReview, OPERATION_CAPABILITIES };

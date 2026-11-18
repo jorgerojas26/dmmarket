@@ -2,7 +2,12 @@ const { requestSession } = require("../auth/resource-policy");
 const { forbidden } = require("../auth/router");
 const express = require("express");
 const { createReceivablesService } = require("../receivables");
-const { requireReceivables, requireReceivablesOperation } = require("../controllers/receivables-policy");
+const {
+  requireReceivables,
+  requireReceivablesOperation,
+  requireReceivablesReview,
+} = require("../controllers/receivables-policy");
+const { createPaymentApprovals } = require("../payment-approvals");
 const { assertWritableReceivables } = require("../receivables-storage");
 const { appendEvent } = require("../auth/identity");
 const { invoiceDetail } = require("../controllers/sales");
@@ -29,10 +34,22 @@ function clientId(value) {
 
 function createReceivablesRoutes({ sessions, security }) {
   const router = express.Router();
+  const reviews = (transaction, access, actorId = null) =>
+    createPaymentApprovals({
+      db: transaction,
+      actorId,
+      service: createReceivablesService({
+        db: transaction,
+        actorId,
+        personal: access.hasGlobal("personal"),
+        referenceRate: access.hasGlobal("settings.rates.read"),
+        canReadSale: () => true,
+      }),
+    });
   const handle = (work, keys) => async (req, res, next) => {
     try {
       res.json(
-        await requestSession(sessions, req, { readOnly: true }, ({ transaction, access }) => {
+        await requestSession(sessions, req, { readOnly: true }, ({ transaction, access, user }) => {
           requireReceivables(access);
           const query = options(req.query, keys);
           if (keys.includes("sortBy") && !access.hasGlobal("amounts") && !query.sortBy) query.sortBy = "name";
@@ -42,7 +59,7 @@ function createReceivablesRoutes({ sessions, security }) {
             referenceRate: access.hasGlobal("settings.rates.read"),
             canReadSale: () => true,
           });
-          return work(service, req, query, transaction, access);
+          return work(service, req, query, transaction, access, user);
         }),
       );
     } catch (error) {
@@ -124,6 +141,20 @@ function createReceivablesRoutes({ sessions, security }) {
     ),
   );
   router.get(
+    "/receivables/payments",
+    handle(
+      (_service, _req, query, transaction, access, user) => reviews(transaction, access, user.id).list(query),
+      ["period", "state", "search", "page", "limit"],
+    ),
+  );
+  router.get(
+    "/receivables/payments/:id",
+    handle(
+      (_service, req, _query, transaction, access, user) => reviews(transaction, access, user.id).detail(req.params.id),
+      [],
+    ),
+  );
+  router.get(
     "/receivables/:clientId",
     handle(
       (service, req, query) => service.detail(clientId(req.params.clientId), query),
@@ -159,6 +190,80 @@ function createReceivablesRoutes({ sessions, security }) {
     "/receivables/catalogs/:type/:id",
     catalog((service, req) => service.saveCatalog(req.params.type, req.params.id, req.body || {}), true),
   );
+  for (const [endpoint, audit] of [
+    ["approve", "receivables.approved"],
+    ["reject", "receivables.rejected"],
+  ])
+    router.post(`/receivables/payments/:id/${endpoint}`, async (req, res, next) => {
+      try {
+        if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
+        res.json(
+          await requestSession(sessions, req, { recent: true }, async ({ transaction, access, user }) => {
+            requireReceivablesReview(access);
+            await assertWritableReceivables(transaction);
+            const body = endpoint === "approve" ? { snapshot: req.body?.snapshot } : { reason: req.body?.reason };
+            if (
+              !req.body ||
+              Array.isArray(req.body) ||
+              Object.keys(req.body).some((key) => !Object.hasOwn(body, key)) ||
+              Object.keys(req.query).length
+            )
+              throw Object.assign(new Error("Decisión del abono no válida."), { status: 400 });
+            const result = await reviews(transaction, access, user.id)[endpoint](req.params.id, body);
+            await appendEvent(transaction, {
+              actorId: user.id,
+              action: audit,
+              reason: req.params.id,
+              occurredMs: Date.now(),
+            });
+            return result;
+          }),
+        );
+      } catch (error) {
+        next(error);
+      }
+    });
+  router.post("/receivables/:clientId/payments", async (req, res, next) => {
+    try {
+      if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
+      res.json(
+        await requestSession(sessions, req, { recent: true }, async ({ transaction, access, user }) => {
+          requireReceivablesOperation(access, "payment");
+          await assertWritableReceivables(transaction);
+          const fields = [
+            "type",
+            "amount",
+            "currency",
+            "date",
+            "method",
+            "reference",
+            "bank",
+            "notes",
+            "rate",
+            "requestId",
+            "correctsId",
+          ];
+          if (
+            !req.body ||
+            Array.isArray(req.body) ||
+            Object.keys(req.body).some((key) => !fields.includes(key)) ||
+            Object.keys(req.query).length
+          )
+            throw Object.assign(new Error("Abono no válido."), { status: 400 });
+          const result = await reviews(transaction, access, user.id).register(clientId(req.params.clientId), req.body);
+          await appendEvent(transaction, {
+            actorId: user.id,
+            action: "receivables.payment_registered",
+            reason: result.submission.id,
+            occurredMs: Date.now(),
+          });
+          return result;
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
   for (const [endpoint, commit] of [
     ["preview", false],
     ["operations", true],
@@ -171,6 +276,13 @@ function createReceivablesRoutes({ sessions, security }) {
             const body = req.body;
             const type = body?.type;
             requireReceivablesOperation(access, type);
+            if (commit && type === "payment")
+              throw Object.assign(
+                new Error(
+                  "Los abonos se registran para aprobación. Regístralo como abono pendiente y apruébalo después.",
+                ),
+                { status: 400 },
+              );
             await assertWritableReceivables(transaction);
             const fields =
               type === "payment"

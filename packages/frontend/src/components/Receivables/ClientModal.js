@@ -575,6 +575,12 @@ export default function ClientModal({
                         <>
                             <section className="cxc-account-overview" aria-label="Resumen de la cuenta">
                                 <Summary summary={data.summary} />
+                                {Number(data.pendingReview) > 0 && (
+                                    <p className="cxc-pending-review" role="status">
+                                        Abonos por verificar: <strong>{money(data.pendingReview)} USD</strong>. No
+                                        reducen el saldo hasta su aprobación.
+                                    </p>
+                                )}
                             </section>
                             <div
                                 className={`cxc-detail-grid${operationOpen && !clientClosure ? ' cxc-detail-grid-operating' : ''}`}

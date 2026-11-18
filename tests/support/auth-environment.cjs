@@ -203,11 +203,13 @@ async function startEnvironment({
     await backend("./migrations/20261028_add_report_settings").up(db);
     await backend("./migrations/20261029_add_collection_catalogs").up(db);
     await backend("./migrations/20261030_add_collection_order").up(db);
+    await backend("./migrations/20261031_add_payment_submissions").up(db);
     await backend("./migrations/20261102_add_user_mfa_requirement").up(db);
     if (!legacyAuth) {
       await backend("./migrations/20261105_individual_commercial_identity").up(db);
       await backend("./migrations/20261106_minimum_operational_roles").up(db);
       await backend("./migrations/20261107_individual_permissions").up(db);
+      await backend("./migrations/20261109_add_receivables_review").up(db);
     }
     environment.db = db;
     environment.configuration = configuration;

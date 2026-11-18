@@ -39,6 +39,20 @@ export const reorderCollectionCatalog = (type, ids) =>
         body: JSON.stringify({ ids }),
     });
 export const fetchReceivables = (filters) => request(`?${params(filters)}`);
+export const fetchPaymentSubmissions = (filters) => request(`/payments?${params(filters)}`);
+export const fetchPaymentSubmission = (id) => request(`/payments/${encodeURIComponent(id)}`);
+export const approvePaymentSubmission = (id, body) =>
+    request(`/payments/${encodeURIComponent(id)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+export const rejectPaymentSubmission = (id, body) =>
+    request(`/payments/${encodeURIComponent(id)}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
 export const fetchReceivableClient = (id, filters) => request(`/${encodeURIComponent(id)}?${params(filters)}`);
 export const fetchReceivableInvoice = (clientId, invoiceId) =>
     request(`/${encodeURIComponent(clientId)}/invoices/${encodeURIComponent(invoiceId)}`);
@@ -54,6 +68,7 @@ const post = (id, endpoint, body) =>
     });
 export const previewReceivableOperation = (id, body) => post(id, 'preview', body);
 export const executeReceivableOperation = (id, body) => post(id, 'operations', body);
+export const registerReceivablePayment = (id, body) => post(id, 'payments', body);
 
 export const fetchReceivableExport = (filters) =>
     fetch(`/api/exports/receivables?${params(filters)}`).then(async (response) => {
