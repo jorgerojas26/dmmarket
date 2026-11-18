@@ -362,7 +362,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
                                 <th>Importe</th>
                                 <th>Registrado</th>
                                 <th>Referencia</th>
-                                <th>Situación</th>
+                                <th>Estado</th>
                             </tr>
                         </thead>
                         <tbody>
