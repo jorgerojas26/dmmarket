@@ -5,14 +5,7 @@
     min-width: 0;
 }
 .cxc-review-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem;
-}
-.cxc-review-search {
-    flex: 1 1 240px;
-    max-width: 380px;
+    min-height: 42px;
 }
 .cxc-review-list .data-table tbody tr.table-row-clickable {
     cursor: pointer;

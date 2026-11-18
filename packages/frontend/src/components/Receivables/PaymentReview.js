@@ -256,6 +256,14 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
         setPage(1);
         setSelectedId(null);
     }, [from, to, state]);
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setTerm(search.trim());
+            setPage(1);
+            setSelectedId(null);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [search]);
     const refresh = async () => {
         setError('');
         setBusy(true);
@@ -296,33 +304,31 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
     };
     return (
         <div className="cxc-review" role="tabpanel" id="cxc-payments-panel" aria-labelledby="cxc-view-payments">
-            <div className="cxc-review-toolbar">
-                <Form
-                    className="cxc-review-search"
-                    role="search"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        setTerm(search.trim());
-                        setPage(1);
-                        setSelectedId(null);
-                    }}
-                >
-                    <Form.Control
+            <div className="table-toolbar cxc-review-toolbar">
+                <div className="table-search-bar">
+                    <svg
+                        className="table-search-icon"
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                    >
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                        />
+                    </svg>
+                    <input
                         className="table-search-input"
                         type="search"
-                        placeholder="Buscar cliente o referencia…"
+                        placeholder="Buscar por cliente o referencia…"
                         aria-label="Buscar abono por cliente o referencia"
                         value={search}
-                        onChange={(event) => {
-                            setSearch(event.target.value);
-                            if (event.target.value === '') {
-                                setTerm('');
-                                setPage(1);
-                                setSelectedId(null);
-                            }
-                        }}
+                        onChange={(event) => setSearch(event.target.value)}
                     />
-                </Form>
+                </div>
             </div>
             {list.error && (
                 <Alert variant="danger" role="alert">
