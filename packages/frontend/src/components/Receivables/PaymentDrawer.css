@@ -313,3 +313,12 @@
         font-size: 0.85rem;
     }
 }
+
+.cxc-payment-success-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.4rem;
+    color: #adb5bd;
+    font-size: 0.78rem;
+}

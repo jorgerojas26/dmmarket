@@ -753,15 +753,11 @@
     font-size: 12px;
 }
 
-.cxc-pending-hint {
-    margin: 0 0 0.75rem;
-    color: #ffc107;
+.cxc-stat-note {
+    margin: 0.35rem 0 0;
+    color: #adb5bd;
     font-size: 0.8rem;
-}
-.cxc-pending-review {
-    margin: 0.6rem 0 0;
-    color: #ffc107;
-    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
 }
 .cxc-tab-count {
     display: inline-flex;

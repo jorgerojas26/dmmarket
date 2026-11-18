@@ -12,6 +12,7 @@ import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Select from 'react-select';
+import { useSWRConfig } from 'swr';
 import { formatUsdMoney as formatMoney } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
 import { useReceivablesAccess } from './access';
@@ -76,6 +77,15 @@ export default function Receivables() {
     });
     const pending = usePaymentSubmissions({ period: 'today', state: 'pending', limit: 1 });
     const pendingCount = pending.data?.summary?.pending || 0;
+    const { mutate: globalMutate } = useSWRConfig();
+    const refreshReview = useCallback(
+        () =>
+            Promise.all([
+                pending.mutate(),
+                globalMutate((key) => Array.isArray(key) && key[0] === 'payment-submissions'),
+            ]),
+        [pending, globalMutate],
+    );
     useEffect(() => {
         if (data?.summary && !error) setLastSummary(data.summary);
     }, [data?.summary, error]);
@@ -349,55 +359,53 @@ export default function Receivables() {
                     </Button>
                 </Alert>
             )}
+            <div>
+                <Summary summary={summary} portfolio loading={summaryLoading} />
+            </div>
             {!isReview && (
-                <>
-                    <div>
-                        <Summary summary={summary} portfolio loading={summaryLoading} />
-                    </div>
-                    <div className="cxc-filters clients-content-wrapper">
-                        <Form.Group className="cxc-filter cxc-route-filter">
-                            <RouteFilter
-                                enabled={can('clients.read')}
-                                inputId="cxc-route"
-                                value={ruta ? { value: ruta, label: ruta } : null}
-                                onChange={changeFilter(setRuta, '')}
-                            />
-                        </Form.Group>
-                        <Form.Group className="cxc-filter">
-                            <Select
-                                inputId={isHistory ? 'cxc-state' : 'cxc-due'}
-                                aria-label={isHistory ? 'Estado' : 'Vencimiento'}
-                                options={isHistory ? stateOptions : dueOptions}
-                                value={
-                                    isHistory
-                                        ? stateOptions.find((option) => option.value === state)
-                                        : dueOptions.find((option) => option.value === due)
-                                }
-                                onChange={changeFilter(isHistory ? setState : setDue, 'all')}
-                                isSearchable={false}
-                                styles={darkSelectStyles}
-                                classNamePrefix="search-select"
-                                menuPortalTarget={document.body}
-                                menuPlacement="auto"
-                            />
-                        </Form.Group>
-                        {hasFilters && (
-                            <Button
-                                variant="link"
-                                className="cxc-reset-filters"
-                                onClick={() => {
-                                    setRuta('');
-                                    setDue('all');
-                                    setState('all');
-                                    setPage(1);
-                                    document.getElementById('cxc-route')?.focus();
-                                }}
-                            >
-                                Restablecer filtros
-                            </Button>
-                        )}
-                    </div>
-                </>
+                <div className="cxc-filters clients-content-wrapper">
+                    <Form.Group className="cxc-filter cxc-route-filter">
+                        <RouteFilter
+                            enabled={can('clients.read')}
+                            inputId="cxc-route"
+                            value={ruta ? { value: ruta, label: ruta } : null}
+                            onChange={changeFilter(setRuta, '')}
+                        />
+                    </Form.Group>
+                    <Form.Group className="cxc-filter">
+                        <Select
+                            inputId={isHistory ? 'cxc-state' : 'cxc-due'}
+                            aria-label={isHistory ? 'Estado' : 'Vencimiento'}
+                            options={isHistory ? stateOptions : dueOptions}
+                            value={
+                                isHistory
+                                    ? stateOptions.find((option) => option.value === state)
+                                    : dueOptions.find((option) => option.value === due)
+                            }
+                            onChange={changeFilter(isHistory ? setState : setDue, 'all')}
+                            isSearchable={false}
+                            styles={darkSelectStyles}
+                            classNamePrefix="search-select"
+                            menuPortalTarget={document.body}
+                            menuPlacement="auto"
+                        />
+                    </Form.Group>
+                    {hasFilters && (
+                        <Button
+                            variant="link"
+                            className="cxc-reset-filters"
+                            onClick={() => {
+                                setRuta('');
+                                setDue('all');
+                                setState('all');
+                                setPage(1);
+                                document.getElementById('cxc-route')?.focus();
+                            }}
+                        >
+                            Restablecer filtros
+                        </Button>
+                    )}
+                </div>
             )}
             <div className="report-tabs">
                 <div className="report-tab-nav" role="tablist" aria-label="Vistas de cuentas por cobrar">
@@ -439,7 +447,10 @@ export default function Receivables() {
                     ))}
                 </div>
                 {isReview ? (
-                    <PaymentReview onChanged={mutate} onCorrect={openCorrection} />
+                    <PaymentReview
+                        onChanged={() => Promise.all([mutate(), refreshReview()])}
+                        onCorrect={openCorrection}
+                    />
                 ) : (
                     <div
                         className="report-tab-content"
@@ -522,7 +533,7 @@ export default function Receivables() {
                             (trigger || pageElement.current?.querySelector('.table-search-input'))?.focus();
                         }, 0);
                     }}
-                    onChanged={() => Promise.all([mutate(), pending.mutate()])}
+                    onChanged={() => Promise.all([mutate(), refreshReview()])}
                 />
             )}
             {selected && (

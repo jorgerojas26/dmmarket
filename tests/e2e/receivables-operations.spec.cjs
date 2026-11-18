@@ -30,13 +30,25 @@ async function enter(page, environment, permissions) {
   return user;
 }
 test.beforeEach(async ({ environment }) => {
-  for (const table of ["cxc_cierres", "cxc_cruces", "cxc_operaciones", "cxc_movimientos", "dmmarket_receivables_locks"])
+  for (const table of [
+    "dmmarket_payment_submissions",
+    "cxc_cierres",
+    "cxc_cruces",
+    "cxc_operaciones",
+    "cxc_movimientos",
+    "dmmarket_receivables_locks",
+  ])
     await environment.db(table).del();
   await environment
     .db("cxc_documentos")
     .update({ SaldoActual: environment.db.raw("MontoOriginal"), Estatus: "PENDIENTE" });
 });
 
+async function approvePending(page) {
+  await page.getByRole("tab", { name: /^Abonos/ }).click();
+  await page.getByRole("button", { name: "Aprobar y siguiente", exact: true }).click();
+  await page.getByRole("tab", { name: /^Con deuda actual/ }).click();
+}
 async function payment(page, amount) {
   await page.getByRole("dialog").getByRole("button", { name: "Registrar abono", exact: true }).click();
   const operation = page.getByRole("form", { name: "Registrar abono", exact: true });
@@ -44,7 +56,7 @@ async function payment(page, amount) {
   await operation.getByLabel("Importe recibido", { exact: true }).fill(amount);
   await operation.getByLabel("Método", { exact: true }).selectOption("EFECTIVO");
   await operation.getByRole("button", { name: "Revisar abono", exact: true }).click();
-  await expect(operation.getByRole("button", { name: "Confirmar abono", exact: true })).toBeVisible();
+  await expect(operation.getByRole("button", { name: "Registrar para aprobación", exact: true })).toBeVisible();
   return operation;
 }
 async function balance(environment, amount) {
@@ -71,15 +83,22 @@ test("cartera original registra, cierra, reabre y anula con actor real y distrib
   const user = await enter(page, environment, [
     grant("receivables.read"),
     grant("receivables.payment"),
+    grant("receivables.review"),
     grant("receivables.close"),
     grant("receivables.reopen"),
     grant("receivables.void"),
   ]);
   const operation = await payment(page, "150");
-  await operation.getByRole("button", { name: "Confirmar abono", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Abono registrado", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Listo", exact: true }).click();
+  const registered = page.waitForResponse(
+    (response) => response.url().endsWith("/api/receivables/C/payments") && response.request().method() === "POST",
+  );
+  await operation.getByRole("button", { name: "Registrar para aprobación", exact: true }).click();
+  expect((await registered).status()).toBe(200);
+  await balance(environment, 300);
+  await page.keyboard.press("Escape");
+  await approvePending(page);
   await balance(environment, 150);
+  await page.getByRole("button", { name: "Cliente sintético", exact: true }).click();
   const row = await environment.db("cxc_operaciones").where("Tipo", "ABONO").first();
   expect(row.ActorId).toBe(user.id);
   expect(
@@ -127,7 +146,7 @@ test("cartera original registra, cierra, reabre y anula con actor real y distrib
           .first()
       ).n,
     ),
-  ).toBe(4);
+  ).toBe(5);
 });
 
 test("permiso exclusivo de abono deshabilita cierres y bloquea cancelación mientras confirma", async ({
@@ -143,12 +162,17 @@ test("permiso exclusivo de abono deshabilita cierres y bloquea cancelación mien
   try {
     await environment.db.raw("LOCK TABLES cxc_documentos WRITE").connection(connection);
     locked = true;
-    await operation.getByRole("button", { name: "Confirmar abono", exact: true }).click();
+    await operation.getByRole("button", { name: "Registrar para aprobación", exact: true }).click();
     await expect(operation.getByRole("button", { name: "Cancelar", exact: true })).toBeDisabled();
     await environment.db.raw("UNLOCK TABLES").connection(connection);
     locked = false;
-    await expect(page.getByRole("heading", { name: "Abono registrado", exact: true })).toBeVisible();
-    await balance(environment, 295);
+    await expect
+      .poll(async () => environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first())
+      .toBeTruthy();
+    await balance(environment, 300);
+    expect((await environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first()).MontoPago).toBe(
+      "5.0000",
+    );
   } finally {
     if (locked) await environment.db.raw("UNLOCK TABLES").connection(connection);
     await environment.db.client.releaseConnection(connection);
@@ -166,7 +190,7 @@ test("abono original confirma identidad reciente sin perder formulario ni duplic
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
     .update({ password_ms: Date.now() - 301000, mfa_ms: Date.now() - 301000 });
-  await operation.getByRole("button", { name: "Confirmar abono", exact: true }).click();
+  await operation.getByRole("button", { name: "Registrar para aprobación", exact: true }).click();
   const confirmation = page.getByRole("dialog", { name: "Confirmar identidad", exact: true });
   await expect(confirmation).toBeVisible();
   await confirmation.getByLabel("Contraseña de reautenticación", { exact: true }).fill(user.password);
@@ -175,9 +199,14 @@ test("abono original confirma identidad reciente sin perder formulario ni duplic
     .getByLabel("Código MFA de reautenticación", { exact: true })
     .fill(await environment.token(user.secret));
   await confirmation.getByRole("button", { name: "Confirmar identidad", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Abono registrado", exact: true })).toBeVisible();
-  await balance(environment, 295);
-  expect(Number((await environment.db("cxc_operaciones").where("ActorId", user.id).count("* as n").first()).n)).toBe(1);
+  await expect
+    .poll(async () => environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first())
+    .toBeTruthy();
+  await balance(environment, 300);
+  expect((await environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first()).RegistradoPor).toBe(
+    user.id,
+  );
+  expect(await environment.db("cxc_operaciones")).toHaveLength(0);
 });
 
 test("cartera de consulta no ofrece controles para registrar abonos", async ({ page, environment }) => {
