@@ -14,6 +14,9 @@
     flex: 1 1 240px;
     max-width: 380px;
 }
+.cxc-review-list .data-table tbody tr.table-row-clickable {
+    cursor: pointer;
+}
 .cxc-review-list {
     min-width: 0;
     max-height: 560px;
