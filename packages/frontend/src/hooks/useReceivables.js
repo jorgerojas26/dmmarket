@@ -1,4 +1,11 @@
-import { fetchReceivableBanks, fetchReceivableClient, fetchReceivableMethods, fetchReceivables } from 'api/receivables';
+import {
+    fetchPaymentSubmission,
+    fetchPaymentSubmissions,
+    fetchReceivableBanks,
+    fetchReceivableClient,
+    fetchReceivableMethods,
+    fetchReceivables,
+} from 'api/receivables';
 import useSWR from 'swr';
 
 export function useReceivableBanks() {
@@ -21,4 +28,16 @@ export function useReceivableClient(id, filters) {
         () => fetchReceivableClient(id, filters),
         { revalidateOnFocus: true },
     );
+}
+
+export function usePaymentSubmissions(filters) {
+    return useSWR(['payment-submissions', JSON.stringify(filters)], () => fetchPaymentSubmissions(filters), {
+        revalidateOnFocus: true,
+    });
+}
+
+export function usePaymentSubmission(id) {
+    return useSWR(id ? ['payment-submission', id] : null, () => fetchPaymentSubmission(id), {
+        revalidateOnFocus: true,
+    });
 }

@@ -322,7 +322,7 @@ function createReceivablesService({ db, now = () => new Date() }) {
     return db.transaction(async (connection) => plan(connection, await context(connection, clientId), payload));
   }
 
-  async function execute(clientId, body) {
+  async function executeInTransaction(connection, clientId, body) {
     await requireSchema();
     if (
       typeof body.requestId !== "string" ||
@@ -333,104 +333,102 @@ function createReceivablesService({ db, now = () => new Date() }) {
       fail("Revisa la previsualización antes de confirmar.");
     const payload = input(body, localDate(now()));
     const fingerprint = hash({ clientId, payload, snapshot: body.snapshot });
-    return db.transaction(async (connection) => {
-      const state = await context(connection, clientId, true);
-      const previous = await connection("cxc_operaciones").where("IdOperacion", body.requestId).first();
-      if (previous) {
-        if (previous.IdCliente !== clientId || previous.Huella !== fingerprint)
-          fail("Este identificador ya corresponde a otra operación.", 409);
-        return parseJson(previous.Datos);
-      }
-      const result = await plan(connection, state, payload, true);
-      if (result.snapshot !== body.snapshot)
-        fail("La deuda o la tasa cambió. Vuelve a revisar la previsualización antes de confirmar.", 409);
-      result.operationId = body.requestId;
-      result.registeredAt = timestamp(now());
-      if (result.residualClosure) {
-        result.residualClosure.operationId = randomUUID();
-        result.residualClosure.paymentOperationId = result.operationId;
-        result.residualClosure.registeredAt = result.registeredAt;
-      }
-      if (payload.type === "payment") {
-        const [movementId] = await connection("cxc_movimientos").insert({
-          Fecha: payload.date === localDate(now()) ? result.registeredAt.slice(0, 19) : `${payload.date} 00:00:00`,
-          IdCliente: clientId,
-          MonedaPago: payload.currency,
-          TasaCambio: result.rate,
-          MontoPago: payload.amount,
-          MontoBase: result.base,
-          FormaPago: payload.method,
-          Referencia: payload.reference || null,
-          Banco: payload.bank || null,
-          Observaciones: payload.notes || null,
-        });
-        result.movementId = movementId;
-        if (result.applications.length)
-          await connection("cxc_cruces").insert(
-            result.applications.map((a) => ({
-              IdMovimiento: movementId,
-              IdDocumento: a.id,
-              MontoAplicado: a.amount,
-              FechaCruce: result.registeredAt,
-            })),
-          );
-      }
-      await connection("cxc_operaciones").insert({
-        IdOperacion: body.requestId,
+    const state = await context(connection, clientId, true);
+    const previous = await connection("cxc_operaciones").where("IdOperacion", body.requestId).first();
+    if (previous) {
+      if (previous.IdCliente !== clientId || previous.Huella !== fingerprint)
+        fail("Este identificador ya corresponde a otra operación.", 409);
+      return parseJson(previous.Datos);
+    }
+    const result = await plan(connection, state, payload, true);
+    if (result.snapshot !== body.snapshot)
+      fail("La deuda o la tasa cambió. Vuelve a revisar la previsualización antes de confirmar.", 409);
+    result.operationId = body.requestId;
+    result.registeredAt = timestamp(now());
+    if (result.residualClosure) {
+      result.residualClosure.operationId = randomUUID();
+      result.residualClosure.paymentOperationId = result.operationId;
+      result.residualClosure.registeredAt = result.registeredAt;
+    }
+    if (payload.type === "payment") {
+      const [movementId] = await connection("cxc_movimientos").insert({
+        Fecha: payload.date === localDate(now()) ? result.registeredAt.slice(0, 19) : `${payload.date} 00:00:00`,
         IdCliente: clientId,
-        Tipo: types[payload.type],
-        Referencia: result.movementId || payload.id || null,
-        Huella: fingerprint,
-        Motivo: payload.reason || null,
-        Datos: JSON.stringify(result),
-        FechaRegistro: result.registeredAt,
+        MonedaPago: payload.currency,
+        TasaCambio: result.rate,
+        MontoPago: payload.amount,
+        MontoBase: result.base,
+        FormaPago: payload.method,
+        Referencia: payload.reference || null,
+        Banco: payload.bank || null,
+        Observaciones: payload.notes || null,
       });
-      if (result.residualClosure) {
-        const closure = result.residualClosure;
-        await connection("cxc_operaciones").insert({
-          IdOperacion: closure.operationId,
-          IdCliente: clientId,
-          Tipo: types.close,
-          Referencia: null,
-          Huella: hash(closure),
-          Motivo: closure.reason,
-          Datos: JSON.stringify(closure),
-          FechaRegistro: result.registeredAt,
-        });
-        await connection("cxc_cierres").insert(
-          closure.applications.map((application) => ({
-            IdOperacion: closure.operationId,
-            IdDocumento: application.id,
-            Monto: application.amount,
+      result.movementId = movementId;
+      if (result.applications.length)
+        await connection("cxc_cruces").insert(
+          result.applications.map((a) => ({
+            IdMovimiento: movementId,
+            IdDocumento: a.id,
+            MontoAplicado: a.amount,
+            FechaCruce: result.registeredAt,
           })),
         );
-      }
-      if (payload.type === "close") {
-        await connection("cxc_cierres").insert(
-          result.applications.map((a) => ({ IdOperacion: body.requestId, IdDocumento: a.id, Monto: a.amount })),
-        );
-      }
-      if (payload.type === "reopen") {
-        await connection("cxc_cierres").whereIn("IdCierre", result.closureIds).update({ Reapertura: body.requestId });
-      }
-      const applications = [...result.applications, ...(result.residualClosure?.applications || [])];
-      for (const documentId of new Set(applications.map((application) => application.id))) {
-        const document = state.docs.find((d) => d.IdDocumento === documentId);
-        const applied = total(applications.filter((application) => application.id === documentId).map((a) => a.amount));
-        const balanceAfter = ["payment", "close"].includes(payload.type)
-          ? new Money(document.SaldoActual).minus(applied)
-          : new Money(document.SaldoActual).plus(applied);
-        const status = balanceAfter.eq(0)
-          ? "PAGADO"
-          : balanceAfter.eq(document.MontoOriginal)
-            ? "PENDIENTE"
-            : "PARCIAL";
-        await connection("cxc_documentos")
-          .where("IdDocumento", documentId)
-          .update({ SaldoActual: fixed(balanceAfter), Estatus: status });
-      }
-      return result;
+    }
+    await connection("cxc_operaciones").insert({
+      IdOperacion: body.requestId,
+      IdCliente: clientId,
+      Tipo: types[payload.type],
+      Referencia: result.movementId || payload.id || null,
+      Huella: fingerprint,
+      Motivo: payload.reason || null,
+      Datos: JSON.stringify(result),
+      FechaRegistro: result.registeredAt,
     });
+    if (result.residualClosure) {
+      const closure = result.residualClosure;
+      await connection("cxc_operaciones").insert({
+        IdOperacion: closure.operationId,
+        IdCliente: clientId,
+        Tipo: types.close,
+        Referencia: null,
+        Huella: hash(closure),
+        Motivo: closure.reason,
+        Datos: JSON.stringify(closure),
+        FechaRegistro: result.registeredAt,
+      });
+      await connection("cxc_cierres").insert(
+        closure.applications.map((application) => ({
+          IdOperacion: closure.operationId,
+          IdDocumento: application.id,
+          Monto: application.amount,
+        })),
+      );
+    }
+    if (payload.type === "close") {
+      await connection("cxc_cierres").insert(
+        result.applications.map((a) => ({ IdOperacion: body.requestId, IdDocumento: a.id, Monto: a.amount })),
+      );
+    }
+    if (payload.type === "reopen") {
+      await connection("cxc_cierres").whereIn("IdCierre", result.closureIds).update({ Reapertura: body.requestId });
+    }
+    const applications = [...result.applications, ...(result.residualClosure?.applications || [])];
+    for (const documentId of new Set(applications.map((application) => application.id))) {
+      const document = state.docs.find((d) => d.IdDocumento === documentId);
+      const applied = total(applications.filter((application) => application.id === documentId).map((a) => a.amount));
+      const balanceAfter = ["payment", "close"].includes(payload.type)
+        ? new Money(document.SaldoActual).minus(applied)
+        : new Money(document.SaldoActual).plus(applied);
+      const status = balanceAfter.eq(0) ? "PAGADO" : balanceAfter.eq(document.MontoOriginal) ? "PENDIENTE" : "PARCIAL";
+      await connection("cxc_documentos")
+        .where("IdDocumento", documentId)
+        .update({ SaldoActual: fixed(balanceAfter), Estatus: status });
+    }
+    return result;
+  }
+
+  async function execute(clientId, body) {
+    return db.transaction((connection) => executeInTransaction(connection, clientId, body));
   }
 
   function clientQuery(today) {
@@ -665,6 +663,16 @@ function createReceivablesService({ db, now = () => new Date() }) {
             .groupBy("x.IdMovimiento", "x.IdDocumento", "d.IdFactura")
         : [];
       const rateRow = await connection("divisas").where("Simbolo", "BsS").orderBy("IdDivisa").first();
+      let pendingReview = "0.0000";
+      try {
+        const pending = await connection("dmmarket_payment_submissions")
+          .where({ IdCliente: clientId, Estado: "PENDING" })
+          .sum("MontoBase as amount")
+          .first();
+        pendingReview = fixed(pending?.amount || 0);
+      } catch (error) {
+        if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+      }
       return {
         ...status,
         client: {
@@ -675,6 +683,7 @@ function createReceivablesService({ db, now = () => new Date() }) {
           unregistered: !!state.client.unregistered,
         },
         summary: summary(state.docs, status.today),
+        pendingReview,
         rate: rateRow?.Cambio ? String(rateRow.Cambio) : null,
         documents: { data: docs.slice((page - 1) * limit, page * limit), total: docs.length, page, limit },
         timeline: {
@@ -715,6 +724,7 @@ function createReceivablesService({ db, now = () => new Date() }) {
     detail,
     preview,
     execute,
+    executeInTransaction,
     banks: () => activeCatalog("banks"),
     methods: () => activeCatalog("methods"),
     catalog: catalogs.list,
@@ -723,4 +733,4 @@ function createReceivablesService({ db, now = () => new Date() }) {
   };
 }
 
-module.exports = { createReceivablesService, localDate, input };
+module.exports = { createReceivablesService, localDate, input, timestamp, dateOnly };

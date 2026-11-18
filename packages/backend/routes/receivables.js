@@ -1,7 +1,8 @@
 const express = require("express");
 const { createReceivablesService } = require("../receivables");
+const { createPaymentApprovals } = require("../payment-approvals");
 
-function createReceivablesRouter(service) {
+function createReceivablesRouter(service, approvals = createPaymentApprovals({ db: require("../database") })) {
   const router = express.Router();
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -26,7 +27,7 @@ function createReceivablesRouter(service) {
       if (!error.status) console.error("Cuentas por cobrar:", error.message);
       res.status(error.status || 500).json({
         error: {
-          ...(error.code === "CXC_SCHEMA_UNAVAILABLE" ? { code: error.code } : {}),
+          ...(["CXC_SCHEMA_UNAVAILABLE", "CXC_APPROVALS_UNAVAILABLE"].includes(error.code) ? { code: error.code } : {}),
           message: error.status
             ? error.message
             : "No se pudo consultar o actualizar la cartera. Revisa la conexión y la migración de cuentas por cobrar.",
@@ -53,6 +54,14 @@ function createReceivablesRouter(service) {
   router.get(
     "/catalogs/:type",
     handler((req) => service.catalog(req.params.type)),
+  );
+  router.get(
+    "/payments",
+    handler((req) => approvals.list(req.query)),
+  );
+  router.get(
+    "/payments/:id",
+    handler((req) => approvals.detail(req.params.id)),
   );
   router.get(
     "/:clientId",
@@ -82,11 +91,31 @@ function createReceivablesRouter(service) {
     handler((req) => service.preview(req.params.clientId, req.body || {})),
   );
   router.post(
+    "/payments/:id/approve",
+    handler((req) => approvals.approve(req.params.id, req.body || {})),
+  );
+  router.post(
+    "/payments/:id/reject",
+    handler((req) => approvals.reject(req.params.id, req.body || {})),
+  );
+  router.post(
+    "/:clientId/payments",
+    handler((req) => approvals.register(req.params.clientId, req.body || {})),
+  );
+  router.post(
     "/:clientId/operations",
-    handler((req) => service.execute(req.params.clientId, req.body || {})),
+    handler((req) => {
+      if (req.body?.type === "payment")
+        throw Object.assign(
+          new Error("Los abonos se registran para aprobación. Regístralo como abono pendiente y apruébalo después."),
+          { status: 400 },
+        );
+      return service.execute(req.params.clientId, req.body || {});
+    }),
   );
   return router;
 }
 
-module.exports = createReceivablesRouter(createReceivablesService({ db: require("../database") }));
+const service = createReceivablesService({ db: require("../database") });
+module.exports = createReceivablesRouter(service, createPaymentApprovals({ db: require("../database"), service }));
 module.exports.createReceivablesRouter = createReceivablesRouter;

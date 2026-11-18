@@ -3,7 +3,7 @@ import RouteFilter from 'components/RouteFilter';
 import { darkSelectStyles } from 'components/selectStyles';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
-import { useReceivables } from 'hooks/useReceivables';
+import { usePaymentSubmissions, useReceivables } from 'hooks/useReceivables';
 import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { sortRows } from 'utils/sortRows';
 import ClientModal from './ClientModal';
 import { dateLabel, money } from './format';
 import PaymentDrawer from './PaymentDrawer';
+import PaymentReview from './PaymentReview';
 import Summary from './Summary';
 import './styles.css';
 
@@ -35,6 +36,12 @@ const stateOptions = [
 
 const accountState = (client) => (Number(client.balance) > 0 ? 'Con deuda' : 'Sin deuda pendiente');
 
+const views = [
+    ['debt', 'Con deuda actual', 'cxc-portfolio-panel'],
+    ['history', 'Historial de clientes', 'cxc-portfolio-panel'],
+    ['payments', 'Abonos', 'cxc-payments-panel'],
+];
+
 export default function Receivables() {
     const [view, setView] = useState('debt');
     const [state, setState] = useState('all');
@@ -51,6 +58,7 @@ export default function Receivables() {
     const paymentOrigin = useRef(null);
     const currencyRate = useContext(CurrencyRateContext)?.currencyRate;
     const isHistory = view === 'history';
+    const isReview = view === 'payments';
     const activeState = isHistory ? state : 'debt';
     const activeDue = isHistory ? 'all' : due;
     const { data, error, isValidating, mutate } = useReceivables({
@@ -61,6 +69,8 @@ export default function Receivables() {
         page,
         ...sort,
     });
+    const pending = usePaymentSubmissions({ period: 'today', state: 'pending', limit: 1 });
+    const pendingCount = pending.data?.summary?.pending || 0;
     useEffect(() => {
         if (data?.summary && !error) setLastSummary(data.summary);
     }, [data?.summary, error]);
@@ -76,6 +86,10 @@ export default function Receivables() {
     const openPayment = useCallback((client, trigger) => {
         paymentOrigin.current = trigger;
         setPayment({ client });
+    }, []);
+    const openCorrection = useCallback((submission) => {
+        paymentOrigin.current = null;
+        setPayment({ client: { id: submission.client.id, name: submission.client.name }, correction: submission });
     }, []);
     const columns = useMemo(
         () => [
@@ -304,7 +318,7 @@ export default function Receivables() {
                     Registrar abono
                 </Button>
             </header>
-            {error && (
+            {error && !isReview && (
                 <Alert variant="danger" role="alert">
                     {error.message}
                     <Button variant="link" onClick={() => mutate()}>
@@ -312,155 +326,168 @@ export default function Receivables() {
                     </Button>
                 </Alert>
             )}
-            <div>
-                <Summary summary={summary} portfolio loading={summaryLoading} />
-            </div>
-            <div className="cxc-filters clients-content-wrapper">
-                <Form.Group className="cxc-filter cxc-route-filter">
-                    <RouteFilter
-                        inputId="cxc-route"
-                        value={ruta ? { value: ruta, label: ruta } : null}
-                        onChange={changeFilter(setRuta, '')}
-                    />
-                </Form.Group>
-                <Form.Group className="cxc-filter">
-                    <Select
-                        inputId={isHistory ? 'cxc-state' : 'cxc-due'}
-                        aria-label={isHistory ? 'Estado' : 'Vencimiento'}
-                        options={isHistory ? stateOptions : dueOptions}
-                        value={
-                            isHistory
-                                ? stateOptions.find((option) => option.value === state)
-                                : dueOptions.find((option) => option.value === due)
-                        }
-                        onChange={changeFilter(isHistory ? setState : setDue, 'all')}
-                        isSearchable={false}
-                        styles={darkSelectStyles}
-                        classNamePrefix="search-select"
-                        menuPortalTarget={document.body}
-                        menuPlacement="auto"
-                    />
-                </Form.Group>
-                {hasFilters && (
-                    <Button
-                        variant="link"
-                        className="cxc-reset-filters"
-                        onClick={() => {
-                            setRuta('');
-                            setDue('all');
-                            setState('all');
-                            setPage(1);
-                            document.getElementById('cxc-route')?.focus();
-                        }}
-                    >
-                        Restablecer filtros
-                    </Button>
-                )}
-            </div>
+            {!isReview && (
+                <>
+                    <div>
+                        <Summary summary={summary} portfolio loading={summaryLoading} />
+                    </div>
+                    <div className="cxc-filters clients-content-wrapper">
+                        <Form.Group className="cxc-filter cxc-route-filter">
+                            <RouteFilter
+                                inputId="cxc-route"
+                                value={ruta ? { value: ruta, label: ruta } : null}
+                                onChange={changeFilter(setRuta, '')}
+                            />
+                        </Form.Group>
+                        <Form.Group className="cxc-filter">
+                            <Select
+                                inputId={isHistory ? 'cxc-state' : 'cxc-due'}
+                                aria-label={isHistory ? 'Estado' : 'Vencimiento'}
+                                options={isHistory ? stateOptions : dueOptions}
+                                value={
+                                    isHistory
+                                        ? stateOptions.find((option) => option.value === state)
+                                        : dueOptions.find((option) => option.value === due)
+                                }
+                                onChange={changeFilter(isHistory ? setState : setDue, 'all')}
+                                isSearchable={false}
+                                styles={darkSelectStyles}
+                                classNamePrefix="search-select"
+                                menuPortalTarget={document.body}
+                                menuPlacement="auto"
+                            />
+                        </Form.Group>
+                        {hasFilters && (
+                            <Button
+                                variant="link"
+                                className="cxc-reset-filters"
+                                onClick={() => {
+                                    setRuta('');
+                                    setDue('all');
+                                    setState('all');
+                                    setPage(1);
+                                    document.getElementById('cxc-route')?.focus();
+                                }}
+                            >
+                                Restablecer filtros
+                            </Button>
+                        )}
+                    </div>
+                </>
+            )}
             <div className="report-tabs">
                 <div className="report-tab-nav" role="tablist" aria-label="Vistas de cuentas por cobrar">
-                    {[
-                        ['debt', 'Con deuda actual'],
-                        ['history', 'Historial de clientes'],
-                    ].map(([key, label]) => (
+                    {views.map(([key, label, panel]) => (
                         <button
                             key={key}
                             type="button"
                             role="tab"
                             id={`cxc-view-${key}`}
                             aria-selected={view === key}
-                            aria-controls="cxc-portfolio-panel"
+                            aria-controls={panel}
                             tabIndex={view === key ? 0 : -1}
                             className={`report-tab-button${view === key ? ' active' : ''}`}
                             onClick={() => changeView(key)}
                             onKeyDown={(event) => {
                                 if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
                                 event.preventDefault();
+                                const index = views.findIndex(([item]) => item === view);
                                 const next =
                                     event.key === 'Home'
-                                        ? 'debt'
+                                        ? 0
                                         : event.key === 'End'
-                                          ? 'history'
-                                          : view === 'debt'
-                                            ? 'history'
-                                            : 'debt';
-                                changeView(next);
-                                document.getElementById(`cxc-view-${next}`)?.focus();
+                                          ? views.length - 1
+                                          : event.key === 'ArrowRight'
+                                            ? (index + 1) % views.length
+                                            : (index - 1 + views.length) % views.length;
+                                changeView(views[next][0]);
+                                document.getElementById(`cxc-view-${views[next][0]}`)?.focus();
                             }}
                         >
                             {label}
+                            {key === 'payments' && pendingCount > 0 && (
+                                <span className="cxc-tab-count">
+                                    {pendingCount}
+                                    <span className="visually-hidden"> pendientes</span>
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>
-                <div
-                    className="report-tab-content"
-                    id="cxc-portfolio-panel"
-                    role="tabpanel"
-                    aria-labelledby={`cxc-view-${view}`}
-                >
-                    <Table
-                        key={view}
-                        data={error ? [] : data?.data || []}
-                        columns={columns}
-                        loading={!error && (!data || isValidating)}
-                        onRowClick={openAccount}
-                        maxHeight={520}
-                        search={{
-                            enabled: true,
-                            placeholder: 'Buscar por nombre, identificación o RIF…',
-                            ariaLabel: 'Buscar cliente',
-                            initialValue: search,
-                            onSearch: handleSearch,
-                        }}
-                        emptyMessage={
-                            error
-                                ? 'No se pudo consultar la cartera'
-                                : !search && !hasFilters
-                                  ? isHistory
-                                      ? 'No hay clientes con historial de deuda en esta cartera'
-                                      : 'No hay clientes con deuda en esta cartera'
-                                  : 'No hay clientes para estos filtros'
-                        }
-                        emptySubtitle={
-                            error
-                                ? 'Reintenta la consulta para ver los saldos.'
-                                : isHistory
-                                  ? 'Solo se incluyen clientes con documentos por cobrar registrados. Prueba otra búsqueda o restablece los filtros.'
-                                  : 'Solo se muestran clientes con deuda. Prueba otra búsqueda o restablece los filtros.'
-                        }
-                        sorting={{
-                            enabled: true,
-                            sortBy: [{ id: sort.sortBy, desc: sort.sortDir === 'desc' }],
-                            resetOnDataChange: false,
-                            onSort: (value) => {
-                                if (value[0]) {
-                                    setSort({ sortBy: value[0].id, sortDir: value[0].desc ? 'desc' : 'asc' });
-                                    setPage(1);
-                                }
-                            },
-                        }}
-                        print={{
-                            enabled: true,
-                            onGlobalPrint: handlePrint,
-                            currencyConversion: true,
-                            columns: columns.filter((column) => column.id !== 'actions'),
-                            storageKey: isHistory ? 'cuentas-por-cobrar-historial' : 'cuentas-por-cobrar',
-                            defaultOrientation: 'landscape',
-                        }}
-                        pagination={{
-                            enabled: true,
-                            page,
-                            totalPages: Math.ceil((data?.total || 0) / 20),
-                            totalRows: data?.total || 0,
-                            pageSize: 20,
-                            onPageChange: setPage,
-                        }}
-                    />
-                </div>
+                {isReview ? (
+                    <PaymentReview onChanged={mutate} onCorrect={openCorrection} />
+                ) : (
+                    <div
+                        className="report-tab-content"
+                        id="cxc-portfolio-panel"
+                        role="tabpanel"
+                        aria-labelledby={`cxc-view-${view}`}
+                    >
+                        <Table
+                            key={view}
+                            data={error ? [] : data?.data || []}
+                            columns={columns}
+                            loading={!error && (!data || isValidating)}
+                            onRowClick={openAccount}
+                            maxHeight={520}
+                            search={{
+                                enabled: true,
+                                placeholder: 'Buscar por nombre, identificación o RIF…',
+                                ariaLabel: 'Buscar cliente',
+                                initialValue: search,
+                                onSearch: handleSearch,
+                            }}
+                            emptyMessage={
+                                error
+                                    ? 'No se pudo consultar la cartera'
+                                    : !search && !hasFilters
+                                      ? isHistory
+                                          ? 'No hay clientes con historial de deuda en esta cartera'
+                                          : 'No hay clientes con deuda en esta cartera'
+                                      : 'No hay clientes para estos filtros'
+                            }
+                            emptySubtitle={
+                                error
+                                    ? 'Reintenta la consulta para ver los saldos.'
+                                    : isHistory
+                                      ? 'Solo se incluyen clientes con documentos por cobrar registrados. Prueba otra búsqueda o restablece los filtros.'
+                                      : 'Solo se muestran clientes con deuda. Prueba otra búsqueda o restablece los filtros.'
+                            }
+                            sorting={{
+                                enabled: true,
+                                sortBy: [{ id: sort.sortBy, desc: sort.sortDir === 'desc' }],
+                                resetOnDataChange: false,
+                                onSort: (value) => {
+                                    if (value[0]) {
+                                        setSort({ sortBy: value[0].id, sortDir: value[0].desc ? 'desc' : 'asc' });
+                                        setPage(1);
+                                    }
+                                },
+                            }}
+                            print={{
+                                enabled: true,
+                                onGlobalPrint: handlePrint,
+                                currencyConversion: true,
+                                columns: columns.filter((column) => column.id !== 'actions'),
+                                storageKey: isHistory ? 'cuentas-por-cobrar-historial' : 'cuentas-por-cobrar',
+                                defaultOrientation: 'landscape',
+                            }}
+                            pagination={{
+                                enabled: true,
+                                page,
+                                totalPages: Math.ceil((data?.total || 0) / 20),
+                                totalRows: data?.total || 0,
+                                pageSize: 20,
+                                onPageChange: setPage,
+                            }}
+                        />
+                    </div>
+                )}
             </div>
             {payment && (
                 <PaymentDrawer
                     client={payment.client}
+                    correction={payment.correction}
                     onClose={() => {
                         setPayment(null);
                         setTimeout(() => {
@@ -470,7 +497,7 @@ export default function Receivables() {
                             (trigger || pageElement.current?.querySelector('.table-search-input'))?.focus();
                         }, 0);
                     }}
-                    onChanged={() => mutate()}
+                    onChanged={() => Promise.all([mutate(), pending.mutate()])}
                 />
             )}
             {selected && (

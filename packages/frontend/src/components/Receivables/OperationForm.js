@@ -1,4 +1,4 @@
-import { executeReceivableOperation, previewReceivableOperation } from 'api/receivables';
+import { executeReceivableOperation, previewReceivableOperation, registerReceivablePayment } from 'api/receivables';
 import { useBcvRateByDate } from 'hooks/useBcvRates';
 import { useReceivableMethods } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
@@ -28,7 +28,7 @@ const IconCheck = () => (
 
 const titles = { payment: 'Registrar abono', close: 'Cerrar deuda', reopen: 'Reabrir cierre', void: 'Anular abono' };
 const confirmations = {
-    payment: 'Confirmar abono',
+    payment: 'Registrar para aprobación',
     close: 'Confirmar cierre',
     reopen: 'Confirmar reapertura',
     void: 'Confirmar anulación',
@@ -45,18 +45,18 @@ export default function OperationForm({
     onDirtyChange,
     compact = false,
     disabled = false,
+    initial = null,
 }) {
     const [fields, setFields] = useState({
-        amount: '',
-        currency: 'BsS',
-        rate: '',
-        date: today(),
-        method: '',
-        reference: '',
-        bank: '',
-        notes: '',
+        amount: initial ? String(Number(initial.amount)) : '',
+        currency: initial?.currency || 'BsS',
+        rate: initial?.currency === 'BsS' && initial?.rate ? initial.rate : '',
+        date: initial?.paymentDate || today(),
+        method: initial?.method || '',
+        reference: initial?.reference || '',
+        bank: initial?.bank || '',
+        notes: initial?.notes || '',
         reason: '',
-        closeResidual: false,
     });
     const [preview, setPreview] = useState(null);
     const [showNotes, setShowNotes] = useState(false);
@@ -153,7 +153,6 @@ export default function OperationForm({
         setFields((current) => ({
             ...current,
             [key]: value,
-            closeResidual: false,
             ...(key === 'method' && value === 'EFECTIVO' ? { reference: '', bank: '' } : {}),
         }));
         setPreview(null);
@@ -161,7 +160,6 @@ export default function OperationForm({
         id.current = requestId();
     };
     const edit = () => {
-        setFields((current) => ({ ...current, closeResidual: false }));
         setPreview(null);
         setError('');
         id.current = requestId();
@@ -240,31 +238,6 @@ export default function OperationForm({
               rate: fields.currency === 'BsS' && fields.rate !== '' ? fields.rate : undefined,
           }
         : { type: action.type, id: action.id, reason: clientClosure ? fields.reason.trim() : fields.reason };
-    const changeResidualClosure = async (checked) => {
-        if (inFlight.current || disabled) return;
-        inFlight.current = true;
-        setBusy(true);
-        onBusyChange(true);
-        setError('');
-        try {
-            const updated = await previewReceivableOperation(client.id, { ...payload, closeResidual: checked });
-            setFields((current) => ({ ...current, closeResidual: checked }));
-            setPreview(updated);
-            id.current = requestId();
-            onDirtyChange(true);
-        } catch (failure) {
-            setError(failure.message);
-            if (failure.status === 409) {
-                setPreview(null);
-                setFields((current) => ({ ...current, closeResidual: false }));
-                id.current = requestId();
-            }
-        } finally {
-            inFlight.current = false;
-            if (mounted.current) setBusy(false);
-            onBusyChange(false);
-        }
-    };
     const submit = async (event) => {
         event.preventDefault();
         if (inFlight.current || disabled || (payment && !methodReady) || (clientClosure && !fields.reason.trim()))
@@ -276,12 +249,22 @@ export default function OperationForm({
         try {
             if (!preview) {
                 onDirtyChange(true);
-                let reviewed = await previewReceivableOperation(client.id, payload);
-                if (payment && reviewed.residualAmount) {
-                    reviewed = await previewReceivableOperation(client.id, { ...payload, closeResidual: true });
-                    setFields((current) => ({ ...current, closeResidual: true }));
-                }
-                setPreview(reviewed);
+                setPreview(await previewReceivableOperation(client.id, payload));
+            } else if (payment) {
+                const saved = await registerReceivablePayment(client.id, {
+                    type: 'payment',
+                    amount: fields.amount,
+                    currency: fields.currency,
+                    date: fields.date,
+                    method: fields.method,
+                    reference: fields.reference,
+                    bank: fields.bank,
+                    notes: fields.notes,
+                    ...(fields.currency === 'BsS' && fields.rate !== '' ? { rate: fields.rate } : {}),
+                    requestId: id.current,
+                    ...(action.correctsId ? { correctsId: action.correctsId } : {}),
+                });
+                await onSuccess(saved);
             } else {
                 const result = await executeReceivableOperation(client.id, {
                     ...payload,
@@ -294,7 +277,6 @@ export default function OperationForm({
             setError(failure.message);
             if (failure.status === 409) {
                 setPreview(null);
-                setFields((current) => ({ ...current, closeResidual: false }));
                 id.current = requestId();
             }
         } finally {
@@ -543,6 +525,11 @@ export default function OperationForm({
                     {(!preview || clientClosure) &&
                         (payment ? (
                             <>
+                                <p className="cxc-pending-hint">
+                                    {action.correctsId
+                                        ? 'Este registro corrige un abono rechazado y requerirá una nueva aprobación.'
+                                        : 'El abono quedará pendiente de aprobación. El saldo no cambia hasta que se apruebe.'}
+                                </p>
                                 <div className="cxc-payment-amount">
                                     <div className="cxc-form-grid">
                                         <Form.Group controlId="cxc-amount">
@@ -865,34 +852,30 @@ export default function OperationForm({
                             </ul>
                             {payment && preview.residualAmount && (
                                 <Alert variant="info">
-                                    <p>
-                                        Saldo residual: <strong>{money(preview.residualAmount, 'USD', 4)} USD</strong>.
-                                    </p>
-                                    <Form.Check
-                                        id="cxc-close-residual"
-                                        type="checkbox"
-                                        label="Registrar cierre de deuda"
-                                        checked={fields.closeResidual}
-                                        onChange={(event) => changeResidualClosure(event.target.checked)}
-                                    />
+                                    Quedará un saldo residual de{' '}
+                                    <strong>{money(preview.residualAmount, 'USD', 4)} USD</strong>. Puedes cerrarlo por
+                                    separado después.
                                 </Alert>
                             )}
                             <div className="cxc-resulting-balance">
                                 <span>
-                                    Saldo del cliente después <small>USD</small>
+                                    {payment ? 'Saldo del cliente si se aprueba' : 'Saldo del cliente después'}{' '}
+                                    <small>USD</small>
                                 </span>
                                 <strong>
-                                    {money(
-                                        preview.balanceAfter,
-                                        'USD',
-                                        payment && preview.residualAmount && !fields.closeResidual ? 4 : 2,
-                                    )}
+                                    {money(preview.balanceAfter, 'USD', payment && preview.residualAmount ? 4 : 2)}
                                 </strong>
                             </div>
                             {payment && Number(preview.excess) > 0 && (
                                 <Alert variant="warning">
                                     Excedente no aplicado: <strong>{money(preview.excess)}</strong>. Es informativo; no
                                     genera saldo a favor ni devolución.
+                                </Alert>
+                            )}
+                            {payment && (
+                                <Alert variant="info" className="cxc-pending-notice">
+                                    El abono quedará pendiente de aprobación. El saldo del cliente no cambiará hasta que
+                                    un encargado lo apruebe.
                                 </Alert>
                             )}
                         </div>
@@ -935,11 +918,7 @@ export default function OperationForm({
                                     <Spinner animation="border" size="sm" aria-hidden="true" /> Procesando…
                                 </>
                             ) : preview ? (
-                                payment && fields.closeResidual ? (
-                                    'Confirmar abono y cierre'
-                                ) : (
-                                    confirmations[action.type]
-                                )
+                                confirmations[action.type]
                             ) : compact ? (
                                 'Revisar abono'
                             ) : (

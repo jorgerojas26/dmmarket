@@ -10,7 +10,7 @@ import OperationForm from './OperationForm';
 import PaymentClientPicker from './PaymentClientPicker';
 import './PaymentDrawer.css';
 
-export default function PaymentDrawer({ client = null, onClose, onChanged }) {
+export default function PaymentDrawer({ client = null, correction = null, onClose, onChanged }) {
     const [selected, setSelected] = useState(client);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
@@ -88,7 +88,9 @@ export default function PaymentDrawer({ client = null, onClose, onChanged }) {
         >
             <div className="cxc-payment-content" inert={discard ? '' : undefined} aria-hidden={!!discard}>
                 <Offcanvas.Header closeButton={!busy && !refreshing} closeLabel="Cerrar abono">
-                    <Offcanvas.Title id="cxc-payment-title">Registrar abono</Offcanvas.Title>
+                    <Offcanvas.Title id="cxc-payment-title">
+                        {correction ? 'Corregir abono rechazado' : 'Registrar abono'}
+                    </Offcanvas.Title>
                 </Offcanvas.Header>
                 <Offcanvas.Body>
                     {identity && (
@@ -120,40 +122,34 @@ export default function PaymentDrawer({ client = null, onClose, onChanged }) {
                         </section>
                     )}
                     {result ? (
-                        <section className="cxc-payment-success" aria-label="Abono registrado">
+                        <section className="cxc-payment-success" aria-label="Abono registrado para aprobación">
                             <h2 ref={successTitle} tabIndex={-1}>
-                                Abono registrado
+                                Abono registrado para aprobación
                             </h2>
                             <p role="status">
-                                Se registraron {money(result.amount, result.currency)} para{' '}
+                                Se registraron {money(result.submission.amount, result.submission.currency)} para{' '}
                                 {identity.name || identity.id}.
                             </p>
+                            {correction && (
+                                <p className="cxc-muted">Corrige el abono rechazado {correction.id.slice(0, 8)}.</p>
+                            )}
                             <dl>
                                 <div>
-                                    <dt>Aplicado a la deuda · USD</dt>
-                                    <dd>{money(result.applied)}</dd>
+                                    <dt>Aplicado a la deuda al aprobar · USD</dt>
+                                    <dd>{money(result.proposal.applied)}</dd>
                                 </div>
                                 <div>
-                                    <dt>Saldo pendiente · USD</dt>
-                                    <dd>
-                                        {money(
-                                            result.balanceAfter,
-                                            'USD',
-                                            result.residualAmount && !result.residualClosure ? 4 : 2,
-                                        )}
-                                    </dd>
+                                    <dt>Saldo si se aprueba · USD</dt>
+                                    <dd>{money(result.proposal.balanceAfter)}</dd>
                                 </div>
                             </dl>
-                            {result.residualClosure && (
-                                <Alert variant="info">
-                                    Se cerró un saldo residual de {money(result.residualClosure.base, 'USD', 4)} USD. El
-                                    cierre quedó registrado por separado en el historial, sin registrar dinero recibido
-                                    adicional.
-                                </Alert>
-                            )}
-                            {Number(result.excess) > 0 && (
+                            <Alert variant="info">
+                                Queda pendiente de aprobación. El saldo del cliente no cambiará hasta que un encargado
+                                lo apruebe en Cuentas por cobrar → Abonos.
+                            </Alert>
+                            {Number(result.proposal.excess) > 0 && (
                                 <Alert variant="warning">
-                                    Excedente no aplicado: {money(result.excess)}. No genera saldo a favor ni
+                                    Excedente no aplicado: {money(result.proposal.excess)}. No genera saldo a favor ni
                                     devolución.
                                 </Alert>
                             )}
@@ -201,10 +197,24 @@ export default function PaymentDrawer({ client = null, onClose, onChanged }) {
                                     )}
                                     <OperationForm
                                         key={selected.id}
-                                        action={{ type: 'payment' }}
+                                        action={{ type: 'payment', correctsId: correction?.id }}
                                         client={data.client}
                                         rate={data.rate}
                                         balance={data.summary.balance}
+                                        initial={
+                                            correction
+                                                ? {
+                                                      amount: correction.amount,
+                                                      currency: correction.currency,
+                                                      rate: correction.rate,
+                                                      paymentDate: correction.paymentDate,
+                                                      method: correction.method,
+                                                      reference: correction.reference,
+                                                      bank: correction.bank,
+                                                      notes: correction.notes,
+                                                  }
+                                                : null
+                                        }
                                         compact
                                         disabled={!allowed || !!discard}
                                         onCancel={() => cancel()}
