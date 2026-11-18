@@ -82,12 +82,7 @@ export default function Receivables() {
         ...sort,
     });
     const todayDate = today();
-    const pending = usePaymentSubmissions({
-        from: todayDate,
-        to: todayDate,
-        state: 'pending',
-        limit: 1,
-    });
+    const pending = usePaymentSubmissions({ state: 'pending', limit: 1 });
     const pendingCount = pending.data?.summary?.pending || 0;
     const { mutate: globalMutate } = useSWRConfig();
     const refreshReview = useCallback(

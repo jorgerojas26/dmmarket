@@ -1,463 +1,378 @@
 const { createHash } = require("node:crypto");
 const { Money, fail, fixed } = require("./utils/receivables-money");
-const {
-	createReceivablesService,
-	input,
-	localDate,
-	timestamp,
-	dateOnly,
-} = require("./receivables");
+const { createReceivablesService, input, localDate, timestamp, dateOnly } = require("./receivables");
 
-const UUID =
-	/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const SNAPSHOT = /^[a-f0-9]{64}$/;
 const FIELDS = Object.freeze([
-	"type",
-	"amount",
-	"currency",
-	"date",
-	"method",
-	"reference",
-	"bank",
-	"notes",
-	"rate",
-	"requestId",
-	"correctsId",
+  "type",
+  "amount",
+  "currency",
+  "date",
+  "method",
+  "reference",
+  "bank",
+  "notes",
+  "rate",
+  "requestId",
+  "correctsId",
 ]);
 const STATE = Object.freeze({
-	pending: "PENDING",
-	approved: "APPROVED",
-	rejected: "REJECTED",
+  pending: "PENDING",
+  approved: "APPROVED",
+  rejected: "REJECTED",
 });
 
-const hash = (value) =>
-	createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const parseJson = (value) =>
-	typeof value === "string" ? JSON.parse(value) : value;
+const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const parseJson = (value) => (typeof value === "string" ? JSON.parse(value) : value);
 const stamp = (value) =>
-	value instanceof Date
-		? timestamp(value)
-		: String(value || "")
-				.slice(0, 19)
-				.replace("T", " ");
+  value instanceof Date
+    ? timestamp(value)
+    : String(value || "")
+        .slice(0, 19)
+        .replace("T", " ");
 const rate = (value) => new Money(value).toFixed(6);
 
 function integer(value, fallback, max = 1000000) {
-	if (value === undefined || value === null) return fallback;
-	if (!/^\d+$/.test(String(value))) fail("Número de página no válido.");
-	const result = Number(value);
-	if (!Number.isSafeInteger(result) || result < 1 || result > max)
-		fail("Número de página no válido.");
-	return result;
+  if (value === undefined || value === null) return fallback;
+  if (!/^\d+$/.test(String(value))) fail("Número de página no válido.");
+  const result = Number(value);
+  if (!Number.isSafeInteger(result) || result < 1 || result > max) fail("Número de página no válido.");
+  return result;
 }
 
-function text(
-	value,
-	max,
-	message = "El texto es demasiado largo.",
-	required = false,
-) {
-	if (value !== undefined && typeof value !== "string")
-		fail("El texto enviado no es válido.");
-	const result = (value || "").trim();
-	if (result.length > max || (required && !result)) fail(message);
-	return result;
+function text(value, max, message = "El texto es demasiado largo.", required = false) {
+  if (value !== undefined && typeof value !== "string") fail("El texto enviado no es válido.");
+  const result = (value || "").trim();
+  if (result.length > max || (required && !result)) fail(message);
+  return result;
 }
 
 function dateInput(value, fallback) {
-	if (value === undefined || value === null || value === "") return fallback;
-	if (
-		typeof value !== "string" ||
-		!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-		!Number.isFinite(Date.parse(`${value}T00:00:00Z`))
-	)
-		fail("Indica una fecha válida.");
-	return value;
+  if (value === undefined || value === null || value === "") return fallback;
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    !Number.isFinite(Date.parse(`${value}T00:00:00Z`))
+  )
+    fail("Indica una fecha válida.");
+  return value;
 }
 
 function nextDay(date) {
-	const value = new Date(`${date}T00:00:00Z`);
-	value.setUTCDate(value.getUTCDate() + 1);
-	return value.toISOString().slice(0, 10);
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + 1);
+  return value.toISOString().slice(0, 10);
 }
 
 function createPaymentApprovals({
-	db,
-	now = () => new Date(),
-	service = createReceivablesService({ db, now }),
-	actorId = null,
+  db,
+  now = () => new Date(),
+  service = createReceivablesService({ db, now }),
+  actorId = null,
 }) {
-	async function available() {
-		if (await db.schema.hasTable("dmmarket_payment_submissions")) return;
-		throw Object.assign(
-			new Error(
-				"Falta preparar la aprobación de abonos. Aplica la migración pendiente de DMMarket y vuelve a intentar.",
-			),
-			{ status: 503, code: "CXC_APPROVALS_UNAVAILABLE" },
-		);
-	}
+  async function available() {
+    if (await db.schema.hasTable("dmmarket_payment_submissions")) return;
+    throw Object.assign(
+      new Error(
+        "Falta preparar la aprobación de abonos. Aplica la migración pendiente de DMMarket y vuelve a intentar.",
+      ),
+      { status: 503, code: "CXC_APPROVALS_UNAVAILABLE" },
+    );
+  }
 
-	function submissions(connection) {
-		return connection("dmmarket_payment_submissions as s")
-			.leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
-			.leftJoin("dmmarket_payment_submissions as o", "o.Id", "s.CorrigeA")
-			.leftJoin("dmmarket_payment_submissions as n", "n.CorrigeA", "s.Id")
-			.select(
-				"s.*",
-				"c.Empresa as clientName",
-				"o.OperacionId as correctsId",
-				"o.IdCliente as correctsClient",
-				"n.OperacionId as correctedById",
-			);
-	}
+  function submissions(connection) {
+    return connection("dmmarket_payment_submissions as s")
+      .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
+      .leftJoin("dmmarket_payment_submissions as o", "o.Id", "s.CorrigeA")
+      .leftJoin("dmmarket_payment_submissions as n", "n.CorrigeA", "s.Id")
+      .select(
+        "s.*",
+        "c.Empresa as clientName",
+        "o.OperacionId as correctsId",
+        "o.IdCliente as correctsClient",
+        "n.OperacionId as correctedById",
+      );
+  }
 
-	function view(row) {
-		const data = row.Datos ? parseJson(row.Datos) : {};
-		return {
-			id: row.OperacionId,
-			state: row.Estado,
-			client: { id: row.IdCliente, name: row.clientName || row.IdCliente },
-			paymentDate: dateOnly(row.FechaPago),
-			registeredAt: stamp(row.FechaRegistro),
-			method: row.FormaPago,
-			methodName: data.methodName || row.FormaPago,
-			bank: row.Banco || null,
-			reference: row.Referencia || null,
-			notes: row.Observaciones || null,
-			amount: fixed(row.MontoPago),
-			currency: row.MonedaPago,
-			rate: rate(row.TasaCambio),
-			rateSource: row.TasaOrigen || null,
-			base: fixed(row.MontoBase),
-			decidedAt: row.FechaDecision ? stamp(row.FechaDecision) : null,
-			rejectionReason: row.MotivoRechazo || null,
-			movementId: row.MovimientoId || null,
-			corrects: row.correctsId
-				? { id: row.correctsId, client: row.correctsClient }
-				: null,
-			correctedBy: row.correctedById ? { id: row.correctedById } : null,
-		};
-	}
+  function view(row) {
+    const data = row.Datos ? parseJson(row.Datos) : {};
+    return {
+      id: row.OperacionId,
+      state: row.Estado,
+      client: { id: row.IdCliente, name: row.clientName || row.IdCliente },
+      paymentDate: dateOnly(row.FechaPago),
+      registeredAt: stamp(row.FechaRegistro),
+      method: row.FormaPago,
+      methodName: data.methodName || row.FormaPago,
+      bank: row.Banco || null,
+      reference: row.Referencia || null,
+      notes: row.Observaciones || null,
+      amount: fixed(row.MontoPago),
+      currency: row.MonedaPago,
+      rate: rate(row.TasaCambio),
+      rateSource: row.TasaOrigen || null,
+      base: fixed(row.MontoBase),
+      decidedAt: row.FechaDecision ? stamp(row.FechaDecision) : null,
+      rejectionReason: row.MotivoRechazo || null,
+      movementId: row.MovimientoId || null,
+      corrects: row.correctsId ? { id: row.correctsId, client: row.correctsClient } : null,
+      correctedBy: row.correctedById ? { id: row.correctedById } : null,
+    };
+  }
 
-	function proposal(source) {
-		const data = source?.Datos ? parseJson(source.Datos) : source || {};
-		return {
-			applications: data.applications || [],
-			applied: data.applied || "0.0000",
-			excess: data.excess || "0.0000",
-			balanceAfter: data.balanceAfter || null,
-			base: data.base || null,
-			amount: data.amount,
-			currency: data.currency,
-			rate: data.rate,
-			rateSource: data.rateSource || null,
-			snapshot: data.snapshot || null,
-		};
-	}
+  function proposal(source) {
+    const data = source?.Datos ? parseJson(source.Datos) : source || {};
+    return {
+      applications: data.applications || [],
+      applied: data.applied || "0.0000",
+      excess: data.excess || "0.0000",
+      balanceAfter: data.balanceAfter || null,
+      base: data.base || null,
+      amount: data.amount,
+      currency: data.currency,
+      rate: data.rate,
+      rateSource: data.rateSource || null,
+      snapshot: data.snapshot || null,
+    };
+  }
 
-	function payment(row) {
-		return {
-			type: "payment",
-			amount: fixed(row.MontoPago),
-			currency: row.MonedaPago,
-			date: dateOnly(row.FechaPago),
-			method: row.FormaPago,
-			reference: row.Referencia || "",
-			bank: row.Banco || "",
-			notes: row.Observaciones || "",
-			...(row.MonedaPago === "BsS" ? { rate: rate(row.TasaCambio) } : {}),
-		};
-	}
+  function payment(row) {
+    return {
+      type: "payment",
+      amount: fixed(row.MontoPago),
+      currency: row.MonedaPago,
+      date: dateOnly(row.FechaPago),
+      method: row.FormaPago,
+      reference: row.Referencia || "",
+      bank: row.Banco || "",
+      notes: row.Observaciones || "",
+      ...(row.MonedaPago === "BsS" ? { rate: rate(row.TasaCambio) } : {}),
+    };
+  }
 
-	async function load(connection, id) {
-		const row = await submissions(connection)
-			.where("s.OperacionId", id)
-			.first();
-		return row ? view(row) : null;
-	}
+  async function load(connection, id) {
+    const row = await submissions(connection).where("s.OperacionId", id).first();
+    return row ? view(row) : null;
+  }
 
-	async function register(clientId, body) {
-		await available();
-		if (!body || typeof body !== "object" || Array.isArray(body))
-			fail("La solicitud del abono no es válida.");
-		if (Object.keys(body).some((key) => !FIELDS.includes(key)))
-			fail("La solicitud del abono no es válida.");
-		if (typeof body.requestId !== "string" || !UUID.test(body.requestId))
-			fail("La solicitud requiere un identificador válido.");
-		const correctsId =
-			body.correctsId === undefined ||
-			body.correctsId === null ||
-			body.correctsId === ""
-				? null
-				: body.correctsId;
-		if (
-			correctsId !== null &&
-			(typeof correctsId !== "string" || !UUID.test(correctsId))
-		)
-			fail("El abono que quieres corregir no es válido.");
-		const payload = input(body, localDate(now()));
-		if (payload.type !== "payment")
-			fail("Solo los abonos se registran para aprobación.");
-		const preview = await service.preview(clientId, payload);
-		const methods = await service.catalog("methods").catch(() => []);
-		const methodName =
-			methods.find((row) => row.id === payload.method)?.name || payload.method;
-		const fingerprint = hash({ clientId, payload, correctsId });
-		const registeredAt = timestamp(now());
-		return db.transaction(async (connection) => {
-			const previous = await connection("dmmarket_payment_submissions")
-				.where("OperacionId", body.requestId)
-				.first();
-			if (previous) {
-				if (previous.Huella !== fingerprint)
-					fail("Este identificador ya corresponde a otro abono.", 409);
-				return {
-					submission: await load(connection, previous.OperacionId),
-					proposal: proposal(previous),
-				};
-			}
-			let target = null;
-			if (correctsId) {
-				target = await connection("dmmarket_payment_submissions")
-					.where("OperacionId", correctsId)
-					.forUpdate()
-					.first();
-				if (!target) fail("El abono que quieres corregir no existe.", 404);
-				if (target.Estado !== STATE.rejected)
-					fail("Solo puedes corregir un abono rechazado.", 409);
-				if (
-					await connection("dmmarket_payment_submissions")
-						.where("CorrigeA", target.Id)
-						.first()
-				)
-					fail("Ese abono ya tiene una corrección registrada.", 409);
-			}
-			try {
-				await connection("dmmarket_payment_submissions").insert({
-					OperacionId: body.requestId,
-					IdCliente: clientId,
-					Estado: STATE.pending,
-					FechaPago: payload.date,
-					MonedaPago: payload.currency,
-					TasaCambio: preview.rate,
-					TasaOrigen: preview.rateSource || null,
-					MontoPago: preview.amount,
-					MontoBase: preview.base,
-					FormaPago: payload.method,
-					Referencia: payload.reference || null,
-					Banco: payload.bank || null,
-					Observaciones: payload.notes || null,
-					Huella: fingerprint,
-					Datos: JSON.stringify({ ...preview, methodName, correctsId }),
-					RegistradoPor: actorId,
-					FechaRegistro: registeredAt,
-					CorrigeA: target ? target.Id : null,
-				});
-			} catch (error) {
-				if (error.code === "ER_DUP_ENTRY")
-					fail("Ese abono ya tiene una corrección registrada.", 409);
-				throw error;
-			}
-			return {
-				submission: await load(connection, body.requestId),
-				proposal: proposal(preview),
-			};
-		});
-	}
+  async function register(clientId, body) {
+    await available();
+    if (!body || typeof body !== "object" || Array.isArray(body)) fail("La solicitud del abono no es válida.");
+    if (Object.keys(body).some((key) => !FIELDS.includes(key))) fail("La solicitud del abono no es válida.");
+    if (typeof body.requestId !== "string" || !UUID.test(body.requestId))
+      fail("La solicitud requiere un identificador válido.");
+    const correctsId =
+      body.correctsId === undefined || body.correctsId === null || body.correctsId === "" ? null : body.correctsId;
+    if (correctsId !== null && (typeof correctsId !== "string" || !UUID.test(correctsId)))
+      fail("El abono que quieres corregir no es válido.");
+    const payload = input(body, localDate(now()));
+    if (payload.type !== "payment") fail("Solo los abonos se registran para aprobación.");
+    const preview = await service.preview(clientId, payload);
+    const methods = await service.catalog("methods").catch(() => []);
+    const methodName = methods.find((row) => row.id === payload.method)?.name || payload.method;
+    const fingerprint = hash({ clientId, payload, correctsId });
+    const registeredAt = timestamp(now());
+    return db.transaction(async (connection) => {
+      const previous = await connection("dmmarket_payment_submissions").where("OperacionId", body.requestId).first();
+      if (previous) {
+        if (previous.Huella !== fingerprint) fail("Este identificador ya corresponde a otro abono.", 409);
+        return {
+          submission: await load(connection, previous.OperacionId),
+          proposal: proposal(previous),
+        };
+      }
+      let target = null;
+      if (correctsId) {
+        target = await connection("dmmarket_payment_submissions").where("OperacionId", correctsId).forUpdate().first();
+        if (!target) fail("El abono que quieres corregir no existe.", 404);
+        if (target.Estado !== STATE.rejected) fail("Solo puedes corregir un abono rechazado.", 409);
+        if (await connection("dmmarket_payment_submissions").where("CorrigeA", target.Id).first())
+          fail("Ese abono ya tiene una corrección registrada.", 409);
+      }
+      try {
+        await connection("dmmarket_payment_submissions").insert({
+          OperacionId: body.requestId,
+          IdCliente: clientId,
+          Estado: STATE.pending,
+          FechaPago: payload.date,
+          MonedaPago: payload.currency,
+          TasaCambio: preview.rate,
+          TasaOrigen: preview.rateSource || null,
+          MontoPago: preview.amount,
+          MontoBase: preview.base,
+          FormaPago: payload.method,
+          Referencia: payload.reference || null,
+          Banco: payload.bank || null,
+          Observaciones: payload.notes || null,
+          Huella: fingerprint,
+          Datos: JSON.stringify({ ...preview, methodName, correctsId }),
+          RegistradoPor: actorId,
+          FechaRegistro: registeredAt,
+          CorrigeA: target ? target.Id : null,
+        });
+      } catch (error) {
+        if (error.code === "ER_DUP_ENTRY") fail("Ese abono ya tiene una corrección registrada.", 409);
+        throw error;
+      }
+      return {
+        submission: await load(connection, body.requestId),
+        proposal: proposal(preview),
+      };
+    });
+  }
 
-	async function list(filters = {}) {
-		await available();
-		const today = localDate(now());
-		const state = filters.state || "pending";
-		if (state !== "all" && !Object.hasOwn(STATE, state))
-			fail("Estado de abono no válido.");
-		const from = dateInput(filters.from, today);
-		const to = dateInput(filters.to, today);
-		if (from > to) fail("El rango de fechas no es válido.");
-		const page = integer(filters.page, 1);
-		const limit = integer(filters.limit, 30, 100);
-		const search = text(filters.search, 100);
-		const start = `${from} 00:00:00`;
-		const end = `${nextDay(to)} 00:00:00`;
-		const scope = () => {
-			const query = submissions(db);
-			if (state !== "all") query.where("s.Estado", STATE[state]);
-			query
-				.where("s.FechaRegistro", ">=", start)
-				.where("s.FechaRegistro", "<", end);
-			if (search)
-				query.where(function () {
-					this.where("c.Empresa", "like", `%${search}%`)
-						.orWhere("s.IdCliente", "like", `%${search}%`)
-						.orWhere("s.Referencia", "like", `%${search}%`);
-				});
-			return query;
-		};
-		const direction = state === "pending" ? "asc" : "desc";
-		const count = await db
-			.from(scope().as("scope"))
-			.count("* as count")
-			.first();
-		const rows = await scope()
-			.orderBy("s.FechaRegistro", direction)
-			.orderBy("s.Id", direction)
-			.limit(limit)
-			.offset((page - 1) * limit);
-		const [pendingRow, decided] = await Promise.all([
-			db("dmmarket_payment_submissions")
-				.where("Estado", STATE.pending)
-				.count("* as count")
-				.sum("MontoBase as base")
-				.first(),
-			db("dmmarket_payment_submissions")
-				.whereIn("Estado", [STATE.approved, STATE.rejected])
-				.where("FechaDecision", ">=", start)
-				.where("FechaDecision", "<", end)
-				.select("Estado")
-				.count("* as count")
-				.groupBy("Estado"),
-		]);
-		const decidedCount = (value) =>
-			Number(decided.find((row) => row.Estado === value)?.count || 0);
-		return {
-			today,
-			from,
-			to,
-			data: rows.map(view),
-			total: Number(count.count),
-			page,
-			limit,
-			summary: {
-				pending: Number(pendingRow.count || 0),
-				pendingBase: fixed(pendingRow.base || 0),
-				approved: decidedCount(STATE.approved),
-				rejected: decidedCount(STATE.rejected),
-			},
-		};
-	}
+  async function list(filters = {}) {
+    await available();
+    const today = localDate(now());
+    const state = filters.state || "pending";
+    if (state !== "all" && !Object.hasOwn(STATE, state)) fail("Estado de abono no válido.");
+    const from = dateInput(filters.from, "1000-01-01");
+    const to = dateInput(filters.to, today);
+    if (from > to) fail("El rango de fechas no es válido.");
+    const page = integer(filters.page, 1);
+    const limit = integer(filters.limit, 30, 100);
+    const search = text(filters.search, 100);
+    const start = `${from} 00:00:00`;
+    const end = `${nextDay(to)} 00:00:00`;
+    const scope = () => {
+      const query = submissions(db);
+      if (state !== "all") query.where("s.Estado", STATE[state]);
+      query.where("s.FechaRegistro", ">=", start).where("s.FechaRegistro", "<", end);
+      if (search)
+        query.where(function () {
+          this.where("c.Empresa", "like", `%${search}%`)
+            .orWhere("s.IdCliente", "like", `%${search}%`)
+            .orWhere("s.Referencia", "like", `%${search}%`);
+        });
+      return query;
+    };
+    const direction = state === "pending" ? "asc" : "desc";
+    const count = await db.from(scope().as("scope")).count("* as count").first();
+    const rows = await scope()
+      .orderBy("s.FechaRegistro", direction)
+      .orderBy("s.Id", direction)
+      .limit(limit)
+      .offset((page - 1) * limit);
+    const [pendingRow, decided] = await Promise.all([
+      db("dmmarket_payment_submissions")
+        .where("Estado", STATE.pending)
+        .count("* as count")
+        .sum("MontoBase as base")
+        .first(),
+      db("dmmarket_payment_submissions")
+        .whereIn("Estado", [STATE.approved, STATE.rejected])
+        .where("FechaDecision", ">=", start)
+        .where("FechaDecision", "<", end)
+        .select("Estado")
+        .count("* as count")
+        .groupBy("Estado"),
+    ]);
+    const decidedCount = (value) => Number(decided.find((row) => row.Estado === value)?.count || 0);
+    return {
+      today,
+      from,
+      to,
+      data: rows.map(view),
+      total: Number(count.count),
+      page,
+      limit,
+      summary: {
+        pending: Number(pendingRow.count || 0),
+        pendingBase: fixed(pendingRow.base || 0),
+        approved: decidedCount(STATE.approved),
+        rejected: decidedCount(STATE.rejected),
+      },
+    };
+  }
 
-	async function detail(id) {
-		await available();
-		const row = await submissions(db).where("s.OperacionId", id).first();
-		if (!row) fail("El abono no existe.", 404);
-		const submission = view(row);
-		if (row.Estado !== STATE.pending)
-			return {
-				submission,
-				proposal: proposal(row),
-				live: false,
-				proposalError: null,
-			};
-		try {
-			const preview = await service.preview(row.IdCliente, payment(row));
-			return {
-				submission,
-				proposal: proposal(preview),
-				live: true,
-				proposalError: null,
-			};
-		} catch (error) {
-			if (!error.status || error.status >= 500) throw error;
-			return {
-				submission,
-				proposal: proposal(row),
-				live: false,
-				proposalError: error.message,
-			};
-		}
-	}
+  async function detail(id) {
+    await available();
+    const row = await submissions(db).where("s.OperacionId", id).first();
+    if (!row) fail("El abono no existe.", 404);
+    const submission = view(row);
+    if (row.Estado !== STATE.pending)
+      return {
+        submission,
+        proposal: proposal(row),
+        live: false,
+        proposalError: null,
+      };
+    try {
+      const preview = await service.preview(row.IdCliente, payment(row));
+      return {
+        submission,
+        proposal: proposal(preview),
+        live: true,
+        proposalError: null,
+      };
+    } catch (error) {
+      if (!error.status || error.status >= 500) throw error;
+      return {
+        submission,
+        proposal: proposal(row),
+        live: false,
+        proposalError: error.message,
+      };
+    }
+  }
 
-	async function approve(id, body) {
-		await available();
-		if (
-			!body ||
-			typeof body !== "object" ||
-			Array.isArray(body) ||
-			Object.keys(body).some((key) => key !== "snapshot")
-		)
-			fail("La aprobación del abono no es válida.");
-		if (typeof body.snapshot !== "string" || !SNAPSHOT.test(body.snapshot))
-			fail("Revisa el abono antes de aprobarlo.");
-		return db.transaction(async (connection) => {
-			const row = await connection("dmmarket_payment_submissions")
-				.where("OperacionId", id)
-				.forUpdate()
-				.first();
-			if (!row) fail("El abono no existe.", 404);
-			if (row.Estado === STATE.rejected)
-				fail("Este abono fue rechazado y no puede aprobarse.", 409);
-			if (row.Estado === STATE.approved) {
-				const previous = await connection("cxc_operaciones")
-					.where("IdOperacion", row.OperacionId)
-					.forUpdate()
-					.first();
-				return {
-					submission: await load(connection, id),
-					result: previous ? parseJson(previous.Datos) : null,
-				};
-			}
-			const result = await service.executeInTransaction(
-				connection,
-				row.IdCliente,
-				{
-					...payment(row),
-					snapshot: body.snapshot,
-					requestId: row.OperacionId,
-				},
-			);
-			await connection("dmmarket_payment_submissions")
-				.where("Id", row.Id)
-				.update({
-					Estado: STATE.approved,
-					MovimientoId: result.movementId,
-					DecididoPor: actorId,
-					FechaDecision: timestamp(now()),
-				});
-			return { submission: await load(connection, id), result };
-		});
-	}
+  async function approve(id, body) {
+    await available();
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => key !== "snapshot"))
+      fail("La aprobación del abono no es válida.");
+    if (typeof body.snapshot !== "string" || !SNAPSHOT.test(body.snapshot)) fail("Revisa el abono antes de aprobarlo.");
+    return db.transaction(async (connection) => {
+      const row = await connection("dmmarket_payment_submissions").where("OperacionId", id).forUpdate().first();
+      if (!row) fail("El abono no existe.", 404);
+      if (row.Estado === STATE.rejected) fail("Este abono fue rechazado y no puede aprobarse.", 409);
+      if (row.Estado === STATE.approved) {
+        const previous = await connection("cxc_operaciones").where("IdOperacion", row.OperacionId).forUpdate().first();
+        return {
+          submission: await load(connection, id),
+          result: previous ? parseJson(previous.Datos) : null,
+        };
+      }
+      const result = await service.executeInTransaction(connection, row.IdCliente, {
+        ...payment(row),
+        snapshot: body.snapshot,
+        requestId: row.OperacionId,
+      });
+      await connection("dmmarket_payment_submissions")
+        .where("Id", row.Id)
+        .update({
+          Estado: STATE.approved,
+          MovimientoId: result.movementId,
+          DecididoPor: actorId,
+          FechaDecision: timestamp(now()),
+        });
+      return { submission: await load(connection, id), result };
+    });
+  }
 
-	async function reject(id, body) {
-		await available();
-		if (
-			!body ||
-			typeof body !== "object" ||
-			Array.isArray(body) ||
-			Object.keys(body).some((key) => key !== "reason")
-		)
-			fail("El rechazo del abono no es válido.");
-		const reason = text(
-			body.reason,
-			250,
-			"Indica el motivo del rechazo.",
-			true,
-		);
-		return db.transaction(async (connection) => {
-			const row = await connection("dmmarket_payment_submissions")
-				.where("OperacionId", id)
-				.forUpdate()
-				.first();
-			if (!row) fail("El abono no existe.", 404);
-			if (row.Estado !== STATE.pending)
-				fail(
-					row.Estado === STATE.approved
-						? "Este abono ya fue aprobado."
-						: "Este abono ya fue rechazado.",
-					409,
-				);
-			await connection("dmmarket_payment_submissions")
-				.where("Id", row.Id)
-				.update({
-					Estado: STATE.rejected,
-					MotivoRechazo: reason,
-					DecididoPor: actorId,
-					FechaDecision: timestamp(now()),
-				});
-			return { submission: await load(connection, id) };
-		});
-	}
+  async function reject(id, body) {
+    await available();
+    if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => key !== "reason"))
+      fail("El rechazo del abono no es válido.");
+    const reason = text(body.reason, 250, "Indica el motivo del rechazo.", true);
+    return db.transaction(async (connection) => {
+      const row = await connection("dmmarket_payment_submissions").where("OperacionId", id).forUpdate().first();
+      if (!row) fail("El abono no existe.", 404);
+      if (row.Estado !== STATE.pending)
+        fail(row.Estado === STATE.approved ? "Este abono ya fue aprobado." : "Este abono ya fue rechazado.", 409);
+      await connection("dmmarket_payment_submissions")
+        .where("Id", row.Id)
+        .update({
+          Estado: STATE.rejected,
+          MotivoRechazo: reason,
+          DecididoPor: actorId,
+          FechaDecision: timestamp(now()),
+        });
+      return { submission: await load(connection, id) };
+    });
+  }
 
-	return { register, list, detail, approve, reject, available };
+  return { register, list, detail, approve, reject, available };
 }
 
 module.exports = { createPaymentApprovals, STATE };
