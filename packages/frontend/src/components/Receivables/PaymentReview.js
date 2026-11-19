@@ -389,7 +389,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
                                         </Button>
                                     </td>
                                     <td>{money(row.amount, row.currency)}</td>
-                                    <td>{clock(row.registeredAt)}</td>
+                                    <td className="cxc-review-when">{dateTimeLabel(row.registeredAt)}</td>
                                     <td>{row.reference || '—'}</td>
                                     <td>
                                         <span className={`cxc-badge cxc-badge-${row.state.toLowerCase()}`}>

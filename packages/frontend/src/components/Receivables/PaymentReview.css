@@ -17,6 +17,9 @@
 .cxc-review-list .data-table {
     height: auto;
 }
+.cxc-review-list .data-table .cxc-review-when {
+    white-space: nowrap;
+}
 .cxc-review-list .data-table td:first-child {
     max-width: 420px;
 }
