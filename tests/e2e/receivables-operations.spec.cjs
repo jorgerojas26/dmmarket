@@ -47,6 +47,7 @@ test.beforeEach(async ({ environment }) => {
 async function approvePending(page) {
   await page.getByRole("tab", { name: /^Abonos/ }).click();
   await page.locator("#cxc-payments-panel tbody tr").first().click();
+  await expect(page.locator(".cxc-review-drawer.offcanvas-toggling")).toHaveCount(0);
   await page.getByRole("button", { name: "Aprobar y siguiente", exact: true }).click();
   await page.getByRole("tab", { name: /^Con deuda actual/ }).click();
 }
@@ -96,7 +97,10 @@ test("cartera original registra, cierra, reabre y anula con actor real y distrib
   await operation.getByRole("button", { name: "Registrar para aprobación", exact: true }).click();
   expect((await registered).status()).toBe(200);
   await balance(environment, 300);
-  await page.keyboard.press("Escape");
+  const done = page.getByRole("button", { name: "Listo", exact: true });
+  await expect(done).toBeEnabled();
+  await done.click();
+  await page.getByRole("button", { name: "Cerrar cuenta", exact: true }).click();
   await approvePending(page);
   await balance(environment, 150);
   await page.getByRole("button", { name: "Cliente sintético", exact: true }).click();

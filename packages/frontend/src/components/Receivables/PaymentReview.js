@@ -8,7 +8,7 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
-import { dateLabel, dateTimeLabel, money, rateLabel } from './format';
+import { dateLabel, dateTimeLabel, money } from './format';
 import './PaymentReview.css';
 
 const stateLabels = { PENDING: 'Pendiente', APPROVED: 'Aprobado', REJECTED: 'Rechazado' };
@@ -264,13 +264,15 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
         setSelectedId(null);
     }, [from, to, state]);
     useEffect(() => {
+        const next = search.trim();
+        if (next === term) return undefined;
         const timer = setTimeout(() => {
-            setTerm(search.trim());
+            setTerm(next);
             setPage(1);
             setSelectedId(null);
         }, 350);
         return () => clearTimeout(timer);
-    }, [search]);
+    }, [search, term]);
     const refresh = async () => {
         setError('');
         setBusy(true);
