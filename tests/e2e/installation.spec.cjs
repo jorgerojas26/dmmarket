@@ -67,6 +67,7 @@ test("asistente sandbox conserva claves, verifica HTTPS real y no declara listo 
         "Vendedor",
         "Anulación de abonos",
         "Cierre de deudas",
+        "Conciliación de abonos",
       ].sort(),
     );
     expect(Number((await environment.db("dmmarket_auth_user_roles").count("* as n").first()).n)).toBe(0);
@@ -123,7 +124,8 @@ test("reinstalador compilado recrea roles faltantes y respeta los personalizados
         await environment.db("dmmarket_auth_role_capabilities").where("role_id", restored.id).pluck("capability")
       ).sort(),
     ).toEqual(["clients.receivables.payment", "clients.receivables.read", "settings.rates.read"].sort());
-    expect(Number((await environment.db("dmmarket_auth_roles").count("* as n").first()).n)).toBe(7);
+    expect(Number((await environment.db("dmmarket_auth_roles").count("* as n").first()).n)).toBe(8);
+    expect(await environment.db("dmmarket_auth_roles").where("name", "Conciliación de abonos").first()).toBeTruthy();
     expect(Number((await environment.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
     expect(Number((await environment.db("dmmarket_auth_user_roles").count("* as n").first()).n)).toBe(0);
   } finally {

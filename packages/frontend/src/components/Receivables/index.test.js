@@ -2,13 +2,23 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { fetchInvoiceDetail } from 'api/invoice';
 import {
-    executeReceivableOperation,
+    approvePaymentSubmission,
+    fetchPaymentSubmission,
+    fetchPaymentSubmissions,
     fetchReceivableClient,
     fetchReceivables,
     previewReceivableOperation,
+    registerReceivablePayment,
+    rejectPaymentSubmission,
 } from 'api/receivables';
 import { useClientRoutes } from 'hooks/useClients';
-import { useReceivableBanks, useReceivableClient, useReceivableMethods, useReceivables } from 'hooks/useReceivables';
+import {
+    usePaymentSubmissions,
+    useReceivableBanks,
+    useReceivableClient,
+    useReceivableMethods,
+    useReceivables,
+} from 'hooks/useReceivables';
 import pdfMake from 'pdfmake/build/pdfmake';
 import ClientModal from './ClientModal';
 import { dateLabel, money, today } from './format';
@@ -21,14 +31,20 @@ jest.mock('hooks/useReceivables', () => ({
     useReceivableClient: jest.fn(),
     useReceivableBanks: jest.fn(),
     useReceivableMethods: jest.fn(),
+    usePaymentSubmissions: jest.fn(),
+    usePaymentSubmission: jest.fn(),
 }));
 jest.mock('hooks/useClients', () => ({ useClientRoutes: jest.fn() }));
 jest.mock('api/invoice', () => ({ fetchInvoiceDetail: jest.fn() }));
 jest.mock('api/receivables', () => ({
-    executeReceivableOperation: jest.fn(),
+    approvePaymentSubmission: jest.fn(),
+    fetchPaymentSubmission: jest.fn(),
+    fetchPaymentSubmissions: jest.fn(),
     fetchReceivableClient: jest.fn(),
     fetchReceivables: jest.fn(),
     previewReceivableOperation: jest.fn(),
+    registerReceivablePayment: jest.fn(),
+    rejectPaymentSubmission: jest.fn(),
 }));
 jest.mock('pdfmake/build/pdfmake', () => ({ createPdf: jest.fn(() => ({ open: jest.fn() })) }));
 jest.mock('pdfmake/build/vfs_fonts', () => ({ pdfMake: { vfs: {} } }));
@@ -47,6 +63,10 @@ const preview = {
     snapshot: 'snapshot',
     applications: [{ id: 1, sale: 'A', amount: '100.0000' }],
 };
+const registered = (value) => ({
+    submission: { id: 'abono-0001', ...value },
+    proposal: { ...value },
+});
 const portfolio = {
     data: [{ ...client, balance: '100.0000', overdue: '50.0000', pendingCount: 1, lastPayment: null }],
     total: 1,
@@ -96,7 +116,8 @@ beforeEach(() => {
     useReceivables.mockReturnValue({ data: portfolio, mutate: refresh, isValidating: false });
     useReceivableClient.mockReturnValue({ data: detail, mutate: refresh, isValidating: false });
     previewReceivableOperation.mockResolvedValue(preview);
-    executeReceivableOperation.mockResolvedValue({ ...preview, operationId: 'saved' });
+    usePaymentSubmissions.mockReturnValue({ data: null, mutate: refresh });
+    registerReceivablePayment.mockResolvedValue(registered(preview));
     fetchReceivables.mockResolvedValue(portfolio);
     fetchReceivableClient.mockResolvedValue(detail);
     fetchInvoiceDetail.mockResolvedValue({
@@ -260,14 +281,16 @@ it('accepts an overpayment and requires preview before saving', async () => {
     fireEvent.change(amount, { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
     expect(await screen.findByText(/Excedente no aplicado/)).toHaveTextContent('no genera saldo a favor');
-    expect(executeReceivableOperation).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    expect(registerReceivablePayment).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() =>
-        expect(callbacks.onSuccess).toHaveBeenCalledWith(expect.objectContaining({ operationId: 'saved' })),
+        expect(callbacks.onSuccess).toHaveBeenCalledWith(
+            expect.objectContaining({ submission: expect.any(Object), proposal: expect.any(Object) }),
+        ),
     );
-    expect(executeReceivableOperation).toHaveBeenCalledWith(
+    expect(registerReceivablePayment).toHaveBeenCalledWith(
         'C1',
-        expect.objectContaining({ amount: '120', snapshot: 'snapshot', requestId: expect.any(String) }),
+        expect.objectContaining({ amount: '120', requestId: expect.any(String) }),
     );
 });
 
@@ -284,26 +307,26 @@ it('invalidates a preview after editing the amount', async () => {
 });
 
 it('retains the same request ID on network retries', async () => {
-    executeReceivableOperation.mockRejectedValueOnce(new Error('Conexión interrumpida'));
+    registerReceivablePayment.mockRejectedValueOnce(new Error('Conexión interrumpida'));
     renderForm();
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
     await screen.findByText('Revisa antes de confirmar');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText('Conexión interrumpida');
-    const original = executeReceivableOperation.mock.calls[0][1].requestId;
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
-    await waitFor(() => expect(executeReceivableOperation).toHaveBeenCalledTimes(2));
-    expect(executeReceivableOperation.mock.calls[1][1].requestId).toBe(original);
+    const original = registerReceivablePayment.mock.calls[0][1].requestId;
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
+    await waitFor(() => expect(registerReceivablePayment).toHaveBeenCalledTimes(2));
+    expect(registerReceivablePayment.mock.calls[1][1].requestId).toBe(original);
 });
 
 it('preserves fields but requires a new preview after a stale balance error', async () => {
-    executeReceivableOperation.mockRejectedValueOnce(Object.assign(new Error('La deuda cambió'), { status: 409 }));
+    registerReceivablePayment.mockRejectedValueOnce(Object.assign(new Error('La deuda cambió'), { status: 409 }));
     renderForm();
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
     await screen.findByText('Revisa antes de confirmar');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText('La deuda cambió');
     expect(screen.getByLabelText('Importe recibido')).toHaveValue(120);
     expect(screen.queryByText('Revisa antes de confirmar')).not.toBeInTheDocument();
@@ -366,11 +389,13 @@ it('keeps a successful payment visible even if refreshing its account fails', as
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
     await screen.findByText('Revisa antes de confirmar');
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText(/El abono está guardado. No se pudo actualizar la vista/);
     expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('$120,00');
-    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('Saldo pendiente · USD');
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent(
+        'Saldo si se aprueba · USD',
+    );
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
 });
 
 it('returns focus to search when the selected client leaves the debt table', async () => {
@@ -574,7 +599,7 @@ it('keeps client-wide debt closure behind a secondary action and reviews its sco
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Cierre acordado' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
     expect(await screen.findByRole('button', { name: 'Confirmar cierre' })).toBeInTheDocument();
-    expect(executeReceivableOperation).not.toHaveBeenCalled();
+    expect(registerReceivablePayment).not.toHaveBeenCalled();
     expect(previewReceivableOperation).toHaveBeenCalledWith('C1', {
         type: 'close',
         id: undefined,
@@ -674,21 +699,21 @@ it('focuses payment confirmation, summarizes metadata and restores all fields on
     fireEvent.change(screen.getByRole('combobox', { name: 'Banco' }), { target: { value: 'Banco Uno' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Observaciones' }), { target: { value: 'Cobro de ruta' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
-    const confirmation = await screen.findByRole('button', { name: 'Confirmar abono' });
+    const confirmation = await screen.findByRole('button', { name: 'Registrar para aprobación' });
     await waitFor(() => expect(confirmation).toHaveFocus());
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.getByText('REF-345')).toBeInTheDocument();
     expect(screen.getByText('Banco Uno')).toBeInTheDocument();
     expect(screen.getByText('Cobro de ruta')).toBeInTheDocument();
-    expect(screen.getByText('Saldo del cliente después')).toBeInTheDocument();
+    expect(screen.getByText('Saldo del cliente si se aprueba')).toBeInTheDocument();
     expect(screen.getByLabelText('Importes por factura')).toHaveTextContent('Factura A');
     userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
     expect(screen.getByLabelText('Importe recibido')).toHaveValue(120);
     expect(screen.getByRole('textbox', { name: 'Referencia' })).toHaveValue('REF-345');
     expect(screen.getByRole('combobox', { name: 'Banco' })).toHaveValue('Banco Uno');
     expect(screen.getByRole('textbox', { name: 'Observaciones' })).toHaveValue('Cobro de ruta');
-    expect(screen.queryByRole('button', { name: 'Confirmar abono' })).not.toBeInTheDocument();
-    expect(executeReceivableOperation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Registrar para aprobación' })).not.toBeInTheDocument();
+    expect(registerReceivablePayment).not.toHaveBeenCalled();
 });
 
 it('shows the server conversion and informational excess before confirming a bolivar payment', async () => {
@@ -707,13 +732,13 @@ it('shows the server conversion and informational excess before confirming a bol
     await screen.findByRole('heading', { name: 'Revisa antes de confirmar' });
     expect(screen.getByText('Equivalente en USD')).toBeInTheDocument();
     expect(screen.getByText('Tasa aplicada · Bs/USD')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Excedente no aplicado: $0,00');
-    expect(executeReceivableOperation).not.toHaveBeenCalled();
+    expect(screen.getByText(/Excedente no aplicado/)).toHaveTextContent('$0,00');
+    expect(registerReceivablePayment).not.toHaveBeenCalled();
 });
 
 it('blocks duplicate confirmations while the first financial request is pending', async () => {
     let finish;
-    executeReceivableOperation.mockReturnValue(
+    registerReceivablePayment.mockReturnValue(
         new Promise((resolve) => {
             finish = resolve;
         }),
@@ -721,13 +746,13 @@ it('blocks duplicate confirmations while the first financial request is pending'
     const callbacks = renderForm();
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar operación' }));
-    const confirm = await screen.findByRole('button', { name: 'Confirmar abono' });
+    const confirm = await screen.findByRole('button', { name: 'Registrar para aprobación' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Procesando…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-    await act(async () => finish({ operationId: 'saved' }));
+    await act(async () => finish(registered(preview)));
     expect(callbacks.onSuccess).toHaveBeenCalledTimes(1);
 });
 
@@ -796,7 +821,7 @@ it('reveals optional drawer details and preserves them when editing a review', a
     userEvent.selectOptions(screen.getByLabelText('Método'), 'EFECTIVO');
     expect(screen.queryByRole('textbox', { name: 'Referencia' })).not.toBeInTheDocument();
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(previewReceivableOperation).toHaveBeenLastCalledWith(
         'C1',
         expect.objectContaining({
@@ -821,7 +846,7 @@ it('shows a local bolivar estimate but reviews and saves only the server convers
         applications: [{ id: 1, sale: 'A', amount: '40.0000' }],
     };
     previewReceivableOperation.mockResolvedValue(conversion);
-    executeReceivableOperation.mockResolvedValue({ ...conversion, operationId: 'saved' });
+    registerReceivablePayment.mockResolvedValue(registered(conversion));
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     userEvent.click(screen.getByRole('button', { name: 'Bolívares' }));
     expect(screen.getByRole('button', { name: 'Bolívares' })).toHaveAttribute('aria-pressed', 'true');
@@ -829,19 +854,18 @@ it('shows a local bolivar estimate but reviews and saves only the server convers
     expect(screen.getByRole('region', { name: 'Estimación del abono' })).toHaveTextContent('$50,00');
     expect(previewReceivableOperation).not.toHaveBeenCalled();
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(screen.getByText('125,00')).toBeInTheDocument();
     expect(screen.getAllByText('$40,00')).toHaveLength(3);
-    userEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
     expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('Bs 5.000,00');
     expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('$60,00');
-    expect(executeReceivableOperation).toHaveBeenCalledWith(
+    expect(registerReceivablePayment).toHaveBeenCalledWith(
         'C1',
         expect.objectContaining({
             currency: 'BsS',
             amount: '5000',
-            snapshot: conversion.snapshot,
             requestId: expect.any(String),
         }),
     );
@@ -891,7 +915,7 @@ it('requires a safe discard before changing clients and clears the previous draf
     expect(useReceivableClient).toHaveBeenLastCalledWith('C2', expect.any(Object));
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '15' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(previewReceivableOperation).toHaveBeenLastCalledWith('C2', expect.objectContaining({ amount: '15' }));
 });
 
@@ -902,12 +926,14 @@ it('keeps the saved result after refresh errors and retries queries without regi
     userEvent.click(screen.getByRole('button', { name: 'USD' }));
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    userEvent.click(await screen.findByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText(/El abono está guardado/);
-    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent('Excedente no aplicado: $20,00');
+    expect(screen.getByRole('region', { name: 'Abono registrado' })).toHaveTextContent(
+        'Excedente no aplicado: $20,00',
+    );
     userEvent.click(screen.getByRole('button', { name: 'Reintentar consulta' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reintentar consulta' })).not.toBeInTheDocument());
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
     expect(reload).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('region', { name: 'Abono registrado' })).toBeInTheDocument();
 });
@@ -915,7 +941,7 @@ it('keeps the saved result after refresh errors and retries queries without regi
 it('retains the drawer request ID on retries and blocks closing a pending confirmation', async () => {
     const close = jest.fn();
     let finish;
-    executeReceivableOperation.mockRejectedValueOnce(new Error('Conexión interrumpida')).mockImplementationOnce(
+    registerReceivablePayment.mockRejectedValueOnce(new Error('Conexión interrumpida')).mockImplementationOnce(
         () =>
             new Promise((resolve) => {
                 finish = resolve;
@@ -925,18 +951,18 @@ it('retains the drawer request ID on retries and blocks closing a pending confir
     userEvent.click(screen.getByRole('button', { name: 'USD' }));
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    userEvent.click(await screen.findByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Registrar para aprobación' }));
     await screen.findByText('Conexión interrumpida');
-    const original = executeReceivableOperation.mock.calls[0][1].requestId;
-    const confirm = screen.getByRole('button', { name: 'Confirmar abono' });
+    const original = registerReceivablePayment.mock.calls[0][1].requestId;
+    const confirm = screen.getByRole('button', { name: 'Registrar para aprobación' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(screen.queryByLabelText('Cerrar abono')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(2);
-    expect(executeReceivableOperation.mock.calls[1][1].requestId).toBe(original);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(2);
+    expect(registerReceivablePayment.mock.calls[1][1].requestId).toBe(original);
     expect(close).not.toHaveBeenCalled();
-    await act(async () => finish({ ...preview, operationId: 'saved' }));
+    await act(async () => finish(registered(preview)));
     expect(screen.getByRole('region', { name: 'Abono registrado' })).toBeInTheDocument();
 });
 
@@ -947,7 +973,7 @@ it('returns focus to portfolio search after the paid client leaves the table', a
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '120' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
     useReceivables.mockReturnValue({ data: { ...portfolio, data: [], total: 0 }, mutate: refresh });
-    userEvent.click(await screen.findByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
     userEvent.click(screen.getByRole('button', { name: 'Listo' }));
     await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Buscar cliente' })).toHaveFocus());
@@ -978,7 +1004,7 @@ it('defaults drawer payments to bolivars on the left with reference and bank vis
     userEvent.selectOptions(screen.getByRole('combobox', { name: 'Banco' }), 'Banco Uno');
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '10000' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(previewReceivableOperation).toHaveBeenLastCalledWith(
         'C1',
         expect.objectContaining({ currency: 'BsS', amount: '10000', bank: 'Banco Uno' }),
@@ -1073,7 +1099,7 @@ it('shows a date input defaulting to today and preserves changes through review 
     userEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(screen.getByText('Tasa aplicada: 50,00 Bs/USD')).toBeVisible();
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(previewReceivableOperation).toHaveBeenLastCalledWith(
         'C1',
         expect.objectContaining({ date: '2020-01-15', rate: '50' }),
@@ -1147,24 +1173,21 @@ it('shows two decimals in review and success while preserving the server snapsho
         applications: [{ id: 1, sale: 'A', amount: '40.1234' }],
     };
     previewReceivableOperation.mockResolvedValue(precise);
-    executeReceivableOperation.mockResolvedValue(precise);
+    registerReceivablePayment.mockResolvedValue(registered(precise));
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '4012.34' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    await screen.findByRole('button', { name: 'Confirmar abono' });
+    await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(screen.getAllByText('$40,12')).toHaveLength(3);
     expect(screen.getByText('$59,88')).toBeVisible();
     expect(screen.queryByText(/40,1234|59,8766/)).not.toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(screen.getByRole('button', { name: 'Registrar para aprobación' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
     const result = screen.getByRole('region', { name: 'Abono registrado' });
     expect(result).toHaveTextContent('Bs 4.012,34');
     expect(result).toHaveTextContent('$40,12');
     expect(result).toHaveTextContent('$59,88');
-    expect(executeReceivableOperation).toHaveBeenCalledWith(
-        'C1',
-        expect.objectContaining({ amount: '4012.34', snapshot: precise.snapshot }),
-    );
+    expect(registerReceivablePayment).toHaveBeenCalledWith('C1', expect.objectContaining({ amount: '4012.34' }));
     expect(precise.applied).toBe('40.1234');
     expect(precise.balanceAfter).toBe('59.8766');
 });
@@ -1196,30 +1219,30 @@ it('reviews, confirms and closes a drawer payment with three consecutive Enter p
     render(<PaymentDrawer client={client} onClose={close} onChanged={refresh} />);
     expect(screen.getByLabelText('Importe recibido')).toHaveFocus();
     userEvent.type(document.activeElement, '3500{enter}', { skipClick: true });
-    const confirm = await screen.findByRole('button', { name: 'Confirmar abono' });
+    const confirm = await screen.findByRole('button', { name: 'Registrar para aprobación' });
     await waitFor(() => expect(confirm).toHaveFocus());
     expect(previewReceivableOperation).toHaveBeenCalledTimes(1);
-    expect(executeReceivableOperation).not.toHaveBeenCalled();
+    expect(registerReceivablePayment).not.toHaveBeenCalled();
     userEvent.type(document.activeElement, '{enter}', { skipClick: true });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).not.toBeDisabled());
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Listo' })).toHaveFocus());
     userEvent.type(document.activeElement, '{enter}', { skipClick: true });
     expect(close).toHaveBeenCalledTimes(1);
 });
 
 it('focuses a failed confirmation error instead of leaving focus on the financial action', async () => {
-    executeReceivableOperation.mockRejectedValueOnce(new Error('Conexión interrumpida'));
+    registerReceivablePayment.mockRejectedValueOnce(new Error('Conexión interrumpida'));
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '3500' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    const confirm = await screen.findByRole('button', { name: 'Confirmar abono' });
+    const confirm = await screen.findByRole('button', { name: 'Registrar para aprobación' });
     await waitFor(() => expect(confirm).toHaveFocus());
     userEvent.type(document.activeElement, '{enter}', { skipClick: true });
     const error = await screen.findByText('Conexión interrumpida');
     await waitFor(() => expect(error).toHaveFocus());
     expect(error).toHaveTextContent('Conexión interrumpida');
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
     expect(confirm).not.toBeDisabled();
 });
 
@@ -1236,7 +1259,7 @@ it('focuses Done only after pending account refreshes settle, including failed r
     render(<PaymentDrawer client={client} onClose={close} onChanged={refresh} />);
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '3500' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
-    userEvent.click(await screen.findByRole('button', { name: 'Confirmar abono' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Registrar para aprobación' }));
     const done = await screen.findByRole('button', { name: 'Listo' });
     expect(done).toBeDisabled();
     expect(done).not.toHaveFocus();
@@ -1247,7 +1270,7 @@ it('focuses Done only after pending account refreshes settle, including failed r
     expect(screen.getByText(/El abono está guardado/)).toBeVisible();
     userEvent.type(document.activeElement, '{enter}', { skipClick: true });
     expect(close).toHaveBeenCalledTimes(1);
-    expect(executeReceivableOperation).toHaveBeenCalledTimes(1);
+    expect(registerReceivablePayment).toHaveBeenCalledTimes(1);
 });
 
 it('uses official route names instead of orphan route values from the receivables database response', () => {
@@ -1304,7 +1327,7 @@ it('returns focus to the amount when editing a reviewed drawer payment', async (
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     expect(screen.getByLabelText('Importe recibido')).toHaveFocus();
     userEvent.type(document.activeElement, '3500{enter}', { skipClick: true });
-    const confirm = await screen.findByRole('button', { name: 'Confirmar abono' });
+    const confirm = await screen.findByRole('button', { name: 'Registrar para aprobación' });
     await waitFor(() => expect(confirm).toHaveFocus());
     userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
     expect(screen.getByLabelText('Importe recibido')).toHaveFocus();

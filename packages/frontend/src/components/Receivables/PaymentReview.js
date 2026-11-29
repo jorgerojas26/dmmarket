@@ -148,6 +148,10 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                     <dd>{dateLabel(submission.paymentDate)}</dd>
                 </div>
                 <div>
+                    <dt>Registrado</dt>
+                    <dd>{dateTimeLabel(submission.registeredAt)}</dd>
+                </div>
+                <div>
                     <dt>Método</dt>
                     <dd>{submission.methodName}</dd>
                 </div>

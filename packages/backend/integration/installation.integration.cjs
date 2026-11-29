@@ -221,6 +221,7 @@ test("instalador compilado incluye el seed sin archivos fuente y no crea cuentas
         "Vendedor",
         "Anulación de abonos",
         "Cierre de deudas",
+        "Conciliación de abonos",
       ].sort(),
     );
     expect(Number((await fresh.db("dmmarket_auth_users").count("* as n").first()).n)).toBe(0);
