@@ -7,6 +7,27 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.0] - 2026-11-29
+
+### Nuevas funciones
+
+- **Acceso con cuentas propias**: DMMarket ahora pide iniciar sesión. Cada persona tiene su usuario, su contraseña y su propio registro de actividad; la sesión se cierra sola tras 30 minutos sin actividad y como máximo a las 12 horas, y al salir no queda nada de la cuenta anterior en el equipo. Se puede añadir un segundo factor con una aplicación autenticadora (un código de 6 dígitos) por cuenta, y un administrador puede restablecerlo si alguien pierde el teléfono. La primera vez, mientras no exista ninguna cuenta, la aplicación muestra el formulario para crear el administrador.
+
+- **Permisos por módulo, vista y acción**: cada cuenta recibe uno o varios roles, y cada rol decide qué módulos ve, qué importes, costos, utilidad y datos personales puede consultar, si puede imprimir y exportar y qué acciones puede ejecutar (registrar, anular, cerrar o reabrir abonos; editar porcentajes de comisión; cambiar preferencias; administrar cuentas; consultar la auditoría). Vienen ocho roles de partida —Superusuario, Administrador, Consultor, Cobranza, Vendedor, Anulación de abonos, Cierre de deudas y Conciliación de abonos—, todos editables, y se pueden conceder permisos sueltos a una persona sin cambiarle el rol. Una cuenta con vendedor asignado solo ve lo de ese vendedor, salvo que se le conceda acceso a los datos de los demás.
+
+- **Administración de acceso y auditoría**: una pantalla para crear cuentas, habilitarlas o bloquearlas, entregar una contraseña temporal de un solo uso que vence en 30 minutos y obliga a cambiarla, restablecer el segundo factor y revisar la actividad de cada persona con filtros por cuenta, actividad y resultado. Las operaciones financieras y los cambios de acceso quedan registrados con quién los hizo.
+
+- **Abonos pendientes de revisión**: registrar un abono ya no lo aplica directamente. Queda pendiente y alguien con permiso para revisarlo lo aprueba, lo rechaza con un motivo o lo corrige. La pestaña Abonos de Cuentas por cobrar muestra cuándo se registró cada uno, su estado y el dinero pendiente por verificar, con búsqueda por cliente o referencia y filtros por fecha y estado.
+
+### Mejoras
+
+- **Configuración más directa**: los ajustes de Preferencias y la moneda del negocio se guardan solos al cambiar, con una vista previa de la moneda elegida, y Configuración aparece primero en el menú de cuenta.
+- **El tablero de Clientes abre en el año en curso**, igual que los demás tableros.
+
+### Correcciones
+
+- **Pareto con utilidad negativa**: una fila con pérdida ya no invalida la clasificación completa del pareto; contribuye con cero a la acumulada, se clasifica en C y conserva su importe real en la tabla. El gráfico solo dibuja los importes positivos, avisa cuando no se puede dibujar y dice cuántas filas quedan fuera.
+
 ## [v1.17.0] - 2026-11-13
 
 ### Nuevas funciones
