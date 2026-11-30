@@ -218,6 +218,27 @@ Cuentas, sesiones, CSRF, límites de intentos y auditoría funcionan igual que e
 
 Para volver de `caddy` a `direct`, cambiar esas tres líneas del `.env` y ejecutar `--install-service`. El asistente no ofrece este modo porque recomienda HTTPS.
 
+### Proxy HTTPS propio delante de una instalación `direct`
+
+Una instalación que se queda en `direct` puede poner un proxy HTTPS propio (`Caddy`, `nginx`, `Traefik`) delante para el acceso desde fuera de la red local. Como `direct` valida `Host` y `Origin` contra el equipo, el proxy debe normalizar esas dos cabeceras antes de reenviar. Ejemplo con Caddy:
+
+```
+https://reportes.ejemplo.com:8443 {
+	bind 127.0.0.1
+	tls { ... }
+	reverse_proxy 127.0.0.1:8000 {
+		header_up Host 127.0.0.1:8000
+		header_up Origin http://127.0.0.1:8000
+	}
+}
+```
+
+Sin las dos líneas `header_up`, la aplicación responde `403` a las llamadas `/api/*` y la interfaz muestra la pantalla de inicio de sesión: el cliente interpreta el `403` como sesión no iniciada, y mientras no exista ninguna cuenta parece que falta el formulario para crear el administrador. El acceso local por `http://IP:8000` no cambia.
+
+No es el modo `caddy`: la aplicación sigue en `direct`, no exige `HOST=127.0.0.1` ni la credencial de proxy, y admite a la vez el acceso local por HTTP. La cookie de sesión no lleva el prefijo `__Host-`. Quien administra el proxy asume el cifrado, el DNS y el control de acceso.
+
+Al reinstalar o regenerar el proxy hay que reponer esas dos líneas. Si se sobrescribe el archivo de configuración, se pierden y el dominio vuelve a responder `403`.
+
 ## Acceso HTTPS con dominio local (recomendado)
 
 El asistente instala Caddy delante de DMMarket y emite un certificado interno. No hay HTTP sin cifrar en este modo, y el backend no se publica: queda en `127.0.0.1`.
