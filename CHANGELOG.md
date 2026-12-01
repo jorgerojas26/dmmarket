@@ -7,6 +7,17 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.1] - 2026-12-01
+
+### Mejoras
+
+- **Credencial temporal más duradera y reutilizable**: la contraseña temporal que entrega un administrador ahora vence a las 48 horas en lugar de 30 minutos. Sigue sirviendo hasta que la persona la cambie, aunque cierre sesión o entre desde otro equipo, y cada ingreso con ella sigue obligando a establecer una contraseña definitiva.
+
+### Correcciones
+
+- **Esperas por intentos de acceso**: iniciar sesión correctamente ya no consume el margen de intentos ni provoca esperas. Solo cuentan los intentos fallidos (diez por cuenta en quince minutos) y un acceso correcto borra los fallos acumulados.
+- **Contraseñas con tildes y eñes**: una contraseña con estos caracteres ya se acepta aunque se escriba o pegue con una forma equivalente del mismo carácter; antes podía rechazarse como incorrecta.
+
 ## [v1.18.0] - 2026-11-29
 
 ### Nuevas funciones
