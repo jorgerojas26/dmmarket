@@ -13,6 +13,10 @@ function validPasswordInput(password) {
   );
 }
 
+function normalizePassword(password) {
+  return password.normalize("NFC");
+}
+
 function validateNewPassword(password) {
   if (!validPasswordInput(password) || Array.from(password).length < 8) {
     const error = new Error("Usa al menos 8 caracteres y como máximo 4096 bytes para la contraseña.");
@@ -38,7 +42,7 @@ async function derivePassword(password, salt) {
 async function hashPassword(password) {
   validateNewPassword(password);
   const salt = randomBytes(32);
-  const key = await derivePassword(password, salt);
+  const key = await derivePassword(normalizePassword(password), salt);
   return JSON.stringify({
     version: 1,
     algorithm: "scrypt",
@@ -81,12 +85,18 @@ function parseHash(encoded) {
   }
 }
 
+async function matchesPassword(password, hash) {
+  const key = await derivePassword(password, hash.salt);
+  return timingSafeEqual(key, hash.key);
+}
+
 async function verifyPassword(password, encoded) {
   if (!validPasswordInput(password)) return false;
   const hash = parseHash(encoded);
   if (!hash) return false;
-  const key = await derivePassword(password, hash.salt);
-  return timingSafeEqual(key, hash.key);
+  if (await matchesPassword(password, hash)) return true;
+  const normalized = normalizePassword(password);
+  return normalized !== password && (await matchesPassword(normalized, hash));
 }
 
 function createTemporaryPassword() {

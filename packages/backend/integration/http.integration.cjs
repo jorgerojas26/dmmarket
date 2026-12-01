@@ -106,6 +106,59 @@ test("cabeceras proxy falsificadas no habilitan el puerto HTTP interno", async (
   expect(status).toBe(403);
 });
 
+test("una contraseña con símbolos y Unicode se conserva al cambiarla y al iniciar sesión", async () => {
+  const user = await environment.seedUser({ temporary: true });
+  const client = environment.client();
+  expect((await client.login(user)).body.stage).toBe("password");
+  const password = 'Ñandú 2026! "comillas" \\ barra / # % & € 😀';
+  expect(
+    (
+      await client.request("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword: user.password, newPassword: password, token: "" },
+      })
+    ).status,
+  ).toBe(200);
+  expect((await client.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(200);
+  const fresh = environment.client();
+  const login = await fresh.login({ ...user, password });
+  expect(login.status).toBe(200);
+  expect(login.body.stage).toBe("ready");
+  expect((await fresh.request("/api/currency_rates")).status).toBe(200);
+});
+
+test("las formas Unicode equivalentes de una contraseña inician sesión", async () => {
+  const composed = "Contraseña segura 2026!";
+  const decomposed = composed.normalize("NFD");
+  expect(decomposed).not.toBe(composed);
+  const user = await environment.seedUser({ temporary: true });
+  const client = environment.client();
+  expect((await client.login(user)).body.stage).toBe("password");
+  expect(
+    (
+      await client.request("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword: user.password, newPassword: decomposed, token: "" },
+      })
+    ).status,
+  ).toBe(200);
+  expect((await client.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(200);
+  expect((await environment.client().login({ ...user, password: composed })).status).toBe(200);
+  const other = await environment.seedUser({ temporary: true });
+  const second = environment.client();
+  expect((await second.login(other)).body.stage).toBe("password");
+  expect(
+    (
+      await second.request("/api/auth/password", {
+        method: "POST",
+        body: { currentPassword: other.password, newPassword: composed, token: "" },
+      })
+    ).status,
+  ).toBe(200);
+  expect((await second.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(200);
+  expect((await environment.client().login({ ...other, password: decomposed })).status).toBe(200);
+});
+
 test("la cuota devuelve 429/Retry-After pero permite cerrar sesión", async () => {
   const client = environment.client();
   const user = await environment.seedUser();
