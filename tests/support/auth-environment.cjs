@@ -211,6 +211,7 @@ async function startEnvironment({
       await backend("./migrations/20261107_individual_permissions").up(db);
       await backend("./migrations/20261109_add_receivables_review").up(db);
     }
+    await backend("./migrations/20261110_drop_temporary_consumed").up(db);
     environment.db = db;
     environment.configuration = configuration;
     environment.mfa = createMfa(configuration.AUTH_MFA_KEY);

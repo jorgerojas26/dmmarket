@@ -29,10 +29,9 @@ test("la credencial temporal pendiente se marca y se regenera desde el detalle",
   const dialog = page.getByRole("dialog", { name: "Regenerar credencial", exact: true });
   await dialog.getByRole("button", { name: "Confirmar operación", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Credencial temporal", exact: true })).toBeVisible();
-  expect(await environment.db("dmmarket_auth_users").where("id", target.id).first()).toMatchObject({
-    must_change_password: 1,
-    temporary_consumed: 0,
-  });
+  const stored = await environment.db("dmmarket_auth_users").where("id", target.id).first();
+  expect(stored.must_change_password).toBe(1);
+  expect(Number(stored.temporary_expires_ms)).toBeGreaterThan(Date.now());
 });
 
 test("una credencial vencida bloquea el acceso con un mensaje específico y queda marcada", async ({
@@ -49,7 +48,7 @@ test("una credencial vencida bloquea el acceso con un mensaje específico y qued
   await page.getByRole("textbox", { name: "Contraseña", exact: true }).fill(target.password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "La contraseña temporal venció o ya fue utilizada. Pide a un administrador que restablezca tu acceso.",
+    "La contraseña temporal venció. Pide a un administrador que restablezca tu acceso.",
   );
   await enter(page, environment);
   await page.getByLabel("Buscar usuarios", { exact: true }).fill(target.username);

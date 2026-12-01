@@ -233,10 +233,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
             await event(connection, { targetId: user?.id || null, action: "auth.login_failed", outcome: "failure" });
             return denied();
           }
-          if (
-            user.temporary_expires_ms !== null &&
-            (Number(user.temporary_consumed) === 1 || current >= Number(user.temporary_expires_ms))
-          ) {
+          if (user.temporary_expires_ms !== null && current >= Number(user.temporary_expires_ms)) {
             await event(connection, {
               targetId: user.id,
               action: "auth.login_failed",
@@ -256,9 +253,6 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
             revoked_ms: null,
           };
           await connection("dmmarket_auth_session_state").insert(state);
-          if (user.temporary_expires_ms !== null) {
-            await connection("dmmarket_auth_users").where("id", user.id).update({ temporary_consumed: true });
-          }
           const access = await accessFor(connection, user.id);
           const stage = stageFor(user, state);
           await event(connection, {
@@ -345,7 +339,6 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
             password_hash: encoded,
             must_change_password: false,
             temporary_expires_ms: null,
-            temporary_consumed: false,
           });
           return rotateSession(
             connection,

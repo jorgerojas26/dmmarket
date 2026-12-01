@@ -121,7 +121,7 @@ function authErrorHandler(error, req, res, next) {
     429: "Demasiados intentos de acceso. Vuelve a intentarlo más tarde.",
   };
   const temporaryCredentialMessage =
-    "La contraseña temporal venció o ya fue utilizada. Pide a un administrador que restablezca tu acceso.";
+    "La contraseña temporal venció. Pide a un administrador que restablezca tu acceso.";
   const mfaEnrollmentExpiredMessage = "La configuración MFA venció. Genera una nueva.";
   const exposedCodes = {
     RECENT_AUTH_REQUIRED: 403,

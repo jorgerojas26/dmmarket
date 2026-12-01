@@ -109,20 +109,26 @@ test("la credencial temporal vence a las 48 horas", async () => {
   expect((await accounts.resetCredentials(active.sid, target.id)).expiresAtMs - clock).toBe(48 * 60 * 60 * 1000);
 });
 
-test("credencial temporal es de un solo uso y no permite operaciones pendientes", async () => {
+test("la credencial temporal sirve hasta el primer cambio y siempre exige cambiarla", async () => {
   const user = await environment.seedUser({ temporary: true });
-  const pending = await login(user);
-  expect(pending.stage).toBe("password");
-  await expect(sessions.withSession(pending.sid)).rejects.toMatchObject({ status: 403 });
-  await expect(login(user)).rejects.toMatchObject({ status: 401 });
+  const first = await login(user);
+  expect(first.stage).toBe("password");
+  await expect(sessions.withSession(first.sid)).rejects.toMatchObject({ status: 403 });
+  await sessions.logout(first.sid);
+  const second = await login(user);
+  expect(second.stage).toBe("password");
+  await expect(sessions.withSession(second.sid)).rejects.toMatchObject({ status: 403 });
+  const third = await login(user);
+  expect(third.stage).toBe("password");
   const newSid = sid();
   await sessions.changePassword(
-    pending.sid,
+    second.sid,
     { currentPassword: user.password, newPassword: "Integration permanent password 2026!", newSid },
     source,
   );
-  await expect(sessions.status(pending.sid)).rejects.toMatchObject({ status: 401 });
+  await expect(sessions.status(third.sid)).rejects.toMatchObject({ status: 401 });
   expect((await sessions.status(newSid)).stage).toBe("ready");
+  await expect(login(user)).rejects.toMatchObject({ status: 401 });
 });
 
 test("un reporte lento no bloquea la consulta de sesión y la revocación se observa al terminar", async () => {

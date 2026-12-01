@@ -103,7 +103,6 @@ async function createAccountService({ db, sessions, now = Date.now }) {
         password_hash: credential.passwordHash,
         must_change_password: true,
         temporary_expires_ms: credential.expiresAtMs,
-        temporary_consumed: false,
         ...(resetMfa ? { mfa_secret: null, mfa_last_step: null } : {}),
       });
     await invalidateUser(connection, user.id, time(), "credentials-reset");
@@ -186,7 +185,6 @@ async function createAccountService({ db, sessions, now = Date.now }) {
           password_hash: credential.passwordHash,
           must_change_password: true,
           temporary_expires_ms: credential.expiresAtMs,
-          temporary_consumed: false,
           mfa_required: mfaRequired,
         });
         if (roles.length)
