@@ -52,7 +52,7 @@ Conservar TOTP para usuarios privilegiados mediante una biblioteca mantenida, no
 
 Exigir enrolamiento y MFA antes de crear una sesión privilegiada. Guardar las semillas cifradas con una clave fuera de MySQL, respaldada y restringida en el servidor. No mostrarlas de nuevo ni registrarlas en logs. Cambiar credenciales, MFA o roles exige nueva autenticación; recuperar una cuenta no permite saltarse el enrolamiento. Para cambiar acceso o recuperar cuentas, exigir contraseña y TOTP recientes, con ventana inicial de 5 minutos verificada por servidor.
 
-Un administrador puede emitir una contraseña temporal aleatoria, de un solo uso y con vencimiento de 30 minutos, entregada por un canal con identidad verificada. Solo habilita el cambio de contraseña y el enrolamiento requerido. El reset revoca sesiones; las contraseñas permanentes nunca son visibles. Recuperar MFA es una acción privilegiada y auditada, no una pregunta secreta.
+Un administrador puede emitir una contraseña temporal aleatoria, de un solo uso y con vencimiento de 48 horas, entregada por un canal con identidad verificada. Solo habilita el cambio de contraseña y el enrolamiento requerido. El reset revoca sesiones; las contraseñas permanentes nunca son visibles. Recuperar MFA es una acción privilegiada y auditada, no una pregunta secreta.
 
 El primer administrador y la recuperación de emergencia se gestionan mediante un comando local con permisos administrativos del sistema operativo, motivo registrado y credencial temporal. Debe funcionar con la web detenida, pero requiere MySQL disponible. Sin contraseñas maestras ni rutas HTTP de bypass. Proteger el último administrador habilitado con MFA frente a cambios concurrentes; recomendar dos responsables.
 

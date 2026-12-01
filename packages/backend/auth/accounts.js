@@ -13,7 +13,7 @@ const {
   validateReason,
 } = require("./identity");
 
-const TEMPORARY_MS = 30 * 60 * 1000;
+const TEMPORARY_MS = 48 * 60 * 60 * 1000;
 const OWNER_CAPABILITIES = [
   "access.users.read",
   "access.users.create",

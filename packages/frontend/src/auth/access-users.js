@@ -37,10 +37,13 @@ function accountState(user, now = Date.now()) {
 function accountHint(user, state) {
     if (state === 'expired') return 'La credencial temporal venció y la cuenta no puede ingresar hasta regenerarla.';
     if (state === 'pending') {
-        const time = new Intl.DateTimeFormat('es-VE', { hour: '2-digit', minute: '2-digit' }).format(
-            new Date(Number(user.temporary_expires_ms)),
-        );
-        return `La cuenta se activa al ingresar por primera vez y cambiar la contraseña temporal. Vence a las ${time}.`;
+        const time = new Intl.DateTimeFormat('es-VE', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+        }).format(new Date(Number(user.temporary_expires_ms)));
+        return `La cuenta se activa al ingresar por primera vez y cambiar la contraseña temporal. Vence el ${time}.`;
     }
     return undefined;
 }
@@ -251,7 +254,7 @@ function TemporaryCredential({ credential, onClose }) {
                 Contraseña temporal para <strong>{credential.username}</strong>.
             </p>
             <p className="access-notice">
-                Se muestra solo ahora. Entrega por un canal con identidad verificada. Vence en 30 minutos y deberá
+                Se muestra solo ahora. Entrega por un canal con identidad verificada. Vence en 48 horas y deberá
                 cambiarse al ingresar.
             </p>
             <label className="form-label" htmlFor="temporary-credential">

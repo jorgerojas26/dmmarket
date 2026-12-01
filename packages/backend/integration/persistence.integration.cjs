@@ -102,6 +102,13 @@ test("revalida versión de cuenta y bloqueo en la siguiente petición", async ()
   await expect(sessions.withSession(second.sid)).rejects.toMatchObject({ status: 401 });
 });
 
+test("la credencial temporal vence a las 48 horas", async () => {
+  const owner = await environment.seedUser({ permissions: ownerPermissions });
+  const target = await environment.seedUser();
+  const active = await login(owner);
+  expect((await accounts.resetCredentials(active.sid, target.id)).expiresAtMs - clock).toBe(48 * 60 * 60 * 1000);
+});
+
 test("credencial temporal es de un solo uso y no permite operaciones pendientes", async () => {
   const user = await environment.seedUser({ temporary: true });
   const pending = await login(user);
