@@ -110,7 +110,7 @@ test("la cuota devuelve 429/Retry-After pero permite cerrar sesión", async () =
   const client = environment.client();
   const user = await environment.seedUser();
   await client.login(user);
-  for (let index = 0; index < 9; index++)
+  for (let index = 0; index < 10; index++)
     expect(
       (await client.request("/api/auth/reauthenticate", { method: "POST", body: { password: "incorrect" } })).status,
     ).toBe(401);
@@ -122,4 +122,28 @@ test("la cuota devuelve 429/Retry-After pero permite cerrar sesión", async () =
   expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
   expect((await client.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(200);
   expect((await client.request("/api/currency_rates")).status).toBe(401);
+});
+
+test("los inicios de sesión correctos no agotan la cuota de la cuenta", async () => {
+  const user = await environment.seedUser();
+  for (let index = 0; index < 12; index++) {
+    const client = environment.client();
+    expect((await client.login(user)).status).toBe(200);
+    expect((await client.request("/api/auth/logout", { method: "POST", body: {} })).status).toBe(200);
+  }
+});
+
+test("una reautenticación correcta borra los fallos previos de la cuenta", async () => {
+  const client = environment.client();
+  const user = await environment.seedUser();
+  await client.login(user);
+  for (let round = 0; round < 2; round++) {
+    for (let index = 0; index < 9; index++)
+      expect(
+        (await client.request("/api/auth/reauthenticate", { method: "POST", body: { password: "incorrect" } })).status,
+      ).toBe(401);
+    expect(
+      (await client.request("/api/auth/reauthenticate", { method: "POST", body: { password: user.password } })).status,
+    ).toBe(200);
+  }
 });

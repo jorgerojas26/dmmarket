@@ -34,7 +34,12 @@ function unwrap(result) {
 
 async function createSessionService({ db, statusDb = db, mfa, attempts, now = Date.now }) {
   if (!mfa || typeof mfa.verifyToken !== "function") throw new TypeError("Se requiere el verificador MFA.");
-  if (!attempts || typeof attempts.consume !== "function")
+  if (
+    !attempts ||
+    typeof attempts.check !== "function" ||
+    typeof attempts.fail !== "function" ||
+    typeof attempts.clear !== "function"
+  )
     throw new TypeError("Se requieren límites persistentes de acceso.");
   await assertAuthSchema(db);
   const dummyHash = await hashPassword(randomBytes(32).toString("base64url"));
@@ -120,10 +125,11 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     const reference = hash
       ? await sessionDb("dmmarket_auth_session_state").where("sid_hash", hash).select("user_id").first()
       : null;
+    const account = reference ? `user:${reference.user_id}` : null;
     if (source !== null)
-      await attempts.consume({
+      await attempts.check({
         source,
-        account: reference ? `user:${reference.user_id}` : null,
+        account,
         targetUserId: reference?.user_id || null,
       });
     if (!reference) return unwrap(denied());
@@ -148,6 +154,9 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
         )
           return unwrap(denied());
       }
+      if (source === null) return result;
+      if (!result.error) await attempts.clear({ account, connection });
+      else if (result.error.status === 401) await attempts.fail({ account, connection });
       return result;
     });
     return unwrap(result);
@@ -211,59 +220,55 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
       const normalized =
         typeof username === "string" && /^[a-zA-Z0-9._-]{1,64}$/.test(username) ? username.toLowerCase() : null;
       const before = normalized ? await db("dmmarket_auth_users").where("username", normalized).first() : null;
-      await attempts.consume({
-        source: address,
-        account: before ? `user:${before.id}` : `login:${normalized || "invalid"}`,
-        targetUserId: before?.id || null,
-      });
+      const account = before ? `user:${before.id}` : `login:${normalized || "invalid"}`;
+      await attempts.check({ source: address, account, targetUserId: before?.id || null });
       const matches = await verifyPassword(password, before?.password_hash || dummyHash);
-      return unwrap(
-        await db.transaction(async (connection) => {
-          const user = before
-            ? await connection("dmmarket_auth_users").where("id", before.id).forUpdate().first()
-            : null;
-          const current = time();
-          const valid =
-            Boolean(matches) &&
-            Boolean(user) &&
-            Number(user.enabled) === 1 &&
-            user.password_hash === before.password_hash &&
-            user.session_version === before.session_version;
-          if (!valid) {
-            await event(connection, { targetId: user?.id || null, action: "auth.login_failed", outcome: "failure" });
-            return denied();
-          }
-          if (user.temporary_expires_ms !== null && current >= Number(user.temporary_expires_ms)) {
-            await event(connection, {
-              targetId: user.id,
-              action: "auth.login_failed",
-              outcome: "failure",
-              reason: "temporary-credential",
-            });
-            return denied(401, "TEMPORARY_CREDENTIAL_EXPIRED");
-          }
-          const state = {
-            sid_hash: hash,
-            user_id: user.id,
-            session_version: user.session_version,
-            authenticated_ms: current,
-            activity_ms: current,
-            password_ms: current,
-            mfa_ms: null,
-            revoked_ms: null,
-          };
-          await connection("dmmarket_auth_session_state").insert(state);
-          const access = await accessFor(connection, user.id);
-          const stage = stageFor(user, state);
+      const result = await db.transaction(async (connection) => {
+        const user = before ? await connection("dmmarket_auth_users").where("id", before.id).forUpdate().first() : null;
+        const current = time();
+        const valid =
+          Boolean(matches) &&
+          Boolean(user) &&
+          Number(user.enabled) === 1 &&
+          user.password_hash === before.password_hash &&
+          user.session_version === before.session_version;
+        if (!valid) {
+          await event(connection, { targetId: user?.id || null, action: "auth.login_failed", outcome: "failure" });
+          return denied();
+        }
+        if (user.temporary_expires_ms !== null && current >= Number(user.temporary_expires_ms)) {
           await event(connection, {
-            actorId: user.id,
             targetId: user.id,
-            action: "auth.login_succeeded",
-            reason: stage,
+            action: "auth.login_failed",
+            outcome: "failure",
+            reason: "temporary-credential",
           });
-          return { value: publicContext({ user, access, stage }) };
-        }),
-      );
+          return denied(401, "TEMPORARY_CREDENTIAL_EXPIRED");
+        }
+        const state = {
+          sid_hash: hash,
+          user_id: user.id,
+          session_version: user.session_version,
+          authenticated_ms: current,
+          activity_ms: current,
+          password_ms: current,
+          mfa_ms: null,
+          revoked_ms: null,
+        };
+        await connection("dmmarket_auth_session_state").insert(state);
+        const access = await accessFor(connection, user.id);
+        const stage = stageFor(user, state);
+        await event(connection, {
+          actorId: user.id,
+          targetId: user.id,
+          action: "auth.login_succeeded",
+          reason: stage,
+        });
+        return { value: publicContext({ user, access, stage }) };
+      });
+      if (result.error && !result.error.code) await attempts.fail({ account });
+      if (!result.error) await attempts.clear({ account });
+      return unwrap(result);
     },
     async status(sid) {
       return useSession(sid, async (_connection, context) => ({ value: publicContext(context) }), {

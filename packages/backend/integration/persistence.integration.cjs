@@ -292,15 +292,35 @@ test("cuotas persistentes se comparten entre instancias y no bloquean logout", a
   const secret = randomBytes(32).toString("base64");
   const one = createAttemptLimiter({ db: environment.db, secret });
   const two = createAttemptLimiter({ db: environment.db, secret });
-  const results = await Promise.allSettled(
-    Array.from({ length: 15 }, (_, index) =>
-      (index % 2 ? one : two).consume({ source, account: `user:${user.id}`, targetUserId: user.id }),
-    ),
-  );
-  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(10);
-  expect(results.filter((result) => result.status === "rejected" && result.reason.status === 429)).toHaveLength(5);
+  const results = [];
+  for (let index = 0; index < 15; index++) {
+    const limiter = index % 2 ? one : two;
+    try {
+      await limiter.check({ source, account: `user:${user.id}`, targetUserId: user.id });
+      await limiter.fail({ account: `user:${user.id}`, targetUserId: user.id });
+      results.push("allowed");
+    } catch (error) {
+      results.push(error.status);
+    }
+  }
+  expect(results.filter((result) => result === "allowed")).toHaveLength(10);
+  expect(results.filter((result) => result === 429)).toHaveLength(5);
   await sessions.logout(active.sid);
   await expect(sessions.status(active.sid)).rejects.toMatchObject({ status: 401 });
+});
+
+test("un login correcto no agota la cuota y borra los fallos acumulados", async () => {
+  const user = await environment.seedUser();
+  for (let index = 0; index < 12; index++) expect((await login(user)).stage).toBe("ready");
+  for (let index = 0; index < 10; index++)
+    await expect(login({ ...user, password: "incorrect" })).rejects.toMatchObject({ status: 401 });
+  await expect(login(user)).rejects.toMatchObject({ status: 429 });
+  clock += 15 * 60 * 1000;
+  const fresh = await login(user);
+  expect(fresh.stage).toBe("ready");
+  for (let index = 0; index < 9; index++)
+    await expect(login({ ...user, password: "incorrect" })).rejects.toMatchObject({ status: 401 });
+  expect((await login(user)).stage).toBe("ready");
 });
 
 test("bloqueos cruzados concurrentes dejan un administrador habilitado", async () => {

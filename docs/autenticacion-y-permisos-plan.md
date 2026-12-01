@@ -43,7 +43,7 @@ Las migraciones siguen [ADR-0003](adr/0003-esquema-compartido-y-migraciones.md).
 - Usar `express-session` con un store MySQL mantenido y compatible con la versión real. Elegir y comprobar el adaptador antes de implementar; no usar MemoryStore ni desarrollar un framework de sesiones propio.
 - Cookie de host, `HttpOnly`, `Secure` y `SameSite=Lax`; identificador opaco regenerado al autenticar. Secretos de sesión fuera de la base y del repositorio.
 - HTTPS confiable en los equipos, `trust proxy` limitado al proxy real, protección CSRF para login y acciones con efectos, incluido logout. Ningún GET modifica datos de negocio.
-- Límites de intentos por cuenta y origen, límites de tamaño/concurrencia y errores de login genéricos. Permitir contraseñas largas y gestores de contraseñas; sin rotaciones periódicas obligatorias.
+- Límites de intentos por cuenta y origen, límites de tamaño/concurrencia y errores de login genéricos. La cuota de la cuenta solo cuenta fallos y un acierto la borra; la cuota de origen cuenta todas las peticiones. Permitir contraseñas largas y gestores de contraseñas; sin rotaciones periódicas obligatorias.
 - Una sesión pendiente de cambio de contraseña o MFA solo accede a completar ese paso o salir, nunca a APIs de negocio.
 
 ### MFA y recuperación

@@ -57,7 +57,7 @@ function createAttemptLimiter({
       .digest("hex");
   }
 
-  async function charge(connection, kind, identity, limit, targetId) {
+  async function load(connection, kind, identity) {
     const bucket = bucketKey(kind, identity);
     await connection.raw(
       "INSERT INTO dmmarket_auth_attempts (bucket_key, started_ms, hits, notified) VALUES (?, ?, 0, 0) ON DUPLICATE KEY UPDATE bucket_key = VALUES(bucket_key)",
@@ -82,43 +82,72 @@ function createAttemptLimiter({
       hits = 0;
       notified = 0;
     }
-    if (hits >= limit) {
-      if (!notified) {
-        await connection("dmmarket_auth_attempts").where("bucket_key", bucket).update({ notified: true });
-        await appendEvent(connection, {
-          targetId,
-          action: "auth.attempts_limited",
-          outcome: "failure",
-          reason: kind,
-          occurredMs: current,
-        });
-      }
-      return Math.max(1, Math.ceil((started + ATTEMPT_WINDOW_MS - current) / 1000));
-    }
+    return { bucket, current, started, hits, notified };
+  }
+
+  async function store(connection, state, hits, notified = state.notified) {
     await connection("dmmarket_auth_attempts")
-      .where("bucket_key", bucket)
-      .update({ started_ms: started, hits: hits + 1, notified });
-    return 0;
+      .where("bucket_key", state.bucket)
+      .update({ started_ms: state.started, hits, notified });
+  }
+
+  async function limited(connection, state, kind, targetId) {
+    if (!state.notified) {
+      await store(connection, state, state.hits, 1);
+      await appendEvent(connection, {
+        targetId,
+        action: "auth.attempts_limited",
+        outcome: "failure",
+        reason: kind,
+        occurredMs: state.current,
+      });
+    }
+    return Math.max(1, Math.ceil((state.started + ATTEMPT_WINDOW_MS - state.current) / 1000));
+  }
+
+  function assertAccount(value) {
+    if (typeof value !== "string" || value.length < 1 || value.length > 128) throw invalidSource();
+  }
+
+  function reject(retryAfterSeconds) {
+    const error = new Error("Demasiados intentos de acceso. Vuelve a intentarlo más tarde.");
+    error.status = 429;
+    error.retryAfterSeconds = retryAfterSeconds;
+    return error;
   }
 
   return Object.freeze({
-    async consume({ source, account = null, targetUserId = null }) {
+    async check({ source, account: identity = null, targetUserId = null }) {
       const address = normalizeSource(source);
-      if (account !== null && (typeof account !== "string" || account.length < 1 || account.length > 128))
-        throw invalidSource();
+      if (identity !== null) assertAccount(identity);
       if (targetUserId !== null && (typeof targetUserId !== "string" || !/^[a-zA-Z0-9-]{1,36}$/.test(targetUserId)))
         throw invalidSource();
       const retryAfterSeconds = await db.transaction(async (connection) => {
-        const sourceRetry = await charge(connection, "source", address, sourceLimit, null);
-        if (sourceRetry) return sourceRetry;
-        return account === null ? 0 : charge(connection, "account", account, accountLimit, targetUserId);
+        const bucket = await load(connection, "source", address);
+        if (bucket.hits >= sourceLimit) return limited(connection, bucket, "source", null);
+        await store(connection, bucket, bucket.hits + 1);
+        if (identity === null) return 0;
+        const state = await load(connection, "account", identity);
+        return state.hits >= accountLimit ? limited(connection, state, "account", targetUserId) : 0;
       });
-      if (retryAfterSeconds) {
-        const error = new Error("Demasiados intentos de acceso. Vuelve a intentarlo más tarde.");
-        error.status = 429;
-        error.retryAfterSeconds = retryAfterSeconds;
-        throw error;
-      }
+      if (retryAfterSeconds) throw reject(retryAfterSeconds);
+    },
+    async fail({ account: identity, connection = null }) {
+      assertAccount(identity);
+      const work = async (transaction) => {
+        const state = await load(transaction, "account", identity);
+        await store(transaction, state, state.hits + 1);
+      };
+      if (connection) return work(connection);
+      await db.transaction(work);
+    },
+    async clear({ account: identity, connection = null }) {
+      assertAccount(identity);
+      const work = async (transaction) => {
+        await transaction("dmmarket_auth_attempts").where("bucket_key", bucketKey("account", identity)).delete();
+      };
+      if (connection) return work(connection);
+      await db.transaction(work);
     },
     async pruneExpired() {
       const [result] = await db.raw("DELETE FROM dmmarket_auth_attempts WHERE started_ms < ? LIMIT 1000", [
