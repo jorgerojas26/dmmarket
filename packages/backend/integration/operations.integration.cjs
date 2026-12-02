@@ -111,7 +111,7 @@ test("limpieza de caché exige confirmación, CSRF, MFA reciente y permiso espec
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
     .update({ password_ms: Date.now() - 300001 });
-  expect((await client.request("/api/cache/clear", { method: "POST", body: { confirmed: true } })).status).toBe(403);
+  expect((await client.request("/api/cache/clear", { method: "POST", body: { confirmed: true } })).status).toBe(200);
   const readOnly = await reader([grant("rates.read")]);
   expect(
     (await readOnly.client.request("/api/cache/clear", { method: "POST", body: { confirmed: true } })).status,

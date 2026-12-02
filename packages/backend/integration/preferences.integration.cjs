@@ -131,7 +131,7 @@ test("la migración es idempotente, propia y no concede permisos a roles existen
   ).toEqual(grantsBefore);
 });
 
-test("modificar exige confirmación reciente de identidad", async () => {
+test("modificar preferencias no exige confirmación reciente de identidad", async () => {
   const states = await environment.db("dmmarket_auth_session_state").where("user_id", editorUser.id).select("sid_hash");
   expect(states.length).toBeGreaterThan(0);
   await environment
@@ -139,6 +139,6 @@ test("modificar exige confirmación reciente de identidad", async () => {
     .where("user_id", editorUser.id)
     .update({ password_ms: Date.now() - 301000 });
   const response = await save(editor, { documentType: "delivery-notes", revision: (await current()).revision });
-  expect(response.status).toBe(403);
-  expect(response.body.error.code).toBe("RECENT_AUTH_REQUIRED");
+  expect(response.status).toBe(200);
+  expect((await current()).documentType).toBe("delivery-notes");
 });

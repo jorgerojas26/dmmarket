@@ -21,7 +21,8 @@ const { csrfSync } = require("csrf-sync");
 
 const ABSOLUTE_SESSION_MS = 12 * 60 * 60 * 1000;
 const IDLE_SESSION_MS = 30 * 60 * 1000;
-const RECENT_AUTH_MS = 5 * 60 * 1000;
+const RECENT_AUTH_MS = 15 * 60 * 1000;
+const RECENT_AUTH_MONEY_MS = 30 * 60 * 1000;
 const MFA_ENROLLMENT_MS = 30 * 60 * 1000;
 
 function canonicalOrigin(value, protocols = ["https:"]) {
@@ -127,6 +128,11 @@ function authErrorHandler(error, req, res, next) {
     RECENT_AUTH_REQUIRED: 403,
     CXC_SCHEMA_UNAVAILABLE: 503,
     TEMPORARY_CREDENTIAL_EXPIRED: 401,
+    SESSION_IDLE_EXPIRED: 401,
+    SESSION_ABSOLUTE_EXPIRED: 401,
+    SESSION_REVOKED: 401,
+    SESSION_CREDENTIALS_RESET: 401,
+    SESSION_ACCOUNT_CHANGED: 401,
     MFA_ENROLLMENT_EXPIRED: 403,
   };
   const knownStatus = Object.hasOwn(messages, error.status);
@@ -192,6 +198,7 @@ module.exports = {
   ABSOLUTE_SESSION_MS,
   IDLE_SESSION_MS,
   RECENT_AUTH_MS,
+  RECENT_AUTH_MONEY_MS,
   MFA_ENROLLMENT_MS,
   createHttpSecurity,
   sessionOptions,

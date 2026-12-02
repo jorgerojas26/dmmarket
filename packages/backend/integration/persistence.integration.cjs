@@ -238,7 +238,10 @@ test("polling no renueva inactividad y se respetan límites absoluto y reciente"
     String((await environment.db("dmmarket_auth_session_state").where("sid_hash", hash).first()).activity_ms),
   ).toBe(String(before.activity_ms));
   clock = Number(before.activity_ms) + IDLE_SESSION_MS;
-  await expect(sessions.status(active.sid)).rejects.toMatchObject({ status: 401 });
+  await expect(sessions.status(active.sid)).rejects.toMatchObject({
+    status: 401,
+    code: "SESSION_IDLE_EXPIRED",
+  });
   const recent = await login(user);
   clock += RECENT_AUTH_MS;
   await expect(sessions.withSession(recent.sid, { recent: true })).rejects.toMatchObject({ status: 403 });
@@ -249,7 +252,10 @@ test("polling no renueva inactividad y se respetan límites absoluto y reciente"
     await sessions.withSession(absolute.sid, { activity: true });
   }
   clock = began + ABSOLUTE_SESSION_MS;
-  await expect(sessions.status(absolute.sid)).rejects.toMatchObject({ status: 401 });
+  await expect(sessions.status(absolute.sid)).rejects.toMatchObject({
+    status: 401,
+    code: "SESSION_ABSOLUTE_EXPIRED",
+  });
 });
 
 test.each([

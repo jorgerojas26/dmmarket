@@ -1,6 +1,7 @@
 const http = require("node:http");
 const https = require("node:https");
-const { startEnvironment } = require("../../../tests/support/auth-environment.cjs");
+const { startEnvironment, backend } = require("../../../tests/support/auth-environment.cjs");
+const { IDLE_SESSION_MS } = backend("./auth/http-security");
 let environment;
 beforeAll(async () => {
   environment = await startEnvironment({ web: true });
@@ -55,6 +56,28 @@ test("SID rota, cookie es segura y errores no destruyen sesión previa", async (
   expect((await client.login(user)).status).toBe(200);
   expect(client.jar.cookie).not.toBe(cookie);
   expect((await client.request("/api/currency_rates", { cookie })).status).toBe(401);
+});
+
+test("una sesión cerrada anuncia el motivo en lugar de un 401", async () => {
+  const client = environment.client();
+  const user = await environment.seedUser();
+  expect((await client.login(user)).body.stage).toBe("ready");
+  await environment
+    .db("dmmarket_auth_session_state")
+    .where("user_id", user.id)
+    .update({ activity_ms: Date.now() - IDLE_SESSION_MS - 1000 });
+  const idle = await client.request("/api/auth/session");
+  expect(idle.status).toBe(200);
+  expect(idle.body).toMatchObject({ user: null, stage: "anonymous", expired: "SESSION_IDLE_EXPIRED" });
+  expect(typeof idle.body.csrfToken).toBe("string");
+  expect((await client.request("/api/sales")).status).toBe(401);
+  expect((await client.login(user)).body.stage).toBe("ready");
+  await environment
+    .db("dmmarket_auth_session_state")
+    .where("user_id", user.id)
+    .update({ revoked_ms: Date.now(), revocation_reason: "credentials-reset" });
+  const revoked = await client.request("/api/auth/session");
+  expect(revoked.body).toMatchObject({ stage: "anonymous", expired: "SESSION_CREDENTIALS_RESET" });
 });
 
 test("CSRF, origen, formato y tamaño se aplican en la app real", async () => {

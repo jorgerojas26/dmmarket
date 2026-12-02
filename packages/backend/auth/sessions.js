@@ -5,6 +5,15 @@ const { normalizeSource } = require("./attempts");
 const { ABSOLUTE_SESSION_MS, IDLE_SESSION_MS, RECENT_AUTH_MS, MFA_ENROLLMENT_MS } = require("./http-security");
 
 const MAX_CREDENTIAL_REQUESTS = 8;
+const EXPIRED_CODES = {
+  "idle-expiry": "SESSION_IDLE_EXPIRED",
+  "absolute-expiry": "SESSION_ABSOLUTE_EXPIRED",
+  "temporary-expiry": "TEMPORARY_CREDENTIAL_EXPIRED",
+};
+const REVOKED_CODES = {
+  "credentials-reset": "SESSION_CREDENTIALS_RESET",
+  "account-status": "SESSION_ACCOUNT_CHANGED",
+};
 let activeCredentialRequests = 0;
 
 function sessionHash(sid) {
@@ -86,7 +95,8 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     const stateQuery = connection("dmmarket_auth_session_state").where("sid_hash", hash);
     const user = await (readOnly ? userQuery : shared ? userQuery.forShare() : userQuery.forUpdate()).first();
     const state = await (readOnly ? stateQuery : shared ? stateQuery.forShare() : stateQuery.forUpdate()).first();
-    if (!user || !state || state.user_id !== user.id || state.revoked_ms !== null) return null;
+    if (!user || !state || state.user_id !== user.id) return null;
+    if (state.revoked_ms !== null) return { expired: REVOKED_CODES[state.revocation_reason] || "SESSION_REVOKED" };
     const current = time();
     const timestamps = [state.authenticated_ms, state.activity_ms, state.password_ms, state.mfa_ms]
       .filter((value) => value !== null)
@@ -109,7 +119,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     }
     if (reason) {
       if (!readOnly) await revoke(connection, state, reason);
-      return null;
+      return { expired: EXPIRED_CODES[reason] };
     }
     if (!includeAccess) return { user, state };
     const access = await accessFor(connection, user.id);
@@ -136,7 +146,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     const result = await sessionDb.transaction(async (connection) => {
       if (accessMutation) await lockAccessMutation(connection);
       const context = await lockSession(connection, hash, reference.user_id, { readOnly, shared });
-      if (!context) return denied();
+      if (!context?.state) return denied(401, context?.expired);
       const result = await work(connection, context);
       if (!result.error) {
         const current = time();
@@ -283,6 +293,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     ) {
       if (readOnly && (activity || recent || accessMutation))
         throw new TypeError("Las operaciones protegidas requieren bloquear la sesión.");
+      const recentWindow = recent === true ? RECENT_AUTH_MS : Number(recent);
       const value = await useSession(
         sid,
         async (connection, context) => {
@@ -290,9 +301,9 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
           const current = time();
           if (
             recent &&
-            (current - Number(context.state.password_ms) >= RECENT_AUTH_MS ||
+            (current - Number(context.state.password_ms) >= recentWindow ||
               (context.user.mfa_secret &&
-                (context.state.mfa_ms === null || current - Number(context.state.mfa_ms) >= RECENT_AUTH_MS)))
+                (context.state.mfa_ms === null || current - Number(context.state.mfa_ms) >= recentWindow)))
           )
             return denied(403, "RECENT_AUTH_REQUIRED");
           if (activity) {
@@ -304,9 +315,9 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
           const value = await work({ ...publicContext(context), transaction: connection });
           if (
             recent &&
-            (time() - Number(context.state.password_ms) >= RECENT_AUTH_MS ||
+            (time() - Number(context.state.password_ms) >= recentWindow ||
               (context.user.mfa_secret &&
-                (context.state.mfa_ms === null || time() - Number(context.state.mfa_ms) >= RECENT_AUTH_MS)))
+                (context.state.mfa_ms === null || time() - Number(context.state.mfa_ms) >= recentWindow)))
           )
             return unwrap(denied(403, "RECENT_AUTH_REQUIRED"));
           return { value };
@@ -517,7 +528,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
       if (!reference) return;
       await db.transaction(async (connection) => {
         const context = await lockSession(connection, hash, reference.user_id, { includeAccess: false });
-        if (context) await revoke(connection, context.state, "logout", context.user.id);
+        if (context?.state) await revoke(connection, context.state, "logout", context.user.id);
       });
     },
   };

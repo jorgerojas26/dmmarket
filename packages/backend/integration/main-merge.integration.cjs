@@ -43,7 +43,8 @@ test("moneda del negocio conserva sesión, CSRF y permisos de preferencias", asy
     .where("user_id", user.id)
     .update({ password_ms: Date.now() - 300001 });
   const stale = await editor.request("/api/settings", { method: "PUT", body: { reportCurrency: "USD" } });
-  expect(stale.body.error.code).toBe("RECENT_AUTH_REQUIRED");
+  expect(stale.status).toBe(200);
+  expect(stale.body).toEqual({ reportCurrency: "USD" });
 });
 
 test("compras por costo unitario usan el orden compatible con MySQL 5.0 sin ampliar permisos", async () => {

@@ -22,35 +22,31 @@ function createSettingsRoutes({ sessions, security }) {
   router.put("/settings", security.csrfProtection, async (req, res, next) => {
     try {
       if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
-      const result = await sessions.withSession(
-        req.sessionID,
-        { recent: true },
-        async ({ transaction, access, user }) => {
-          if (!access.hasGlobal("settings.currency.read") || !access.hasGlobal("settings.currency.update")) forbidden();
-          if (
-            Object.keys(req.query).length ||
-            !req.body ||
-            Array.isArray(req.body) ||
-            Object.keys(req.body).some((key) => key !== "reportCurrency") ||
-            !["USD", "Bs"].includes(req.body.reportCurrency)
-          )
-            throw Object.assign(new Error("Selecciona USD o Bs."), { status: 400 });
-          await transaction("dmmarket_settings").where("name", "reportCurrency").forUpdate().first();
-          const previous = await read(transaction);
-          if (previous.reportCurrency !== req.body.reportCurrency) {
-            await transaction("dmmarket_settings")
-              .where("name", "reportCurrency")
-              .update({ value: req.body.reportCurrency });
-            await appendEvent(transaction, {
-              actorId: user.id,
-              action: "preferences.currency_changed",
-              reason: JSON.stringify({ previous: previous.reportCurrency, next: req.body.reportCurrency }),
-              occurredMs: Date.now(),
-            });
-          }
-          return { reportCurrency: req.body.reportCurrency };
-        },
-      );
+      const result = await sessions.withSession(req.sessionID, {}, async ({ transaction, access, user }) => {
+        if (!access.hasGlobal("settings.currency.read") || !access.hasGlobal("settings.currency.update")) forbidden();
+        if (
+          Object.keys(req.query).length ||
+          !req.body ||
+          Array.isArray(req.body) ||
+          Object.keys(req.body).some((key) => key !== "reportCurrency") ||
+          !["USD", "Bs"].includes(req.body.reportCurrency)
+        )
+          throw Object.assign(new Error("Selecciona USD o Bs."), { status: 400 });
+        await transaction("dmmarket_settings").where("name", "reportCurrency").forUpdate().first();
+        const previous = await read(transaction);
+        if (previous.reportCurrency !== req.body.reportCurrency) {
+          await transaction("dmmarket_settings")
+            .where("name", "reportCurrency")
+            .update({ value: req.body.reportCurrency });
+          await appendEvent(transaction, {
+            actorId: user.id,
+            action: "preferences.currency_changed",
+            reason: JSON.stringify({ previous: previous.reportCurrency, next: req.body.reportCurrency }),
+            occurredMs: Date.now(),
+          });
+        }
+        return { reportCurrency: req.body.reportCurrency };
+      });
       reportCache.clear();
       res.json(result);
     } catch (error) {

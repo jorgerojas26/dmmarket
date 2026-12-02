@@ -57,7 +57,7 @@ test("los catálogos conservan sesión, permisos propios, CSRF y auditoría", as
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
     .update({ password_ms: Date.now() - 301000 });
-  const stale = await editor.request(`${base}/reorder`, { method: "POST", body: { ids: ["B1", "B2", "B3"] } });
-  expect(stale.status).toBe(403);
-  expect(stale.body.error.code).toBe("RECENT_AUTH_REQUIRED");
+  const stale = await editor.request(`${base}/reorder`, { method: "POST", body: { ids: ["B2", "B1", "B3"] } });
+  expect(stale.status).toBe(200);
+  expect((await collector.request("/api/receivables/banks")).body.map((row) => row.id)).toEqual(["B2", "B1"]);
 });

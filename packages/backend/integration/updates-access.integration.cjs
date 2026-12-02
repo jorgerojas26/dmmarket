@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { startEnvironment, until, backend } = require("../../../tests/support/auth-environment.cjs");
+const { RECENT_AUTH_MS } = backend("./auth/http-security");
 let environment;
 const grant = (capability) => ({ capability, scope: "global" });
 async function actor(permissions, enrolled = false) {
@@ -104,7 +105,14 @@ test("CSRF, confirmación y autenticación reciente se exigen en cada solicitud"
   await environment
     .db("dmmarket_auth_session_state")
     .where("user_id", who.user.id)
-    .update({ password_ms: Date.now() - 300001 });
-  expect((await who.client.request("/api/update/download", { method: "POST", body: urls() })).status).toBe(403);
+    .update({ password_ms: Date.now() - RECENT_AUTH_MS - 1000 });
+  const untrusted = await who.client.request("/api/update/download", {
+    method: "POST",
+    body: { confirmed: true, assetUrl: urls("v0.0.1").assetUrl, sha256AssetUrl: urls("v0.0.1").assetUrl },
+  });
+  expect(untrusted.status).toBe(400);
+  expect((await who.client.request("/api/update/apply", { method: "POST", body: { confirmed: false } })).status).toBe(
+    403,
+  );
   expect((await who.client.request("/api/update/history?token=1")).status).toBe(400);
 });

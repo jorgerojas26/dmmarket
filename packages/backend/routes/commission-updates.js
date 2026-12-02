@@ -1,4 +1,5 @@
 const { requestSession } = require("../auth/resource-policy");
+const { RECENT_AUTH_MONEY_MS } = require("../auth/http-security");
 const express = require("express");
 const { commissionStatus, updateCommission } = require("../controllers/commission-updates");
 
@@ -24,8 +25,12 @@ function createCommissionUpdateRoutes({ sessions, security }) {
       try {
         if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
         res.json(
-          await requestSession(sessions, req, { recent: commit }, ({ transaction, access, user }) =>
-            updateCommission(transaction, access, user, req.params.employeeId, req.body, req.query, commit),
+          await requestSession(
+            sessions,
+            req,
+            { recent: commit ? RECENT_AUTH_MONEY_MS : false },
+            ({ transaction, access, user }) =>
+              updateCommission(transaction, access, user, req.params.employeeId, req.body, req.query, commit),
           ),
         );
       } catch (error) {

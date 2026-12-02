@@ -131,7 +131,7 @@ function createOperationRoutes({ sessions, security, db, services = {} }) {
         const operationId = randomUUID();
         const actorId = await sessions.withSession(
           req.sessionID,
-          { recent: true },
+          { recent: action === "apply" },
           async ({ transaction, access, user }) => {
             if (!access.hasGlobal("settings.updates.read") || !access.hasGlobal("settings.updates.execute")) fail(403);
             empty(req.query);
@@ -173,22 +173,18 @@ function createOperationRoutes({ sessions, security, db, services = {} }) {
       try {
         if (!req.is("application/json")) fail(415);
         const operationId = randomUUID();
-        const actorId = await sessions.withSession(
-          req.sessionID,
-          { recent: service === "backup" },
-          async ({ transaction, access, user }) => {
-            if (!access.hasGlobal(capability)) fail(403);
-            empty(req.query);
-            if (req.body?.confirmed !== true || Object.keys(req.body).some((key) => key !== "confirmed")) fail(400);
-            await appendEvent(transaction, {
-              actorId: user.id,
-              action: `${service === "backup" ? "backups.create" : "rates.sync"}_requested`,
-              reason: operationId,
-              occurredMs: Date.now(),
-            });
-            return user.id;
-          },
-        );
+        const actorId = await sessions.withSession(req.sessionID, {}, async ({ transaction, access, user }) => {
+          if (!access.hasGlobal(capability)) fail(403);
+          empty(req.query);
+          if (req.body?.confirmed !== true || Object.keys(req.body).some((key) => key !== "confirmed")) fail(400);
+          await appendEvent(transaction, {
+            actorId: user.id,
+            action: `${service === "backup" ? "backups.create" : "rates.sync"}_requested`,
+            reason: operationId,
+            occurredMs: Date.now(),
+          });
+          return user.id;
+        });
         if (
           (service === "backup" && (await backupService.status()).running) ||
           (service === "rates" && lastSync?.outcome === "running")
@@ -243,22 +239,18 @@ function createOperationRoutes({ sessions, security, db, services = {} }) {
     try {
       if (!req.is("application/json")) fail(415);
       const operationId = randomUUID();
-      const actorId = await sessions.withSession(
-        req.sessionID,
-        { recent: true },
-        async ({ transaction, access, user }) => {
-          if (!access.hasGlobal("settings.cache.clear")) fail(403);
-          empty(req.query);
-          if (req.body?.confirmed !== true || Object.keys(req.body).some((key) => key !== "confirmed")) fail(400);
-          await appendEvent(transaction, {
-            actorId: user.id,
-            action: "cache.clear_requested",
-            reason: operationId,
-            occurredMs: Date.now(),
-          });
-          return user.id;
-        },
-      );
+      const actorId = await sessions.withSession(req.sessionID, {}, async ({ transaction, access, user }) => {
+        if (!access.hasGlobal("settings.cache.clear")) fail(403);
+        empty(req.query);
+        if (req.body?.confirmed !== true || Object.keys(req.body).some((key) => key !== "confirmed")) fail(400);
+        await appendEvent(transaction, {
+          actorId: user.id,
+          action: "cache.clear_requested",
+          reason: operationId,
+          occurredMs: Date.now(),
+        });
+        return user.id;
+      });
       reportCache.clear();
       await db.transaction((transaction) =>
         appendEvent(transaction, {

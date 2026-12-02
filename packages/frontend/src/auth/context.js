@@ -12,6 +12,15 @@ import {
 
 const SESSION_TOLERANCE_MS = 60000;
 const SESSION_STAGES = new Set(['anonymous', 'first-user', 'password', 'mfa', 'mfa-enrollment', 'ready']);
+const SESSION_NOTICES = {
+    SESSION_IDLE_EXPIRED: 'Tu sesión se cerró por inactividad. Vuelve a iniciar sesión.',
+    SESSION_ABSOLUTE_EXPIRED: 'Tu sesión alcanzó el límite de 12 horas. Vuelve a iniciar sesión.',
+    TEMPORARY_CREDENTIAL_EXPIRED: 'Tu contraseña temporal venció. Pide a un administrador que restablezca tu acceso.',
+    SESSION_REVOKED: 'Tu acceso cambió. Vuelve a iniciar sesión.',
+    SESSION_CREDENTIALS_RESET: 'Un administrador restableció tu contraseña. Inicia sesión con la contraseña temporal.',
+    SESSION_ACCOUNT_CHANGED: 'Un administrador cambió el estado de tu cuenta. Inicia sesión de nuevo.',
+};
+const SESSION_CLOSED_NOTICE = 'Tu sesión se cerró. Vuelve a iniciar sesión.';
 
 function verifiedSession(data) {
     const authenticated = ['password', 'mfa', 'mfa-enrollment', 'ready'].includes(data?.stage);
@@ -65,6 +74,7 @@ export function AuthProvider({ children }) {
     const toleranceTimer = useRef(null);
     const retryTimer = useRef(null);
     const [failure, setFailure] = useState('');
+    const [sessionNotice, setSessionNotice] = useState('');
     const [epoch, setEpoch] = useState(0);
     const current = useRef(null);
     const sequence = useRef(0);
@@ -162,6 +172,7 @@ export function AuthProvider({ children }) {
         (error) => {
             if (loginRequested.current) return;
             if ([401, 403].includes(error.status)) {
+                if (current.current?.user) setSessionNotice(SESSION_NOTICES[error.code] || SESSION_CLOSED_NOTICE);
                 restartLogin();
                 return;
             }
@@ -195,6 +206,12 @@ export function AuthProvider({ children }) {
             setAuthUnavailable(false);
             setDegraded(false);
             setFailure('');
+            const notice = data.user
+                ? ''
+                : data.expired
+                  ? SESSION_NOTICES[data.expired] || SESSION_CLOSED_NOTICE
+                  : undefined;
+            if (notice !== undefined) setSessionNotice(notice);
             const previous = current.current;
             if (
                 previous?.user?.id !== data.user?.id ||
@@ -408,9 +425,13 @@ export function AuthProvider({ children }) {
         };
         window.addEventListener('pointerdown', activity);
         window.addEventListener('keydown', activity);
+        window.addEventListener('wheel', activity, { passive: true });
+        window.addEventListener('touchmove', activity, { passive: true });
         return () => {
             window.removeEventListener('pointerdown', activity);
             window.removeEventListener('keydown', activity);
+            window.removeEventListener('wheel', activity);
+            window.removeEventListener('touchmove', activity);
         };
     }, [checking, degraded, session?.stage, check]);
 
@@ -425,6 +446,7 @@ export function AuthProvider({ children }) {
                 retrying,
                 restartLogin,
                 failure,
+                sessionNotice,
                 epoch,
                 action,
                 check,

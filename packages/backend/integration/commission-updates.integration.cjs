@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
-const { startEnvironment } = require("../../../tests/support/auth-environment.cjs");
+const { startEnvironment, backend } = require("../../../tests/support/auth-environment.cjs");
+const { RECENT_AUTH_MONEY_MS } = backend("./auth/http-security");
 const { seedSales } = require("../../../tests/support/sales-fixtures.cjs");
 const { seedCommissions, prepareCommissionWrites } = require("../../../tests/support/commission-fixtures.cjs");
 let environment;
@@ -197,7 +198,7 @@ test("CSRF y reautenticación reciente se verifican antes de escribir", async ()
   await environment
     .db("dmmarket_auth_session_state")
     .where("user_id", who.user.id)
-    .update({ password_ms: Date.now() - 300001 });
+    .update({ password_ms: Date.now() - RECENT_AUTH_MONEY_MS - 1000 });
   expect((await who.client.request("/api/employees/commissionInfo/A", { method: "PUT", body })).status).toBe(403);
 });
 

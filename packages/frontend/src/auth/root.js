@@ -15,7 +15,8 @@ import SessionRecovery, { ConnectionNotice } from './recovery';
 import { authTransportGeneration } from './transport';
 
 function BoundaryContent() {
-    const { session, checking, failure, degraded, retrying, restartLogin, epoch, action, check } = useAuth();
+    const { session, checking, failure, degraded, retrying, restartLogin, epoch, action, check, sessionNotice } =
+        useAuth();
     const [logoutError, setLogoutError] = useState('');
     const generation = authTransportGeneration();
     const cache = useMemo(() => new Map(), [epoch, generation]);
@@ -83,7 +84,7 @@ function BoundaryContent() {
                 logoutError={logoutError}
             >
                 <div key={`${epoch}:${session.stage}`}>
-                    {session.stage === 'anonymous' ? <LoginForm /> : <MfaForm />}
+                    {session.stage === 'anonymous' ? <LoginForm notice={sessionNotice} /> : <MfaForm />}
                 </div>
             </AuthPresentation>
         );

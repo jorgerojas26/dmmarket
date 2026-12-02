@@ -1,6 +1,7 @@
 const { randomUUID, randomBytes } = require("node:crypto");
 const { startEnvironment, backend } = require("../../../tests/support/auth-environment.cjs");
 const migration = backend("./migrations/20261102_add_user_mfa_requirement");
+const { RECENT_AUTH_MS } = backend("./auth/http-security");
 const ownerPermissions = ["access.users", "access.roles", "access.links", "access.recover"].map((capability) => ({
   capability,
   scope: "global",
@@ -29,7 +30,7 @@ test("roles sensibles no obligan MFA y la reautenticaci√≥n acepta solo contrase√
   await environment
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
-    .update({ password_ms: Date.now() - 300001 });
+    .update({ password_ms: Date.now() - RECENT_AUTH_MS - 1000 });
   const input = { name: randomUUID(), permissions: [] };
   const denied = await client.request("/api/auth/roles", { method: "POST", body: input });
   expect(denied.body.error.code).toBe("RECENT_AUTH_REQUIRED");

@@ -174,7 +174,7 @@ export function InitialAccountForm() {
     );
 }
 
-export function LoginForm() {
+export function LoginForm({ notice = '' }) {
     const { action } = useAuth();
     const [visible, setVisible] = useState(false);
     return (
@@ -184,6 +184,11 @@ export function LoginForm() {
             </div>
             <h2>Iniciar sesión</h2>
             <p className="auth-entry-description">Introduce tus credenciales para acceder a DMMarket.</p>
+            {notice && (
+                <p className="auth-entry-notice" role="status">
+                    {notice}
+                </p>
+            )}
             <AccessForm
                 embedded
                 button={

@@ -50,17 +50,19 @@ function createAuthRouter({ sessions, accounts, administration, security }) {
     "/session",
     handler(async (req, res) => {
       let context;
+      let expired;
       try {
         context = await sessions.status(req.sessionID);
       } catch (error) {
         if (error.status !== 401) throw error;
+        expired = error.code;
       }
       if (context) return respond(req, res, context);
       if (req.session.authenticated) await replaceSession(req, newSessionId());
       const csrfToken = security.issueCsrfToken(req);
       await save(req);
       const stage = await accounts.initialState();
-      res.json({ user: null, stage, csrfToken });
+      res.json({ user: null, stage, csrfToken, ...(expired ? { expired } : {}) });
     }),
   );
   router.use(security.csrfProtection);

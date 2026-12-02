@@ -123,7 +123,7 @@ test("consulta BCV conserva CSRF, confirmación y validación de entradas sin au
   ).toBeUndefined();
 });
 
-test("creación exige confirmación y reautenticación reciente antes del proceso externo", async () => {
+test("creación exige confirmación antes del proceso externo", async () => {
   const who = await actor([grant("backups.read"), grant("backups.create")]);
   expect((await who.client.request("/api/backups", { method: "POST", body: { confirmed: false } })).status).toBe(400);
   expect(
@@ -133,9 +133,12 @@ test("creación exige confirmación y reautenticación reciente antes del proces
     .db("dmmarket_auth_session_state")
     .where("user_id", who.user.id)
     .update({ password_ms: Date.now() - 300001 });
-  const denied = await who.client.request("/api/backups", { method: "POST", body: { confirmed: true } });
-  expect(denied.status).toBe(403);
-  expect(denied.body.error.code).toBe("RECENT_AUTH_REQUIRED");
+  const stale = await who.client.request("/api/backups", {
+    method: "POST",
+    body: { confirmed: true, unexpected: "field" },
+  });
+  expect(stale.status).toBe(400);
+  expect(stale.body.error.code).toBeUndefined();
 });
 
 test("respaldo transaccional rechaza tablas no transaccionales sin activar bloqueo global", async () => {

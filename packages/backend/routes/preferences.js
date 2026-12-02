@@ -24,7 +24,7 @@ function createPreferenceRoutes({ sessions, security }) {
   router.put("/preferences", security.csrfProtection, async (req, res, next) => {
     try {
       if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
-      const value = await sessions.withSession(req.sessionID, { recent: true }, ({ transaction, access, user }) => {
+      const value = await sessions.withSession(req.sessionID, {}, ({ transaction, access, user }) => {
         if (!access.hasGlobal("settings.preferences.read") || !access.hasGlobal("settings.preferences.update"))
           forbidden();
         return updatePreferences(transaction, user, req.body, req.query);

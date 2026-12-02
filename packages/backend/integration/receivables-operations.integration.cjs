@@ -282,13 +282,13 @@ test("sin motor transaccional no hay previsualización operativa ni escritura y 
   }
 });
 
-test("reauth vencida y reversión de migración no eliminan atribución ni autorizan mutaciones", async () => {
+test("registrar el abono pendiente no exige reautenticación y la reversión no elimina la atribución", async () => {
   const who = await actor([grant("receivables.read"), grant("receivables.payment")]);
   await environment
     .db("dmmarket_auth_session_state")
     .where("user_id", who.user.id)
     .update({ password_ms: Date.now() - 300001 });
-  expect((await register(who, payment("5"))).response.status).toBe(403);
+  expect((await register(who, payment("5"))).response.status).toBe(200);
   expect((await run(operator, payment("5"))).response.status).toBe(200);
   await expect(require("../migrations/20261026_add_receivables_actor").down(environment.db)).rejects.toThrow(
     "atribución",
