@@ -283,3 +283,40 @@ test("dashboard conserva redondeo global y datos incompletos al reutilizar agreg
   expect(Number(result.body.groupSalesChart[0].rawProfit)).toBe(0.01);
   expect(Number(result.body.topClients[0].total_USD)).toBe(0.01);
 });
+
+test("cada columna del desglose se ordena en el servidor", async () => {
+  await environment.db("productos").insert([
+    { IdProducto: "S1", Descripcion: "Producto 1", Grupo: "G", Peso: 1 },
+    { IdProducto: "S2", Descripcion: "Producto 2", Grupo: "G", Peso: 4 },
+    { IdProducto: "S3", Descripcion: "Producto 3", Grupo: "G", Peso: 5 },
+  ]);
+  await environment.db("masterfact").insert([
+    { IdFactura: "s1", IdVend: "A", IdCliente: "C", Fecha: "2026-03-10", Anulada: false },
+    { IdFactura: "s2", IdVend: "B", IdCliente: "C", Fecha: "2026-03-20", Anulada: false },
+    { IdFactura: "s3", IdVend: "A", IdCliente: "C", Fecha: "2026-03-30", Anulada: false },
+  ]);
+  await environment.db("slavefact").insert([
+    { IdFactura: "s1", IdProducto: "S1", Precio: 100, Costo: 90, Cantidad: 1 },
+    { IdFactura: "s1", IdProducto: "S1", Precio: 100, Costo: 50, Cantidad: 5 },
+    { IdFactura: "s2", IdProducto: "S2", Precio: 50, Costo: 40.5, Cantidad: 2 },
+    { IdFactura: "s3", IdProducto: "S3", Precio: 10, Costo: 2, Cantidad: 20 },
+  ]);
+  const client = await reader(["sales.read", "sales.financial"].map((capability) => ({ capability, scope: "global" })));
+  const range = "from=2026-03-01&to=2026-03-31&limit=50";
+  for (const [kind, accessors] of Object.entries({
+    productos: ["product", "quantity", "peso", "rawProfit", "netProfit", "averageProfitPercent"],
+    facturas: ["invoiceId", "fecha", "vendedor", "monto", "utilidad", "promedio"],
+  }))
+    for (const sortBy of accessors)
+      for (const sortDir of ["asc", "desc"]) {
+        const response = await client.request(`/api/sales/${kind}?${range}&sortBy=${sortBy}&sortDir=${sortDir}`);
+        expect(response.status).toBe(200);
+        const text = ["product", "invoiceId", "fecha", "vendedor"].includes(sortBy);
+        const values = response.body.data.map((row) => (text ? row[sortBy] : Number(row[sortBy])));
+        expect({ sortBy, sortDir, values }).toEqual({
+          sortBy,
+          sortDir,
+          values: [...values].sort((a, b) => (a === b ? 0 : a < b === (sortDir === "asc") ? -1 : 1)),
+        });
+      }
+});

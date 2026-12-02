@@ -151,24 +151,24 @@ async function listSales(transaction, access, query, kind) {
   );
   const sort = products
     ? {
-        product: "p.Descripcion",
-        quantity,
+        product: "product",
+        quantity: "quantity",
         peso: "peso",
-        rawProfit: amount,
-        netProfit: profit,
-        averageProfitPercent: percent,
+        rawProfit: "rawProfit",
+        netProfit: "netProfit",
+        averageProfitPercent: "averageProfitPercent",
       }
     : {
-        invoiceId: `mf.${invoice}`,
-        fecha: "mf.Fecha",
-        monto: amount,
-        cliente: "c.Empresa",
-        vendedor: "v.Empresa",
+        invoiceId: "invoiceId",
+        fecha: "fecha",
+        monto: "monto",
+        cliente: "cliente",
+        vendedor: "vendedor",
         ...(access.hasGlobal("personal") ? { rif: "mf.Rif" } : {}),
-        utilidad: profit,
-        promedio: percent,
+        utilidad: "utilidad",
+        promedio: "promedio",
       };
-  if (!products && query.productId) sort.quantity = quantity;
+  if (!products && query.productId) sort.quantity = "quantity";
   const sortBy = query.sortBy || (products ? "rawProfit" : "fecha");
   if (sortBy === "rif" && !access.hasGlobal("personal")) fail(403);
   if (!Object.hasOwn(sort, sortBy)) fail(400);
@@ -203,6 +203,7 @@ async function listSales(transaction, access, query, kind) {
     .select({ ...columns, ...metrics })
     .groupByRaw("BINARY ??", [group])
     .orderBy(sort[sortBy], query.sortDir)
+    .orderBy(group)
     .limit(query.limit)
     .offset((query.page - 1) * query.limit);
   const totals = await base.clone().select(metrics).first();
