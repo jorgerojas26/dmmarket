@@ -3,6 +3,7 @@ import { ResourceBoundary } from 'auth/resources';
 import AccessDenied from 'components/AccessDenied';
 import SalesDashboard from 'components/Dashboard/SalesDashboard';
 import DateRangePicker from 'components/DateRangePicker';
+import RouteFilter from 'components/RouteFilter';
 import Sidebar from 'components/Sidebar';
 import { ShowNoeContext } from 'context/show_noe';
 import { DateTime } from 'luxon';
@@ -44,6 +45,7 @@ const VentasPage = () => {
 
     const [activeView, setActiveView] = useState(initialView);
     const [dateRange, setDateRange] = useState(initialDateRange);
+    const [selectedRuta, setSelectedRuta] = useState(null);
 
     // --- Sync state back to URL ---
     useEffect(() => {
@@ -63,6 +65,10 @@ const VentasPage = () => {
 
     const handleDateRangeChange = useCallback(({ from, to }) => {
         setDateRange({ from, to });
+    }, []);
+
+    const handleRutaChange = useCallback((option) => {
+        setSelectedRuta(option);
     }, []);
 
     const ICONS = useMemo(
@@ -140,7 +146,9 @@ const VentasPage = () => {
         () => ({
             dashboard: {
                 heading: 'Dashboard de Ventas',
-                render: () => <SalesDashboard dateRange={dateRange} showNoe={showNoe} />,
+                render: () => (
+                    <SalesDashboard dateRange={dateRange} showNoe={showNoe} ruta={selectedRuta?.value ?? null} />
+                ),
             },
             desglose: {
                 heading: 'Desglose de Ventas',
@@ -153,7 +161,7 @@ const VentasPage = () => {
                 ),
             },
         }),
-        [dateRange, showNoe, activeView],
+        [dateRange, showNoe, activeView, selectedRuta],
     );
 
     const currentView = VIEWS[activeView];
@@ -173,14 +181,25 @@ const VentasPage = () => {
                     {/* Content area */}
                     <div className="clientes-content p-4 w-0">
                         {activeView !== 'desglose' && (
-                            <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-4">
+                            <div className="report-page-header mb-4">
                                 <h4 className="m-0 p-0 bg-red text-light">{currentView.heading}</h4>
-                                <DateRangePicker
-                                    key={activeView}
-                                    initialFrom={dateRange.from}
-                                    initialTo={dateRange.to}
-                                    onChange={handleDateRangeChange}
-                                />
+                                <div className="report-page-filters">
+                                    {activeView === 'dashboard' && (
+                                        <div className="clients-page-route-filter">
+                                            <RouteFilter
+                                                value={selectedRuta}
+                                                onChange={handleRutaChange}
+                                                showNoe={showNoe}
+                                            />
+                                        </div>
+                                    )}
+                                    <DateRangePicker
+                                        key={activeView}
+                                        initialFrom={dateRange.from}
+                                        initialTo={dateRange.to}
+                                        onChange={handleDateRangeChange}
+                                    />
+                                </div>
                             </div>
                         )}
 

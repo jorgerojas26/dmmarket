@@ -42,9 +42,9 @@ const PARETO_MODES = [
     { key: 'compras-sin-vender', label: 'Compras sin vender', color: '#f59e0b' },
 ];
 
-const SalesDashboard = ({ dateRange, showNoe }) => {
+const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
     const { has } = useAuth();
-    const { data, error, isLoading } = useDashboardSalesRaw(dateRange, showNoe);
+    const { data, error, isLoading } = useDashboardSalesRaw(dateRange, showNoe, ruta);
     const [paretoMode, setParetoMode] = useState('ventas');
     const [paretoSort, setParetoSort] = useState(null); // { id, desc } | null = default del modo
     const [newSearch, setNewSearch] = useState('');
@@ -102,6 +102,7 @@ const SalesDashboard = ({ dateRange, showNoe }) => {
             sortDir: newSort.desc ? 'desc' : 'asc',
         },
         allowPareto,
+        ruta,
     );
 
     const handleNewSearch = useCallback((term) => {
@@ -116,12 +117,23 @@ const SalesDashboard = ({ dateRange, showNoe }) => {
         }
     }, []);
     useEffect(() => setNewPage(1), [dateRange?.from, dateRange?.to, showNoe]);
+    useEffect(() => {
+        if (ruta) setParetoMode('ventas');
+    }, [ruta]);
 
     const exportPareto = useCallback(
         async () =>
-            (await fetchSalesExport({ ...dateRange, showNoe, modo: paretoMode, metric: paretoMetric, kind: 'pareto' }))
-                .data,
-        [dateRange.from, dateRange.to, showNoe, paretoMode, paretoMetric],
+            (
+                await fetchSalesExport({
+                    ...dateRange,
+                    showNoe,
+                    ruta,
+                    modo: paretoMode,
+                    metric: paretoMetric,
+                    kind: 'pareto',
+                })
+            ).data,
+        [dateRange.from, dateRange.to, showNoe, paretoMode, paretoMetric, ruta],
     );
     const fetchAllNewProducts = useCallback(
         async (search = newSearch) =>
@@ -129,13 +141,14 @@ const SalesDashboard = ({ dateRange, showNoe }) => {
                 await fetchSalesExport({
                     ...dateRange,
                     showNoe,
+                    ruta,
                     modo: paretoMode,
                     metric: paretoMetric,
                     kind: 'pareto',
                     newSearch: search,
                 })
             ).data.filter((row) => row.isNew),
-        [dateRange.from, dateRange.to, showNoe, paretoMode, paretoMetric, newSearch],
+        [dateRange.from, dateRange.to, showNoe, paretoMode, paretoMetric, newSearch, ruta],
     );
 
     const handleParetoModeChange = (key) => {
@@ -191,8 +204,10 @@ const SalesDashboard = ({ dateRange, showNoe }) => {
                                 }}
                             />
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                                {PARETO_MODES.filter((mode) =>
-                                    has(mode.key === 'ventas' ? 'sales.pareto.amounts' : 'sales.unsold.amounts'),
+                                {PARETO_MODES.filter(
+                                    (mode) =>
+                                        (mode.key === 'ventas' || !ruta) &&
+                                        has(mode.key === 'ventas' ? 'sales.pareto.amounts' : 'sales.unsold.amounts'),
                                 ).map(({ key, label, color }) => (
                                     <button
                                         type="button"
@@ -430,7 +445,7 @@ const SalesDashboard = ({ dateRange, showNoe }) => {
 
             {paretoPanel}
 
-            {financial && <RouteSalesChart routes={data?.routeSalesChart} />}
+            {financial && !ruta && <RouteSalesChart routes={data?.routeSalesChart} />}
 
             {financial && (
                 <div className="row g-3 mb-4">

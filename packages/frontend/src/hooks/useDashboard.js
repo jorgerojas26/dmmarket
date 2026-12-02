@@ -53,13 +53,21 @@ export function useDashboardPareto(dateRange, showNoe) {
  * Raw hooks — using direct API functions (for cases where URL-building is awkward).
  * These use a key pattern that lets SWR deduplicate properly.
  */
-export function useDashboardSalesRaw(dateRange, showNoe) {
-    const key = dateRange?.from && dateRange?.to ? ['dashboard-sales', dateRange.from, dateRange.to, showNoe] : null;
+export function useDashboardSalesRaw(dateRange, showNoe, ruta) {
+    const key =
+        dateRange?.from && dateRange?.to ? ['dashboard-sales', dateRange.from, dateRange.to, showNoe, ruta] : null;
     return useSWR(
         key,
         () => {
             const { compareFrom, compareTo } = buildCompareRange(dateRange);
-            return fetchDashboardSales({ from: dateRange.from, to: dateRange.to, showNoe, compareFrom, compareTo });
+            return fetchDashboardSales({
+                from: dateRange.from,
+                to: dateRange.to,
+                showNoe,
+                compareFrom,
+                compareTo,
+                ruta,
+            });
         },
         { keepPreviousData: true },
     );
@@ -73,6 +81,7 @@ export function useDashboardParetoRaw(
     sortDir = 'desc',
     newTable = {},
     enabled = true,
+    ruta,
 ) {
     const {
         search = '',
@@ -98,6 +107,7 @@ export function useDashboardParetoRaw(
                   newSortDir,
                   page,
                   limit,
+                  ruta,
               ]
             : null;
     return useSWR(
@@ -116,6 +126,7 @@ export function useDashboardParetoRaw(
                 newSortDir,
                 newPage: page,
                 newLimit: limit,
+                ruta,
             }),
         {
             keepPreviousData: true,

@@ -66,6 +66,7 @@ function requestedResource(req) {
       "clients.directory",
       "clients.dashboard",
       "clients.receivables",
+      "sales.dashboard",
       "sales.breakdown",
       "sales.dispatch",
     ],

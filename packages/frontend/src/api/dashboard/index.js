@@ -1,9 +1,12 @@
 const BASE_URL = '/api/dashboard';
 
-export const fetchDashboardSales = async ({ from, to, showNoe, compareFrom, compareTo }) => {
+export const fetchDashboardSales = async ({ from, to, showNoe, compareFrom, compareTo, ruta }) => {
     let url = `${BASE_URL}/sales?from=${from}&to=${to}&showNoe=${showNoe}`;
     if (compareFrom && compareTo) {
         url += `&compareFrom=${compareFrom}&compareTo=${compareTo}`;
+    }
+    if (ruta) {
+        url += `&ruta=${encodeURIComponent(ruta)}`;
     }
     const response = await fetch(url);
     if (!response.ok) throw new Error(`Dashboard API error: ${response.status}`);
@@ -23,8 +26,10 @@ export const fetchDashboardPareto = async ({
     newSortDir,
     newPage,
     newLimit,
+    ruta,
 }) => {
     const params = new URLSearchParams({ from, to, showNoe, modo });
+    if (ruta) params.set('ruta', ruta);
     if (metric) params.set('metric', metric);
     if (sortBy && sortDir) {
         params.set('sortBy', sortBy);
