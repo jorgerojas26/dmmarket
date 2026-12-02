@@ -1,8 +1,10 @@
 require("dotenv").config();
+const compression = require("compression");
 const express = require("express");
 const path = require("node:path");
 const fs = require("node:fs");
 const app = express();
+app.use(compression());
 app.use((_req, res, next) => {
   res.set("X-Frame-Options", "DENY");
   next();
@@ -86,10 +88,13 @@ app.use((req, res, next) => {
   if (!file) return next();
   const type = EXT_MIME[path.extname(file)] || "application/octet-stream";
   res.setHeader("Content-Type", type);
+  if (req.path.startsWith("/static/")) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
   res.send(fs.readFileSync(file));
 });
 
-app.use(express.static(path.join(__dirname, "client/build")));
+const build = path.join(__dirname, "client/build");
+app.use("/static", express.static(path.join(build, "static"), { maxAge: "365d", immutable: true }));
+app.use(express.static(build));
 
 app.get("/*", (_request, response) => {
   if (ASSETS) {

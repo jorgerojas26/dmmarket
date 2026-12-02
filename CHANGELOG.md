@@ -7,6 +7,12 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.2] - 2026-12-01
+
+### Mejoras
+
+- **La aplicación abre más rápido**: las pantallas, los tableros y los reportes ahora se envían ocupando cerca de dos tercios menos de datos, así que cargan antes en equipos con wifi justo o cuando se entra desde fuera de la oficina. Además, los archivos de la interfaz quedan guardados en el equipo, de modo que las siguientes visitas muestran la aplicación casi al instante en lugar de volver a descargarlos.
+
 ## [v1.18.1] - 2026-12-01
 
 ### Mejoras

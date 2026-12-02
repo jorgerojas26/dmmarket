@@ -1,6 +1,6 @@
 {
   "name": "@dmmarket/backend",
-  "version": "1.18.1",
+  "version": "1.18.2",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -32,6 +32,7 @@
   "dependencies": {
     "@casl/ability": "7.0.2",
     "@otplib/plugin-crypto-node": "13.5.0",
+    "compression": "^1.8.2",
     "csrf-sync": "4.2.1",
     "decimal.js": "^10.6.0",
     "dotenv": "^10.0.0",
