@@ -7,6 +7,20 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.3] - 2026-12-02
+
+### Correcciones
+
+- **Ordenar el desglose por cualquier columna**: al pulsar el encabezado de Productos o de Facturas en el desglose de ventas, las filas se ordenan de verdad en los dos sentidos. Antes solo respondían las columnas de texto; Promedio, Bruto, Utilidad, Cantidad, Peso y Monto dejaban la tabla en el mismo orden. Además, cuando varias filas comparten el mismo valor, al cambiar de página ya no se repiten ni se pierden.
+
+- **Ordenar por factura en Compras**: el desglose de compras y las compras de un proveedor ya se pueden ordenar por número de factura.
+
+- **Ordenar el historial de ventas de un vendedor por cliente**: la columna Cliente del historial responde como el resto.
+
+- **Ticket promedio, inactividad y participación se pueden ordenar**: el reporte de Vendedores ya ordena por Ticket Promedio, Días Sin Vender y % del Total; antes esas tres columnas no respondían.
+
+- **Grupo y Proveedor ordenan por lo que muestra Inventario**: al ordenar por estas columnas, los productos de grupos o proveedores no registrados quedaban al margen en un orden cambiante; ahora se ordenan junto al resto por la etiqueta que se ve en la tabla.
+
 ## [v1.18.2] - 2026-12-01
 
 ### Mejoras
