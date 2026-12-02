@@ -97,6 +97,8 @@ const InventoryTable = ({ categoryId, proveedorId }) => {
     }, []);
 
     const stockTotal = result?.totals?.existencia;
+    const weightTotal = result?.totals?.peso;
+    const valueTotal = result?.totals?.inventoryValue;
 
     const memoizedColumns = useMemo(
         () => [
@@ -113,12 +115,14 @@ const InventoryTable = ({ categoryId, proveedorId }) => {
 
     const summaries = useMemo(
         () => ({
+            Peso: weightTotal == null ? 'No disponible' : formatWeight(weightTotal),
             Existencia:
                 stockTotal == null
                     ? 'No disponible'
                     : Number(stockTotal).toLocaleString('es-VE', { maximumFractionDigits: 3 }),
+            ...(monetary ? { PrecioA: formatPrice(valueTotal) } : {}),
         }),
-        [stockTotal],
+        [weightTotal, stockTotal, valueTotal, monetary],
     );
 
     const handlePrint = useCallback(

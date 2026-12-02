@@ -23,7 +23,9 @@ async function inventory(transaction, access, query) {
   const sortBy = query.sortBy || "Descripcion";
   if (["PrecioA", "inventoryValue"].includes(sortBy) && !monetary) fail(403);
   if ((sortBy === "Proveedor" || query.proveedorId) && !providers) fail(403);
-  const weight = transaction.raw(await productWeightColumn(transaction, "p"));
+  const weightColumn = await productWeightColumn(transaction, "p");
+  const weight = transaction.raw(weightColumn);
+  const stockWeight = `${weightColumn} * p.Existencia`;
   const value = transaction.raw("ROUND(p.PrecioA * p.Existencia, 2)");
   const sort = {
     IdProducto: "p.IdProducto",
@@ -80,6 +82,9 @@ async function inventory(transaction, access, query) {
     .select({
       existencia: transaction.raw(
         "CASE WHEN COUNT(p.Existencia) = COUNT(*) THEN ROUND(COALESCE(SUM(p.Existencia), 0), 3) END",
+      ),
+      peso: transaction.raw(
+        `CASE WHEN COUNT(${stockWeight}) = COUNT(*) THEN ROUND(COALESCE(SUM(${stockWeight}), 0), 3) END`,
       ),
       ...(monetary
         ? {
