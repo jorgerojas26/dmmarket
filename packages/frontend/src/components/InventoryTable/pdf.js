@@ -18,14 +18,12 @@ const formatStock = (value) => {
 /**
  * Builds the inventory PDF. `config` comes from the print config dialog:
  * `{ columns: selected column definitions, orientation, currency }`.
- * `stockTotal`/`valueTotal` are computed over the (already stock-filtered)
- * list passed in `productList`.
  */
-const pdfschema = (productList, { stockTotal, valueTotal, currency }, config = {}) => {
+const pdfschema = (productList, { currency }, config = {}) => {
     // Column metadata for the PDF, keyed by accessor (order defines layout).
     const pdfColumns = [
-        { accessor: 'IdProducto', label: 'ID', width: 45, render: (p) => String(p.IdProducto ?? '') },
-        { accessor: 'Grupo', label: 'CATEGORÍA', width: 90, render: (p) => p.Grupo ?? '' },
+        { accessor: 'IdProducto', label: 'ID', width: 'auto', render: (p) => String(p.IdProducto ?? '') },
+        { accessor: 'Grupo', label: 'CATEGORÍA', width: 'auto', render: (p) => p.Grupo ?? '' },
         { accessor: 'Descripcion', label: 'PRODUCTO', width: '*', render: (p) => p.Descripcion ?? '' },
         { accessor: 'Proveedor', label: 'PROVEEDOR', width: 'auto', render: (p) => p.Proveedor ?? '' },
         {
@@ -41,9 +39,6 @@ const pdfschema = (productList, { stockTotal, valueTotal, currency }, config = {
     const selectedAccessors = new Set((config?.columns || []).map((col) => col.accessor));
     const selected =
         selectedAccessors.size > 0 ? pdfColumns.filter((col) => selectedAccessors.has(col.accessor)) : pdfColumns;
-
-    const hasStock = selected.some((col) => col.accessor === 'Existencia');
-    const hasPrice = selected.some((col) => col.accessor === 'PrecioA');
 
     return {
         content: [
@@ -64,14 +59,6 @@ const pdfschema = (productList, { stockTotal, valueTotal, currency }, config = {
                     ],
                 },
             },
-            {
-                style: 'summary',
-                text: [
-                    `Total de productos: ${productList.length}`,
-                    hasStock ? ` — Stock total: ${formatStock(stockTotal)}` : '',
-                    hasPrice ? ` — Valor total: ${currency} ${formatPrice(valueTotal)}` : '',
-                ].join(''),
-            },
         ],
         styles: {
             header: {
@@ -79,10 +66,6 @@ const pdfschema = (productList, { stockTotal, valueTotal, currency }, config = {
             },
             table: {
                 margin: [0, 20, 0, 0],
-            },
-            summary: {
-                margin: [0, 12, 0, 0],
-                fontSize: 10,
             },
         },
 

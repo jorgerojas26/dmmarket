@@ -149,24 +149,12 @@ const InventoryTable = ({ categoryId, proveedorId }) => {
 
                 productsData = sortRows(productsData, config?.sortBy);
 
-                const printedStockTotal = productsData.some((p) => p.Existencia == null)
-                    ? null
-                    : productsData.reduce((acc, p) => acc + Number(p.Existencia), 0);
-                const valueTotal =
-                    !monetary || productsData.some((p) => p.PrecioA == null || p.Existencia == null)
-                        ? null
-                        : productsData.reduce((acc, p) => acc + Number(p.PrecioA) * Number(p.Existencia), 0);
-
                 const columns = memoizedColumns.filter((column) =>
                     config.columns.some((selected) => selected.accessor === column.accessor),
                 );
                 if (!columns.length) throw new Error('No hay columnas autorizadas seleccionadas.');
 
-                const pdfData = pdf(
-                    productsData,
-                    { stockTotal: printedStockTotal, valueTotal, currency },
-                    { ...config, columns },
-                );
+                const pdfData = pdf(productsData, { currency }, { ...config, columns });
 
                 pdfMake.createPdf(pdfData).open();
             } catch (err) {
