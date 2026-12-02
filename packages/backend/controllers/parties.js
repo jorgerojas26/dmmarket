@@ -105,13 +105,14 @@ async function directory(transaction, access, query, clients) {
   const sortBy = options.sortBy || "name";
   if (["rif", "ci", "phone", "email"].includes(sortBy) && !access.hasGlobal("personal")) fail(403);
   if (!Object.hasOwn(sort, sortBy)) fail(400);
+  const sorted = sortBy === "name" ? transaction.raw("TRIM(??)", [nameColumn]) : sort[sortBy];
   const rows = await source
     .select({
       [clients ? "IdCliente" : "id"]: idColumn,
-      name: nameColumn,
+      name: transaction.raw("TRIM(??)", [nameColumn]),
       ...(clients ? (personal ? { rif: "c.Rif" } : {}) : sellerContacts),
     })
-    .orderBy(sort[sortBy], options.sortDir)
+    .orderBy(sorted, options.sortDir)
     .orderBy(idColumn)
     .limit(5001);
   if (rows.length > 5000) fail(413);
@@ -261,7 +262,7 @@ async function partyList(transaction, access, query, clients) {
     const sales = roundAmount(amount);
     const invoices = Number(aggregate.invoices || 0);
     const name = record.catalog?.name?.trim()
-      ? record.catalog.name
+      ? record.catalog.name.trim()
       : `${clients ? "Cliente" : "Vendedor"} no registrado (${rawId ?? "sin ID"})`;
     const margin = amount && !amount.isZero() && profit ? profit.div(amount).times(100) : 0;
     const contacts = Object.fromEntries(Object.keys(personal).map((field) => [field, record.catalog?.[field] ?? null]));

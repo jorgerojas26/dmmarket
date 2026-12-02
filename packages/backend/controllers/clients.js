@@ -96,9 +96,9 @@ async function inactiveClients(transaction, access, query) {
   if (query.ruta) source.whereRaw("BINARY c.Ruta = ?", [query.ruta]);
   const selected = {
     IdCliente: "c.IdCliente",
-    Empresa: "c.Empresa",
+    Empresa: transaction.raw("TRIM(c.Empresa)"),
     ruta: "c.Ruta",
-    ruta_nombre: transaction.raw("COALESCE(r.Nombre, c.Ruta)"),
+    ruta_nombre: transaction.raw("TRIM(COALESCE(r.Nombre, c.Ruta))"),
     last_factura: transaction.raw("CAST(DATE_FORMAT(h.lastSale, '%Y-%m-%d') AS CHAR)"),
     dias_inactivo: transaction.raw("DATEDIFF(?, h.lastSale)", [query.to]),
     revenue_historico: transaction.raw("ROUND(COALESCE(h.revenue, 0), 2)"),

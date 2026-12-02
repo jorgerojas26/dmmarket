@@ -184,13 +184,13 @@ async function listSales(transaction, access, query, kind) {
   const columns = products
     ? {
         productId: "sf.IdProducto",
-        product: raw("COALESCE(p.Descripcion, CONCAT('Producto no registrado (', sf.IdProducto, ')'))"),
+        product: raw("TRIM(COALESCE(p.Descripcion, CONCAT('Producto no registrado (', sf.IdProducto, ')')))"),
       }
     : {
         invoiceId: `mf.${invoice}`,
         fecha: "mf.Fecha",
-        cliente: raw("COALESCE(c.Empresa, 'Cliente no registrado')"),
-        vendedor: raw("COALESCE(v.Empresa, 'Vendedor no registrado')"),
+        cliente: raw("TRIM(COALESCE(c.Empresa, 'Cliente no registrado'))"),
+        vendedor: raw("TRIM(COALESCE(v.Empresa, 'Vendedor no registrado'))"),
         sellerId: "mf.IdVend",
         sellerCount: raw("COUNT(DISTINCT BINARY mf.IdVend)"),
       };
@@ -298,8 +298,8 @@ async function invoiceDetail(transaction, access, query, id) {
     idFactura: `mf.${invoice}`,
     fecha: "mf.Fecha",
     sellerId: "mf.IdVend",
-    cliente: transaction.raw("COALESCE(c.Empresa, 'Cliente no registrado')"),
-    vendedor: transaction.raw("COALESCE(v.Empresa, 'Vendedor no registrado')"),
+    cliente: transaction.raw("TRIM(COALESCE(c.Empresa, 'Cliente no registrado'))"),
+    vendedor: transaction.raw("TRIM(COALESCE(v.Empresa, 'Vendedor no registrado'))"),
     ...(personal ? { rif: "mf.Rif" } : {}),
   });
   if (!header) fail(404);

@@ -189,7 +189,7 @@ async function pareto(transaction, access, query) {
     .select({
       productId: id,
       product: transaction.raw(
-        "COALESCE(NULLIF(p.Descripcion, ''), CONCAT('Producto no registrado (', COALESCE(??, 'sin ID'), ')'))",
+        "TRIM(COALESCE(NULLIF(p.Descripcion, ''), CONCAT('Producto no registrado (', COALESCE(??, 'sin ID'), ')')))",
         [id],
       ),
       quantity: transaction.raw("ROUND(SUM(??), 3)", [quantity]),

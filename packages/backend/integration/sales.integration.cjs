@@ -320,3 +320,29 @@ test("cada columna del desglose se ordena en el servidor", async () => {
         });
       }
 });
+
+test("el orden alfabético ignora los espacios de los nombres", async () => {
+  const db = environment.db;
+  await db("productos").insert([
+    { IdProducto: "T1", Descripcion: "Alfa producto", Grupo: "G", Peso: 1 },
+    { IdProducto: "T2", Descripcion: " Zeta producto ", Grupo: "G", Peso: 1 },
+  ]);
+  await db("clientes").insert([
+    { IdCliente: "T1", Empresa: "Alfa cliente", Ruta: "R" },
+    { IdCliente: "T2", Empresa: " Zeta cliente ", Ruta: "R" },
+  ]);
+  await db("masterfact").insert([
+    { IdFactura: "t1", IdVend: "A", IdCliente: "T1", Fecha: "2026-04-01", Anulada: false },
+    { IdFactura: "t2", IdVend: "A", IdCliente: "T2", Fecha: "2026-04-02", Anulada: false },
+  ]);
+  await db("slavefact").insert([
+    { IdFactura: "t1", IdProducto: "T1", Precio: 10, Costo: 5, Cantidad: 1 },
+    { IdFactura: "t2", IdProducto: "T2", Precio: 10, Costo: 5, Cantidad: 1 },
+  ]);
+  const client = await reader(["sales.read", "sales.financial"].map((capability) => ({ capability, scope: "global" })));
+  const range = "from=2026-04-01&to=2026-04-30";
+  const products = await client.request(`/api/sales/productos?${range}&sortBy=product&sortDir=asc`);
+  expect(products.body.data.map((row) => row.product)).toEqual(["Alfa producto", "Zeta producto"]);
+  const invoices = await client.request(`/api/sales/facturas?${range}&sortBy=cliente&sortDir=asc`);
+  expect(invoices.body.data.map((row) => row.cliente)).toEqual(["Alfa cliente", "Zeta cliente"]);
+});

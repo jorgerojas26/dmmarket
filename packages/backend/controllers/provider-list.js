@@ -26,7 +26,7 @@ async function providerList(tx, access, query) {
   const sort = query.sortBy || "Empresa";
   if (["utilidad", "total_compras"].includes(sort) && !keys.includes(sort)) fail(403);
   if (!keys.includes(sort)) fail(400);
-  const catalog = tx("proveedores").select("IdProveedor", "Empresa");
+  const catalog = tx("proveedores").select("IdProveedor", tx.raw("TRIM(Empresa) as Empresa"));
   if (query.search)
     catalog.where(function () {
       this.where("Empresa", "like", `%${query.search}%`).orWhere("IdProveedor", "like", `%${query.search}%`);
@@ -138,7 +138,7 @@ async function providerList(tx, access, query) {
           ? 1
           : typeof left === "number"
             ? left - right
-            : String(left).localeCompare(String(right), "es");
+            : String(left).trim().localeCompare(String(right).trim(), "es");
     return (
       order * (query.sortDir === "asc" ? 1 : -1) || String(a.IdProveedor).localeCompare(String(b.IdProveedor), "es")
     );

@@ -23,7 +23,7 @@ const compareValues = (a, b) => {
     const bNum = Number(b);
     if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return aNum - bNum;
 
-    return String(a).localeCompare(String(b), 'es', { sensitivity: 'base', ignorePunctuation: true });
+    return String(a).trim().localeCompare(String(b).trim(), 'es', { sensitivity: 'base', ignorePunctuation: true });
 };
 
 /**

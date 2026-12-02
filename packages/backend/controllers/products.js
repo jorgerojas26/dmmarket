@@ -27,7 +27,7 @@ async function inventory(transaction, access, query) {
   const value = transaction.raw("ROUND(p.PrecioA * p.Existencia, 2)");
   const sort = {
     IdProducto: "p.IdProducto",
-    Descripcion: "p.Descripcion",
+    Descripcion: "Descripcion",
     Grupo: "Grupo",
     Peso: weight,
     Existencia: "p.Existencia",
@@ -54,19 +54,19 @@ async function inventory(transaction, access, query) {
     .clone()
     .select({
       IdProducto: "p.IdProducto",
-      Descripcion: "p.Descripcion",
+      Descripcion: transaction.raw("TRIM(p.Descripcion)"),
       Peso: weight,
       Existencia: "p.Existencia",
       categoryId: "p.Grupo",
       Grupo: transaction.raw(
-        "COALESCE(NULLIF(g.Descripcion, ''), CONCAT('Grupo no registrado (', COALESCE(p.Grupo, 'sin ID'), ')'))",
+        "TRIM(COALESCE(NULLIF(g.Descripcion, ''), CONCAT('Grupo no registrado (', COALESCE(p.Grupo, 'sin ID'), ')')))",
       ),
       ...(monetary ? { PrecioA: "p.PrecioA", inventoryValue: value } : {}),
       ...(providers
         ? {
             proveedorId: "p.Proveedor",
             Proveedor: transaction.raw(
-              "COALESCE(NULLIF(v.Empresa, ''), CONCAT('Proveedor no registrado (', COALESCE(p.Proveedor, 'sin ID'), ')'))",
+              "TRIM(COALESCE(NULLIF(v.Empresa, ''), CONCAT('Proveedor no registrado (', COALESCE(p.Proveedor, 'sin ID'), ')')))",
             ),
           }
         : {}),

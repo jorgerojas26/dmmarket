@@ -7,6 +7,12 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.4] - 2026-12-02
+
+### Correcciones
+
+- **Orden alfabético en las columnas de texto**: al ordenar por Producto, Cliente, Vendedor, Proveedor, Grupo, Empresa o Nombre, la lista sigue exactamente lo que se lee en pantalla. Antes, los nombres registrados con un espacio al principio se colocaban primero y la columna parecía desordenada; ahora el orden y las impresiones los tratan como el resto.
+
 ## [v1.18.3] - 2026-12-02
 
 ### Correcciones

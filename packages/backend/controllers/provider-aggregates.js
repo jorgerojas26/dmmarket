@@ -16,13 +16,13 @@ async function parties(transaction, access, query, id, sellers) {
   const financial = financialFields(access, filtered, scope);
   const identity = sellers ? "mf.IdVend" : "mf.IdCliente";
   const split = !sellers && !!query.productId;
-  const name = transaction.raw("COALESCE(NULLIF(??,''),CONCAT(?,COALESCE(??,'sin ID'),')'))", [
+  const name = transaction.raw("TRIM(COALESCE(NULLIF(??,''),CONCAT(?,COALESCE(??,'sin ID'),')')))", [
     sellers ? "v.Empresa" : "c.Empresa",
     sellers ? "Vendedor no registrado (" : "Cliente no registrado (",
     identity,
   ]);
   const sellerName = transaction.raw(
-    "COALESCE(NULLIF(v.Empresa,''),CONCAT('Vendedor no registrado (',COALESCE(mf.IdVend,'sin ID'),')'))",
+    "TRIM(COALESCE(NULLIF(v.Empresa,''),CONCAT('Vendedor no registrado (',COALESCE(mf.IdVend,'sin ID'),')')))",
   );
   if (query.search)
     base.where(function () {

@@ -74,10 +74,10 @@ function metrics(transaction) {
     "CASE WHEN COUNT(sc.IdFactura) = COUNT(sc.Precio * sc.Cantidad) AND COUNT(sc.IdFactura) = COUNT(sc.Cantidad) THEN ROUND(SUM(sc.Precio * sc.Cantidad) / NULLIF(SUM(sc.Cantidad), 0), 2) END",
   );
   const product = transaction.raw(
-    "COALESCE(NULLIF(p.Descripcion, ''), MAX(NULLIF(sc.Descripcion, '')), CONCAT('Producto no registrado (', COALESCE(sc.IdProducto, 'sin ID'), ')'))",
+    "TRIM(COALESCE(NULLIF(p.Descripcion, ''), MAX(NULLIF(sc.Descripcion, '')), CONCAT('Producto no registrado (', COALESCE(sc.IdProducto, 'sin ID'), ')')))",
   );
   const provider = transaction.raw(
-    "COALESCE(NULLIF(v.Empresa, ''), NULLIF(mc.Nombre, ''), CONCAT('Proveedor no registrado (', COALESCE(mc.IdProveedor, 'sin ID'), ')'))",
+    "TRIM(COALESCE(NULLIF(v.Empresa, ''), NULLIF(mc.Nombre, ''), CONCAT('Proveedor no registrado (', COALESCE(mc.IdProveedor, 'sin ID'), ')')))",
   );
   return { quantity, amount, average, product, provider };
 }

@@ -21,8 +21,8 @@ pdfMake.vfs = pdfFonts.pdfMake.vfs;
 // Spanish-aware alphabetical sort: handles accents, ñ and case
 // (react-table's default alphanumeric compares raw UTF-16 code units).
 const textSortType = (rowA, rowB, columnId) => {
-    const a = String(rowA.values[columnId] ?? '');
-    const b = String(rowB.values[columnId] ?? '');
+    const a = String(rowA.values[columnId] ?? '').trim();
+    const b = String(rowB.values[columnId] ?? '').trim();
     return a.localeCompare(b, 'es', { sensitivity: 'base', ignorePunctuation: true });
 };
 

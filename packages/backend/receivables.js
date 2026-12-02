@@ -512,7 +512,7 @@ function createReceivablesService({
           "CASE WHEN a.IdCliente IS NULL THEN '__none__' WHEN a.IdCliente = '' THEN '__empty__' ELSE a.IdCliente END as id",
         ),
         db.raw(
-          "COALESCE(NULLIF(c.Empresa, ''), CONCAT('Cliente no registrado (', COALESCE(NULLIF(a.IdCliente, ''), 'sin ID'), ')')) as name",
+          "TRIM(COALESCE(NULLIF(c.Empresa, ''), CONCAT('Cliente no registrado (', COALESCE(NULLIF(a.IdCliente, ''), 'sin ID'), ')'))) as name",
         ),
         "c.Ruta as ruta",
         "a.balance",
