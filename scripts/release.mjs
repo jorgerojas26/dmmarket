@@ -117,7 +117,7 @@ if (!changelog) fail(`Falta la sección "## [v${version}]" en CHANGELOG.md.`);
 
 const previousTag = runQuiet("git describe --tags --abbrev=0");
 const commitRange = previousTag ? `${previousTag}..HEAD` : "HEAD";
-const commits = runQuiet(`git log --reverse --oneline ${commitRange}`);
+const commits = runQuiet(`git log --reverse --oneline --invert-grep --grep="^chore(release)" ${commitRange}`);
 const commitList = commits
   ? commits
       .split("\n")
