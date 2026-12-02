@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "nod
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rootCertificate, trust, trustState } from "./dev-ca.mjs";
 import { startDevelopmentHttps } from "./dev-https.mjs";
 import { acquireDevelopmentLock, run as runProcess } from "./dev-processes.mjs";
 
@@ -158,11 +159,25 @@ function showStatus() {
   }
   console.log(`Aplicación HTTPS: ${publicOrigin}`);
   console.log(`Frontend interno: ${serviceUrl(frontend)}\nBackend interno: ${serviceUrl(backend)}`);
-  console.log(`CA local: ${path.join(directory, "caddy-data/pki/authorities/local/root.crt")}`);
+  console.log(`CA local: ${describeCertificate()}`);
   const env = databaseEnvironment();
   console.log(
     `MySQL: ${env.DATABASE_HOST}:${env.DATABASE_PORT}/${env.DATABASE_NAME}\nRespaldos: ${env.BACKUP_DIRECTORY}`,
   );
+}
+
+function describeCertificate() {
+  const certificate = rootCertificate();
+  switch (trustState(certificate)) {
+    case "trusted":
+      return `${certificate} (confiada)`;
+    case "untrusted":
+      return `${certificate} (sin confiar: ejecuta bun run dev:trust)`;
+    case "missing":
+      return `${certificate} (se crea al iniciar el backend)`;
+    default:
+      return `${certificate} (verifica manualmente que esté confiada en el sistema)`;
+  }
 }
 
 function acquireSession() {
@@ -214,7 +229,10 @@ async function main() {
         frontendUrl: serviceUrl(frontend),
       });
       console.log(`Aplicación HTTPS: ${proxy.env.AUTH_PUBLIC_ORIGIN}`);
-      console.log(`Confía la CA local en tu sistema/navegador: ${proxy.certificate}`);
+      if (trustState(proxy.certificate) === "untrusted")
+        console.log(
+          `El navegador rechazará el certificado: ejecuta bun run dev:trust (CA local: ${proxy.certificate})`,
+        );
       let child;
       const stop = () => {
         void proxy.close();
@@ -275,6 +293,26 @@ async function main() {
     case "status":
       showStatus();
       break;
+    case "trust": {
+      const certificate = rootCertificate();
+      if (!existsSync(certificate)) {
+        console.error(
+          `Todavía no existe la CA local: ${certificate}\nInicia el backend y vuelve a ejecutar este comando.`,
+        );
+        process.exitCode = 1;
+        break;
+      }
+      if (trustState(certificate) === "trusted") {
+        console.log(`La CA local ya está confiada: ${certificate}`);
+        break;
+      }
+      if (trust(certificate)) console.log(`CA local confiada: ${certificate}`);
+      else {
+        console.error("No se pudo confiar la CA local.");
+        process.exitCode = 1;
+      }
+      break;
+    }
     case "doctor":
       checkRequirements();
       showStatus();

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
 import tls from "node:tls";
+import { caddyStorage, rootCertificate } from "./dev-ca.mjs";
 import { prepareCaddy } from "./prepare-caddy.mjs";
 
 async function availablePort() {
@@ -53,7 +54,13 @@ function checkCertificate(origin, certificate) {
   });
 }
 
-export async function startDevelopmentHttps({ root, directory = path.join(root, ".dev"), env, frontendUrl }) {
+export async function startDevelopmentHttps({
+  root,
+  directory = path.join(root, ".dev"),
+  env,
+  frontendUrl,
+  storage = caddyStorage(),
+}) {
   const frontend = new URL(frontendUrl);
   if (!["http:", "https:"].includes(frontend.protocol)) throw new Error("El frontend requiere una URL HTTP(S).");
   const load = createRequire(path.join(root, "packages/backend/package.json"));
@@ -91,8 +98,7 @@ export async function startDevelopmentHttps({ root, directory = path.join(root, 
   await prepareCaddy(root, [target]);
   const manifest = load("./caddy-manifest.json");
   const binary = path.join(root, ".cache/caddy", target, manifest.targets[target].binary);
-  const storage = path.join(directory, "caddy-data");
-  const certificate = path.join(storage, "pki/authorities/local/root.crt");
+  const certificate = rootCertificate(storage);
   const transport =
     frontend.protocol === "https:"
       ? `\n\t\t\ttransport http {\n\t\t\t\ttls\n\t\t\t\ttls_server_name ${frontend.hostname}\n\t\t\t}`

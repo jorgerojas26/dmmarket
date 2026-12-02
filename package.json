@@ -41,6 +41,7 @@
     "dev:prepare": "bun scripts/dev.mjs prepare",
     "dev:status": "bun scripts/dev.mjs status",
     "dev:doctor": "bun scripts/dev.mjs doctor",
+    "dev:trust": "bun scripts/dev.mjs trust",
     "dev:down": "bun scripts/dev.mjs down",
     "dev:reset": "bun scripts/dev.mjs reset",
     "test:real": "bun scripts/test.mjs real",

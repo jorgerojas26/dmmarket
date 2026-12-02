@@ -48,6 +48,18 @@ bun run dev:doctor
 
 El proxy Portless puede autoarrancar. Nunca se detiene desde estos comandos, porque puede estar sirviendo otros proyectos. Si usas Safari y no resuelve `.localhost`, configura la sincronización de hosts de Portless.
 
+## Certificado HTTPS
+
+La aplicación de desarrollo solo se usa por HTTPS, con una autoridad local que Caddy crea una vez por usuario, fuera del worktree, en `~/Library/Application Support/DMMarket/dev-caddy` (Linux: `~/.local/share/dmmarket/dev-caddy`). Como no vive en `.dev`, resetear el worktree no cambia el certificado y el navegador no vuelve a avisar.
+
+La primera vez confía esa autoridad en el sistema; si no, Chrome marca la conexión como no segura:
+
+```sh
+bun run dev:trust
+```
+
+`bun run dev:status` indica la ruta de la autoridad y si está confiada. En Linux debes añadir `pki/authorities/local/root.crt` a los certificados de confianza del sistema.
+
 ## Ubicación del dump
 
 Se busca en este orden:

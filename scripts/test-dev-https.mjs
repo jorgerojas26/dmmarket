@@ -121,6 +121,7 @@ try {
   const options = {
     root,
     directory,
+    storage: path.join(directory, "caddy-data"),
     env: {
       PORT: String(backendPort),
       AUTH_SESSION_SECRET: "inherited-invalid-secret",
