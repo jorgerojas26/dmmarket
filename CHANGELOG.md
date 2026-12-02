@@ -7,6 +7,37 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.6] - 2026-12-02
+
+### Mejoras
+
+- **Filtrar el tablero de ventas por ruta**: el tablero de ventas se puede mirar
+  ruta por ruta, igual que el de clientes, y los indicadores, rankings, categorías
+  y el Pareto responden al filtro. Con una ruta elegida se ocultan "Compras sin
+  vender" y el gráfico comparativo entre rutas, que con un solo valor no aportan.
+  Las exportaciones del Pareto también respetan la ruta seleccionada.
+
+- **Peso y valor del inventario en la barra de totales**: el desglose de
+  inventario muestra ahora el peso total del stock y el valor total del inventario
+  —este último solo para quien puede ver los costos—, además del total de
+  existencias. Los totales respetan la búsqueda y los filtros de categoría y
+  proveedor.
+
+- **La contraseña se pide solo en las acciones importantes**: registrar un abono
+  ya no obliga a escribirla cada cinco minutos; se pide al aprobar o rechazar
+  abonos, al corregir deuda, al editar comisiones y al administrar cuentas, roles
+  y permisos, y la confirmación se recuerda media hora en las operaciones de
+  dinero y un cuarto de hora en el resto. Editar bancos y métodos de cobro,
+  cambiar las preferencias o la moneda de los reportes y crear respaldos ya no la
+  piden.
+
+- **La pantalla de acceso explica por qué se cerró la sesión**: al volver ya no
+  aparece un inicio de sesión sin motivo; se indica si fue por inactividad, por el
+  límite de doce horas, porque un administrador restableció la contraseña o porque
+  cambió la cuenta o sus permisos. Además, al desplazarse por una pantalla larga
+  la sesión se mantiene abierta, porque moverse por la página cuenta como estar
+  presente.
+
 ## [v1.18.5] - 2026-12-02
 
 ### Correcciones
