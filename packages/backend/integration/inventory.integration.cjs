@@ -50,7 +50,7 @@ test("valores autorizados y totales se calculan sobre todo el filtro, no la pág
   expect(result.status).toBe(200);
   expect(result.body.total).toBe(2);
   expect(result.body.data[0]).toMatchObject({ IdProducto: "I-A", PrecioA: "123.450000", inventoryValue: "246.90" });
-  expect(result.body.totals).toEqual({ existencia: "2.000", inventoryValue: "246.90" });
+  expect(result.body.totals).toEqual({ existencia: "2.000", peso: "6.000", inventoryValue: "246.90" });
   const second = await client.request(`/api/products?${search}&categoryId=G&limit=1&sortBy=PrecioA&page=2`);
   expect(second.body.data[0].IdProducto).toBe("I-B");
   expect(second.body.totals).toEqual(result.body.totals);
@@ -60,7 +60,7 @@ test("valores autorizados y totales se calculan sobre todo el filtro, no la pág
 test("stock desconocido no se convierte en cero y negativos se conservan", async () => {
   const client = await reader([grant("inventory.read"), grant("inventory.costs")]);
   const result = await client.request(`/api/products?${search}&sortBy=IdProducto&sortDir=asc`);
-  expect(result.body.totals).toEqual({ existencia: null, inventoryValue: null });
+  expect(result.body.totals).toEqual({ existencia: null, peso: null, inventoryValue: null });
   expect(result.body.data.find((row) => row.IdProducto === "I-C")).toMatchObject({
     Existencia: null,
     PrecioA: null,
@@ -74,9 +74,9 @@ test("stock desconocido no se convierte en cero y negativos se conservan", async
   const stocked = await client.request(`/api/products?${search}&stockOnly=true`);
   expect(stocked.body.total).toBe(1);
   expect(stocked.body.data[0].IdProducto).toBe("I-A");
-  expect(stocked.body.totals).toEqual({ existencia: "2.000", inventoryValue: "246.90" });
+  expect(stocked.body.totals).toEqual({ existencia: "2.000", peso: "6.000", inventoryValue: "246.90" });
   const empty = await client.request(`/api/products?${search}&categoryId=NOPE`);
-  expect(empty.body.totals).toEqual({ existencia: "0.000", inventoryValue: "0.00" });
+  expect(empty.body.totals).toEqual({ existencia: "0.000", peso: "0.000", inventoryValue: "0.00" });
 });
 
 test("Grupo y Proveedor ordenan por la etiqueta que ve el usuario", async () => {
