@@ -4,8 +4,6 @@ import { formatCurrency, formatQuantity } from 'utils/format';
 const columns = [
     {
         Header: 'Factura',
-        // Server sort key is 'numero' (maps to IdFactura); row field is invoiceId.
-        id: 'numero',
         accessor: 'invoiceId',
     },
     {

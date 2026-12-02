@@ -36,7 +36,7 @@ test("compras exige lectura explícita, no se infiere de ventas, costos o provee
 
 test("consulta incluye importes y conserva documentos sin líneas", async () => {
   const client = await reader([grant("purchases.read"), grant("inventory.costs"), grant("sales.financial")]);
-  const invoices = await client.request(`/api/purchases/invoices?${range}&sortBy=numero&sortDir=asc&limit=1`);
+  const invoices = await client.request(`/api/purchases/invoices?${range}&sortBy=invoiceId&sortDir=asc&limit=1`);
   expect(invoices.status).toBe(200);
   expect(invoices.body.pagination).toEqual({ page: 1, limit: 1, total: 3 });
   expect(invoices.body.data[0]).toMatchObject({
@@ -71,6 +71,26 @@ test("consulta de compras incluye costos y ordenación por importes", async () =
   expect(page2.body.totals).toEqual(products.body.totals);
   const header = await client.request(`/api/purchases/invoices?${range}&search=purchase-august-empty`);
   expect(header.body.data[0].monto).toBe("0.00");
+});
+
+test("la columna Factura ordena el desglose de compras y el detalle del proveedor", async () => {
+  const client = await reader([grant("purchases.read"), grant("providers.read")]);
+  const asc = await client.request(`/api/purchases/invoices?${range}&sortBy=invoiceId&sortDir=asc`);
+  expect(asc.status).toBe(200);
+  expect(asc.body.data.map((row) => row.invoiceId)).toEqual([
+    "purchase-august-A",
+    "purchase-august-B",
+    "purchase-august-empty",
+  ]);
+  const desc = await client.request(`/api/purchases/invoices?${range}&sortBy=invoiceId&sortDir=desc`);
+  expect(desc.body.data.map((row) => row.invoiceId)).toEqual([
+    "purchase-august-empty",
+    "purchase-august-B",
+    "purchase-august-A",
+  ]);
+  const provider = await client.request(`/api/providers/PUR-A/purchases?${range}&sortBy=invoiceId&sortDir=desc`);
+  expect(provider.status).toBe(200);
+  expect(provider.body.data[0].invoiceId).toBe("purchase-august-empty");
 });
 
 test("el proveedor operativo se consulta desde Compras sin abrir Proveedores", async () => {

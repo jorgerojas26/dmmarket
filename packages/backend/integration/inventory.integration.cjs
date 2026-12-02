@@ -79,6 +79,26 @@ test("stock desconocido no se convierte en cero y negativos se conservan", async
   expect(empty.body.totals).toEqual({ existencia: "0.000", inventoryValue: "0.00" });
 });
 
+test("Grupo y Proveedor ordenan por la etiqueta que ve el usuario", async () => {
+  const client = await reader([grant("inventory.read"), grant("providers.read")]);
+  const groups = await client.request(`/api/products?${search}&sortBy=Grupo&sortDir=asc`);
+  expect(groups.status).toBe(200);
+  expect(groups.body.data.map((row) => row.Grupo)).toEqual([
+    "Grupo de inventario",
+    "Grupo no registrado (MISSING)",
+    "Grupo sintético",
+    "Grupo sintético",
+  ]);
+  const providers = await client.request(`/api/products?${search}&sortBy=Proveedor&sortDir=asc`);
+  expect(providers.status).toBe(200);
+  expect(providers.body.data.map((row) => row.Proveedor)).toEqual([
+    "Proveedor inventario A",
+    "Proveedor inventario A",
+    "Proveedor inventario B",
+    "Proveedor no registrado (MISSING)",
+  ]);
+});
+
 test("proveedores requieren lectura separada y nunca incorporan identificación ni contactos", async () => {
   const client = await reader([grant("inventory.read"), grant("providers.read")]);
   const result = await client.request(`/api/products?${search}&proveedorId=I-PROV-A&sortBy=Proveedor`);

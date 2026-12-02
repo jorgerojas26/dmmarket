@@ -137,6 +137,22 @@ test("utilidad propia nunca ordena ni expone métricas del directorio global", a
   expect((await disjoint.request(`/api/sellers/list?${range}`)).status).toBe(403);
 });
 
+test("las columnas de ticket, inactividad y participación ordenan el reporte de vendedores", async () => {
+  const client = await reader([grant("sellers.read"), grant("sales.read"), grant("sales.amounts")]);
+  const average = await client.request(`/api/sellers/list?${range}&sortBy=avgTicket&sortDir=desc&limit=1`);
+  expect(average.status).toBe(200);
+  expect(average.body.data[0].sellerId).toBe("B");
+  const inactive = await client.request(`/api/sellers/list?${range}&sortBy=daysInactive&sortDir=asc&limit=1`);
+  expect(inactive.status).toBe(200);
+  expect(inactive.body.data[0].sellerId).toBe("B");
+  const share = await client.request(`/api/sellers/list?${range}&sortBy=sharePercent&sortDir=asc&limit=1`);
+  expect(share.status).toBe(200);
+  expect(share.body.data[0].sellerId).toBe("A");
+  const documents = await client.request(`/api/sellers/A/sales?${range}&sortBy=client`);
+  expect(documents.status).toBe(200);
+  expect(documents.body.data).toHaveLength(1);
+});
+
 test("orden por utilidad de clientes exige cobertura completa, filtrado de nombres precede conteo", async () => {
   const client = await reader([grant("clients.read"), grant("sales.read")]);
   expect((await client.request(`/api/clients/list?${range}&sortBy=utilidad`)).status).toBe(403);

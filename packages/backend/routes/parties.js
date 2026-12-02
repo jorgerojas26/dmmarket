@@ -92,7 +92,12 @@ function createPartyRoutes({ sessions }) {
     handle(async (transaction, access, query, params) => {
       const id = identifier(params.sellerId);
       if (["__none__", "__empty__"].includes(id) ? !access.hasGlobal("read") : !access.canRecord("read", id)) fail(403);
-      const result = await listSales(transaction, access, { ...query, employeeId: id }, "invoices");
+      const result = await listSales(
+        transaction,
+        access,
+        { ...query, employeeId: id, sortBy: query.sortBy === "client" ? "cliente" : query.sortBy },
+        "invoices",
+      );
       return {
         data: result.data.map(({ cliente, ...row }) => ({ ...row, client: cliente })),
         total: result.pagination.total,

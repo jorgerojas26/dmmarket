@@ -91,7 +91,7 @@ async function purchases(transaction, access, query, products) {
   const sort = products
     ? { product: "product", quantity: "quantity", ...(costs ? { monto: "monto", avgUnitCost: "avgUnitCost" } : {}) }
     : {
-        numero: "mc.IdFactura",
+        invoiceId: "invoiceId",
         fecha: "mc.Fecha",
         unidades: "unidades",
         ...(costs ? { monto: "monto" } : {}),

@@ -28,11 +28,11 @@ async function inventory(transaction, access, query) {
   const sort = {
     IdProducto: "p.IdProducto",
     Descripcion: "p.Descripcion",
-    Grupo: "g.Descripcion",
+    Grupo: "Grupo",
     Peso: weight,
     Existencia: "p.Existencia",
     ...(monetary ? { PrecioA: "p.PrecioA", inventoryValue: value } : {}),
-    ...(providers ? { Proveedor: "v.Empresa" } : {}),
+    ...(providers ? { Proveedor: "Proveedor" } : {}),
   };
   if (!Object.hasOwn(sort, sortBy)) fail(400);
   const source = transaction("productos as p").leftJoin("grupos as g", function () {

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import database from "../database.js";
 import { invoiceList } from "../controllers/sales.js";
-import { createAccess } from "../auth/capabilities.js";
+import { createAccess, CAPABILITIES } from "../auth/capabilities.js";
+import { scopedAccess } from "../auth/resource-policy.js";
 
-const access = createAccess(
-  ["sales.read", "sales.financial", "sales.export"].map((capability) => ({ capability, scope: "global" })),
-  [],
+const access = scopedAccess(
+  createAccess(Object.keys(CAPABILITIES).map((capability) => ({ capability }))),
+  "sales.dispatch",
 );
 
 assert.ok(process.env.DATABASE_HOST);

@@ -169,6 +169,9 @@ async function partyList(transaction, access, query, clients) {
         "invoiceCount",
         "clientCount",
         "lastSale",
+        "avgTicket",
+        "daysInactive",
+        "sharePercent",
         ...(financial ? ["profit", "marginPercent"] : []),
       ];
   const sortBy =

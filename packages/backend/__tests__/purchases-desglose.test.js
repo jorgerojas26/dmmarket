@@ -186,7 +186,7 @@ describe("GET /api/purchases/invoices", () => {
   it("ordena por numero, proveedor y unidades", async () => {
     const byNumero = await request(app)
       .get("/api/purchases/invoices")
-      .query({ ...RANGE, sortBy: "numero", sortDir: "asc", limit: 50 });
+      .query({ ...RANGE, sortBy: "invoiceId", sortDir: "asc", limit: 50 });
     const nums = byNumero.body.data.map((r) => String(r.invoiceId));
     expect([...nums].sort()).toEqual(nums);
 
