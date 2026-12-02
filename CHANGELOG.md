@@ -7,6 +7,12 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.18.5] - 2026-12-02
+
+### Correcciones
+
+- **Impresión de Inventario completa en vertical**: al imprimir la lista de productos en hoja vertical, las columnas se ajustan al ancho de la página y ya no se corta el Stock ni ningún otro dato. Además, la hoja termina en la tabla: se quitó la línea de totales que aparecía debajo con el total de productos, el stock y el valor total.
+
 ## [v1.18.4] - 2026-12-02
 
 ### Correcciones
