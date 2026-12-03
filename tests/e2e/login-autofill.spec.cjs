@@ -1,5 +1,5 @@
 const { randomBytes } = require("node:crypto");
-const { test, expect, login } = require("./fixtures.cjs");
+const { test, expect, login, staleRecentAuth } = require("./fixtures.cjs");
 
 async function autofill(locator, value) {
   await locator.evaluate((input, text) => {
@@ -147,7 +147,7 @@ test("la reautenticación usa contraseña y MFA autocompletados sin reutilizar e
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
     .whereNull("revoked_ms")
-    .update({ password_ms: Date.now() - 300001 });
+    .update({ password_ms: staleRecentAuth() });
   await page.getByRole("button", { name: "Crear usuario", exact: true }).click();
   const panel = page.getByRole("region", { name: "Crear usuario", exact: true });
   await panel.getByLabel("Username", { exact: true }).fill("autofill-verified");

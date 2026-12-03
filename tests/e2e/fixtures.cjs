@@ -1,5 +1,7 @@
 const { test: base, expect, chromium } = require("@playwright/test");
-const { startEnvironment } = require("../support/auth-environment.cjs");
+const { startEnvironment, backend } = require("../support/auth-environment.cjs");
+const { RECENT_AUTH_MS } = backend("./auth/http-security");
+const staleRecentAuth = () => Date.now() - RECENT_AUTH_MS - 1000;
 
 const test = base.extend({
   environment: [
@@ -162,4 +164,4 @@ async function setCalendarMonth(page, scope, year, month) {
   await days.filter({ has: page.getByText(String(last), { exact: true }) }).click();
   await scope.locator(".date-range-footer").getByRole("button", { name: "Listo", exact: true }).click();
 }
-module.exports = { test, expect, setPermission, login, logout, openModule, setNoe, setCalendarMonth };
+module.exports = { test, expect, setPermission, login, logout, openModule, setNoe, setCalendarMonth, staleRecentAuth };

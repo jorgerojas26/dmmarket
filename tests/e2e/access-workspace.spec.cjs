@@ -1,6 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { seedSales } = require("../support/sales-fixtures.cjs");
-const { test, expect, setPermission, login, logout } = require("./fixtures.cjs");
+const { test, expect, setPermission, login, logout, staleRecentAuth } = require("./fixtures.cjs");
 
 const permissions = ["access.users", "access.roles", "access.links", "access.recover"].map((capability) => ({
   capability,
@@ -190,7 +190,7 @@ test("verificación contextual conserva el alta, permite cancelar y reintenta so
       .db("dmmarket_auth_session_state")
       .where("user_id", owner.id)
       .whereNull("revoked_ms")
-      .update({ password_ms: Date.now() - 300001, mfa_ms: Date.now() - 300001 });
+      .update({ password_ms: staleRecentAuth(), mfa_ms: staleRecentAuth() });
   await expire();
   await page.getByRole("button", { name: "Crear usuario", exact: true }).click();
   const panel = page.getByRole("region", { name: "Crear usuario", exact: true });

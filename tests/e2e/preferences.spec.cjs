@@ -1,4 +1,4 @@
-const { test, expect, login } = require("./fixtures.cjs");
+const { test, expect, login, staleRecentAuth } = require("./fixtures.cjs");
 const { seedSales } = require("../support/sales-fixtures.cjs");
 const grants = (...names) => names.map((capability) => ({ capability, scope: "global" }));
 
@@ -328,10 +328,7 @@ for (const preference of [
     }
   });
 
-  test(`autoguardado de ${preference.name} respeta la confirmación de identidad y su cancelación`, async ({
-    page,
-    environment,
-  }) => {
+  test(`autoguardado de ${preference.name} no exige confirmación de identidad`, async ({ page, environment }) => {
     const user = await environment.seedUser({ permissions: grants("preferences.read", "preferences.update") });
     await login(page, environment, user);
     await expect(page.getByRole("radio", { name: preference.original, exact: true })).toBeChecked();
@@ -339,20 +336,9 @@ for (const preference of [
       .db("dmmarket_auth_session_state")
       .where("user_id", user.id)
       .whereNull("revoked_ms")
-      .update({ password_ms: Date.now() - 300001 });
+      .update({ password_ms: staleRecentAuth() });
     await page.getByText(preference.label, { exact: true }).click();
-    const confirmation = page.getByRole("dialog", { name: "Confirmar identidad", exact: true });
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Cerrar", exact: true }).click();
-    await expect(page.getByRole("radio", { name: preference.original, exact: true })).toBeChecked();
-    await expect(page.getByRole("radio", { name: preference.choice, exact: true })).toBeEnabled();
-    expect((await environment.db(preference.table).where(preference.key).first())[preference.column]).toBe(
-      preference.before,
-    );
-    await page.getByText(preference.label, { exact: true }).click();
-    await expect(confirmation).toBeVisible();
-    await confirmation.getByLabel("Contraseña de reautenticación", { exact: true }).fill(user.password);
-    await confirmation.getByRole("button", { name: "Confirmar identidad", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Confirmar identidad", exact: true })).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: preference.message })).toBeVisible();
     expect((await environment.db(preference.table).where(preference.key).first())[preference.column]).toBe(
       preference.after,
