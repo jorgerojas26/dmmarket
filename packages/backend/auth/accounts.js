@@ -26,6 +26,7 @@ const OWNER_CAPABILITIES = [
   "access.profile.update",
   "access.recovery.read",
   "access.recovery.execute",
+  "access.recovery.unlock",
 ];
 
 function fail(status, message) {
@@ -51,7 +52,7 @@ async function temporaryCredential(now) {
   return { temporaryPassword, passwordHash: await hashPassword(temporaryPassword), expiresAtMs: now + TEMPORARY_MS };
 }
 
-async function createAccountService({ db, sessions, now = Date.now }) {
+async function createAccountService({ db, sessions, attempts, now = Date.now }) {
   await assertAuthSchema(db);
 
   function time() {
@@ -249,6 +250,21 @@ async function createAccountService({ db, sessions, now = Date.now }) {
         await invalidateUser(connection, id, time(), "mfa-reset");
         await audit(connection, actorId, id, "auth.user_mfa_reset", "Se restableció el autenticador MFA de la cuenta.");
         return { id, mfaRequired: Boolean(user.mfa_required), mfaEnabled: false };
+      });
+    },
+    async resetLockout(sid, id) {
+      return administrator(sid, "access.recovery.unlock", async (connection, actorId) => {
+        const user = await targetUser(connection, id);
+        const unlocked = await attempts.resetLockout(user.id, connection);
+        if (unlocked)
+          await audit(
+            connection,
+            actorId,
+            user.id,
+            "auth.user_lockout_reset",
+            "Se restableció el bloqueo temporal de inicio de sesión.",
+          );
+        return { id: user.id, unlocked };
       });
     },
     async recoverLocally({ mode, username, displayName, reason }) {

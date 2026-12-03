@@ -57,6 +57,20 @@ function AccountStatus({ user }) {
     );
 }
 
+function LockoutStatus({ user }) {
+    const until = Number(user.locked_until_ms);
+    if (!until || until <= Date.now()) return null;
+    const time = new Intl.DateTimeFormat('es-VE', { hour: '2-digit', minute: '2-digit' }).format(new Date(until));
+    return (
+        <span
+            className="access-status is-locked"
+            title={`Los intentos fallidos bloquean el inicio de sesión hasta las ${time}. Puedes restablecerlo desde las acciones de la cuenta.`}
+        >
+            Bloqueo temporal hasta las {time}
+        </span>
+    );
+}
+
 function recoveryLabel(user) {
     const state = accountState(user);
     return state === 'pending' || state === 'expired' ? 'Regenerar credencial' : 'Recuperar acceso';
@@ -306,9 +320,11 @@ function UserOperation({ user, operation, onClose, onDone }) {
     const title =
         operation === 'reset'
             ? recoveryLabel(user)
-            : operation === 'enable'
-              ? 'Habilitar usuario'
-              : 'Deshabilitar usuario';
+            : operation === 'unlock'
+              ? 'Restablecer bloqueo de inicio de sesión'
+              : operation === 'enable'
+                ? 'Habilitar usuario'
+                : 'Deshabilitar usuario';
     return (
         <>
             <AccessDialog title={title} onClose={close} busy={busy}>
@@ -318,9 +334,11 @@ function UserOperation({ user, operation, onClose, onDone }) {
                 <p className="access-notice">
                     {operation === 'reset'
                         ? 'Se emitirá una nueva contraseña temporal y se cerrarán las sesiones del usuario. La contraseña anterior dejará de funcionar.'
-                        : operation === 'disable'
-                          ? 'El usuario no podrá ingresar y se cerrarán sus sesiones activas. Sus datos y permisos se conservarán para que puedas habilitarlo de nuevo.'
-                          : 'El usuario podrá volver a ingresar con sus permisos actuales. Sus sesiones anteriores no se restaurarán.'}
+                        : operation === 'unlock'
+                          ? 'Se borran los intentos fallidos acumulados y la cuenta podrá volver a ingresar de inmediato. La contraseña y el autenticador MFA no cambian.'
+                          : operation === 'disable'
+                            ? 'El usuario no podrá ingresar y se cerrarán sus sesiones activas. Sus datos y permisos se conservarán para que puedas habilitarlo de nuevo.'
+                            : 'El usuario podrá volver a ingresar con sus permisos actuales. Sus sesiones anteriores no se restaurarán.'}
                 </p>
                 <ManagementForm
                     button={operation === 'reset' ? 'Confirmar operación' : title}
@@ -330,10 +348,12 @@ function UserOperation({ user, operation, onClose, onDone }) {
                         const result =
                             operation === 'reset'
                                 ? await authRequest(`users/${user.id}/reset`, { resetMfa })
-                                : await authRequest(`users/${user.id}/enabled`, {
-                                      enabled: operation === 'enable',
-                                      reason,
-                                  });
+                                : operation === 'unlock'
+                                  ? await authRequest(`users/${user.id}/lockout/reset`, {})
+                                  : await authRequest(`users/${user.id}/enabled`, {
+                                        enabled: operation === 'enable',
+                                        reason,
+                                    });
                         await onDone(result);
                     }}
                 >
@@ -354,7 +374,7 @@ function UserOperation({ user, operation, onClose, onDone }) {
                             </p>
                         </>
                     )}
-                    {operation !== 'reset' && (
+                    {(operation === 'enable' || operation === 'disable') && (
                         <Field
                             label="Motivo de la operación"
                             value={reason}
@@ -415,13 +435,26 @@ function UserDetail({ user, onClose, onDone, onDirtyChange, onBusyChange, messag
                             <h2 ref={heading} tabIndex={-1}>
                                 {user.display_name}
                             </h2>
-                            <AccountStatus user={user} />
+                            <div className="access-statuses">
+                                <AccountStatus user={user} />
+                                <LockoutStatus user={user} />
+                            </div>
                             {user.id === session.user.id && <span className="access-self-badge">Tu cuenta</span>}
                         </div>
                         <p className="access-identity-handle">@{user.username}</p>
                     </div>
-                    {(can('access.users') || can('access.recover')) && (
+                    {(can('access.users') || can('access.recover') || can('access.recovery.unlock')) && (
                         <section className="access-identity-actions" aria-label="Acciones de la cuenta">
+                            {can('access.recovery.unlock') && (
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-light"
+                                    disabled={busy || Boolean(operation)}
+                                    onClick={() => beginOperation('unlock')}
+                                >
+                                    Restablecer bloqueo
+                                </button>
+                            )}
                             {can('access.recover') && user.id !== session.user.id && (
                                 <button
                                     type="button"
@@ -556,9 +589,13 @@ export default function Users({
         } else {
             if (!userId) setPage(1);
             setMessage(
-                result.enabled
-                    ? 'Usuario habilitado. Ya puede volver a ingresar.'
-                    : 'Usuario deshabilitado. Se cerraron sus sesiones activas.',
+                result.unlocked !== undefined
+                    ? result.unlocked
+                        ? 'Bloqueo de inicio de sesión restablecido. La cuenta puede volver a ingresar de inmediato.'
+                        : 'La cuenta no tenía un bloqueo de inicio de sesión activo.'
+                    : result.enabled
+                      ? 'Usuario habilitado. Ya puede volver a ingresar.'
+                      : 'Usuario deshabilitado. Se cerraron sus sesiones activas.',
             );
         }
         await mutate();
@@ -696,7 +733,10 @@ export default function Users({
                                                 </td>
                                             )}
                                             <td>
-                                                <AccountStatus user={user} />
+                                                <div className="access-statuses">
+                                                    <AccountStatus user={user} />
+                                                    <LockoutStatus user={user} />
+                                                </div>
                                             </td>
                                             <td>
                                                 <Dropdown align="end" className="access-row-dropdown">
@@ -721,9 +761,20 @@ export default function Users({
                                                                 Administrar acceso
                                                             </Dropdown.Item>
                                                             {(can('access.users') ||
+                                                                can('access.recovery.unlock') ||
                                                                 (can('access.recover') &&
                                                                     user.id !== session.user.id)) && (
                                                                 <Dropdown.Divider />
+                                                            )}
+                                                            {can('access.recovery.unlock') && (
+                                                                <Dropdown.Item
+                                                                    as="button"
+                                                                    onClick={() =>
+                                                                        setOperation({ user, kind: 'unlock' })
+                                                                    }
+                                                                >
+                                                                    Restablecer bloqueo
+                                                                </Dropdown.Item>
                                                             )}
                                                             {can('access.recover') && user.id !== session.user.id && (
                                                                 <Dropdown.Item

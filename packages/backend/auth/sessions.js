@@ -1,7 +1,7 @@
 const { createHash, randomBytes } = require("node:crypto");
 const { assertAuthSchema, lockAccessMutation, accessFor, appendEvent, invalidateUser } = require("./identity");
 const { hashPassword, verifyPassword } = require("./passwords");
-const { normalizeSource } = require("./attempts");
+const { normalizeSource, userAccount, loginAccount } = require("./attempts");
 const { ABSOLUTE_SESSION_MS, IDLE_SESSION_MS, RECENT_AUTH_MS, MFA_ENROLLMENT_MS } = require("./http-security");
 
 const MAX_CREDENTIAL_REQUESTS = 8;
@@ -135,7 +135,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
     const reference = hash
       ? await sessionDb("dmmarket_auth_session_state").where("sid_hash", hash).select("user_id").first()
       : null;
-    const account = reference ? `user:${reference.user_id}` : null;
+    const account = reference ? userAccount(reference.user_id) : null;
     if (source !== null)
       await attempts.check({
         source,
@@ -230,7 +230,7 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
       const normalized =
         typeof username === "string" && /^[a-zA-Z0-9._-]{1,64}$/.test(username) ? username.toLowerCase() : null;
       const before = normalized ? await db("dmmarket_auth_users").where("username", normalized).first() : null;
-      const account = before ? `user:${before.id}` : `login:${normalized || "invalid"}`;
+      const account = before ? userAccount(before.id) : loginAccount(normalized || "invalid");
       await attempts.check({ source: address, account, targetUserId: before?.id || null });
       const matches = await verifyPassword(password, before?.password_hash || dummyHash);
       const result = await db.transaction(async (connection) => {
