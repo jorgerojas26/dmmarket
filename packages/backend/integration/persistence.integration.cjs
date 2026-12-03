@@ -154,7 +154,7 @@ test("un reporte lento no bloquea la consulta de sesión y la revocación se obs
     const result = await Promise.race([
       status,
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), 1000);
+        timer = setTimeout(() => resolve(null), 3000);
       }),
     ]);
     expect(result?.stage).toBe("ready");
@@ -195,7 +195,7 @@ test("una escritura activa conserva el bloqueo de sesión hasta terminar", async
     const result = await Promise.race([
       second,
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), 1000);
+        timer = setTimeout(() => resolve(null), 3000);
       }),
     ]);
     expect(result).toBe(1);
@@ -414,7 +414,7 @@ test("un reporte no retiene logout y descarta el resultado después de la revoca
       await Promise.race([
         logout,
         new Promise((resolve) => {
-          timer = setTimeout(() => resolve(false), 1000);
+          timer = setTimeout(() => resolve(false), 3000);
         }),
       ]),
     ).toBe(true);

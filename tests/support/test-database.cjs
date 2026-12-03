@@ -124,11 +124,32 @@ async function createFixtureDatabase() {
 
 async function dropFixtureDatabase(name) {
   if (!fixtureName.test(name)) throw new Error("Solo se permite borrar una base temporal de tests.");
+  if (process.env.DMMARKET_TEST_DROP_IMMEDIATE !== "1") return;
   const admin = database(connection());
   try {
     await admin.raw("DROP DATABASE IF EXISTS ??", [name]);
     const user = `dmtest_${name.slice(-9)}`;
     if (await admin("mysql.user").where({ User: user, Host: "%" }).first()) await admin.raw("DROP USER ?@'%'", [user]);
+  } finally {
+    await admin.destroy();
+  }
+}
+
+async function cleanupFixtureDatabases() {
+  const admin = database(connection());
+  const dropped = [];
+  try {
+    const [rows] = await admin.raw("SHOW DATABASES LIKE 'dmmarket_test_%'");
+    for (const row of rows) {
+      const name = Object.values(row)[0];
+      if (name === "dmmarket_test_seed" || !fixtureName.test(name)) continue;
+      await admin.raw("DROP DATABASE IF EXISTS ??", [name]);
+      const user = `dmtest_${name.slice(-9)}`;
+      if (await admin("mysql.user").where({ User: user, Host: "%" }).first())
+        await admin.raw("DROP USER ?@'%'", [user]);
+      dropped.push(name);
+    }
+    return dropped;
   } finally {
     await admin.destroy();
   }
@@ -282,6 +303,7 @@ module.exports = {
   testContainer,
   createFixtureDatabase,
   dropFixtureDatabase,
+  cleanupFixtureDatabases,
   realDatabase,
   copyRealDatabase,
 };

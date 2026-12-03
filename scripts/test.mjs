@@ -32,14 +32,19 @@ try {
       return;
     }
     await run(["bun", "tests/support/prepare.cjs"]);
-    if (["all", "backend"].includes(command)) {
-      await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/backend", "test:integration", ...args]);
-      await run(["bun", "tests/support/run-real.cjs"]);
-      await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/backend", "test:cache"]);
-    }
-    if (["all", "frontend"].includes(command)) {
-      await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/frontend", "test:e2e", ...args]);
-      await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/frontend", "test:integration"]);
+    await run(["bun", "tests/support/cleanup-fixtures.cjs"]);
+    try {
+      if (["all", "backend"].includes(command)) {
+        await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/backend", "test:integration", ...args]);
+        await run(["bun", "tests/support/run-real.cjs"]);
+        await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/backend", "test:cache"]);
+      }
+      if (["all", "frontend"].includes(command)) {
+        await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/frontend", "test:e2e", ...args]);
+        await run(["bun", "--elide-lines=0", "--filter", "@dmmarket/frontend", "test:integration"]);
+      }
+    } finally {
+      await run(["bun", "tests/support/cleanup-fixtures.cjs"]);
     }
   });
 } catch (error) {
