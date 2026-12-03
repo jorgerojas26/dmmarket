@@ -1,8 +1,11 @@
 import { modulePermissions } from '@dmmarket/permissions';
+import { identityAlias } from 'branding/identity';
 import AccessDenied from 'components/AccessDenied';
+import BrandMark from 'components/BrandMark';
 import UpdateToast from 'components/UpdateToast';
 import UserMenu from 'components/UserMenu';
 import { CurrencyRateContext } from 'context/currency_rate';
+import { useIdentity } from 'context/identity';
 import { ReportCurrencyGate } from 'context/report_settings';
 import { useSidebar } from 'context/sidebar';
 import { useCurrencyRates } from 'hooks/useCurrencyRates';
@@ -27,6 +30,7 @@ export default function App({ onLogout, logoutError, pending = false }) {
     const { pathname } = useLocation();
     const { collapsed } = useSidebar();
     const { currencyRate, setCurrencyRate } = useContext(CurrencyRateContext);
+    const { identity } = useIdentity();
     const { data: currencies } = useCurrencyRates(can('rates.read'));
     useEffect(() => {
         if (currencies?.status === 200) setCurrencyRate(currencies.data.find((currency) => currency.Simbolo === 'BsS'));
@@ -100,7 +104,13 @@ export default function App({ onLogout, logoutError, pending = false }) {
                     }
                 >
                     <Container fluid className="app-navbar-inner">
-                        <Navbar.Brand className="app-navbar-brand">SISTEMA DE REPORTES</Navbar.Brand>
+                        <Navbar.Brand className="app-navbar-brand">
+                            <BrandMark mark={identity.mark} className="app-navbar-brand-mark" />
+                            <span className="app-navbar-brand-code">{identity.code}</span>
+                            {identityAlias(identity) && (
+                                <span className="app-navbar-brand-name">{identityAlias(identity)}</span>
+                            )}
+                        </Navbar.Brand>
                         {!pending && (
                             <>
                                 <Navbar.Toggle

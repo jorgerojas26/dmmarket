@@ -1,3 +1,6 @@
+import { identityAlias } from 'branding/identity';
+import BrandMark from 'components/BrandMark';
+import { useIdentity } from 'context/identity';
 import { useEffect, useRef } from 'react';
 import './recovery.css';
 
@@ -72,6 +75,7 @@ export function ConnectionNotice({ visible, retrying, onRetry, onLeave }) {
 
 export default function SessionRecovery({ reason, retrying, onRetry, onLeave }) {
     const heading = useRef(null);
+    const { identity } = useIdentity();
     const invalid = reason === 'invalid';
     useEffect(() => {
         heading.current?.focus({ preventScroll: true });
@@ -80,9 +84,14 @@ export default function SessionRecovery({ reason, retrying, onRetry, onLeave }) 
         <main className="auth-recovery-page">
             <header className="auth-recovery-brand">
                 <span className="auth-recovery-monogram" aria-hidden="true">
-                    DM
+                    <BrandMark mark={identity.mark} size={18} />
                 </span>
-                <span>DMMarket</span>
+                <span className="auth-entry-brand-text">
+                    <span className="auth-entry-brand-code">{identity.code}</span>
+                    {identityAlias(identity) && (
+                        <span className="auth-entry-brand-name">{identityAlias(identity)}</span>
+                    )}
+                </span>
             </header>
             <section className="auth-recovery-card" aria-labelledby="auth-recovery-title">
                 <div className="auth-recovery-symbol">

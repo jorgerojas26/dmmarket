@@ -49,7 +49,7 @@ describe('App navigation', () => {
     it('renders nothing at /productos (route removed)', () => {
         renderAt('/productos');
         expect(screen.queryByText('PRODUCTOS_PAGE')).not.toBeInTheDocument();
-        expect(screen.getByText('SISTEMA DE REPORTES')).toBeInTheDocument();
+        expect(screen.getByText('Sistema de reportes')).toBeInTheDocument();
     });
 
     it('renders the configuracion page at /configuracion (gear icon route)', () => {
