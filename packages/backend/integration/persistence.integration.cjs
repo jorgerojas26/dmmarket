@@ -40,7 +40,7 @@ beforeEach(async () => {
     now: () => clock,
   });
   sessions = await createSessionService({ db: environment.db, mfa: environment.mfa, attempts, now: () => clock });
-  accounts = await createAccountService({ db: environment.db, sessions, now: () => clock });
+  accounts = await createAccountService({ db: environment.db, sessions, attempts, now: () => clock });
 });
 
 test("MySQL de Compose persiste todas las tablas propias en InnoDB/utf8_bin", async () => {
@@ -439,3 +439,17 @@ test.each([{ activity: true }, { recent: true }, { accessMutation: true }])(
     expect(executed).toBe(false);
   },
 );
+
+test("restablecer la contraseña libera la cuota de intentos de la cuenta", async () => {
+  const owner = await environment.seedUser({ permissions: ownerPermissions });
+  const target = await environment.seedUser();
+  const active = await login(owner);
+  for (let index = 0; index < 10; index += 1)
+    await expect(login({ username: target.username, password: `Incorrecta-${index}!` })).rejects.toMatchObject({
+      status: 401,
+    });
+  await expect(login(target)).rejects.toMatchObject({ status: 429 });
+  const reset = await accounts.resetCredentials(active.sid, target.id);
+  const entered = await login({ username: target.username, password: reset.temporaryPassword });
+  expect(entered.stage).toBe("password");
+});
