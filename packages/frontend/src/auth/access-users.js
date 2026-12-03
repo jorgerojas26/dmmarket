@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import useSWR from 'swr';
 import { fetcher } from 'swr-config';
+import { copyText } from 'utils/clipboard';
 import { Assignments } from './access-editor';
 import { permissionGroups } from './access-permissions';
 import { AccessDialog, LoadState, ManagementForm, Pagination, useDiscardChanges } from './access-ui';
@@ -289,14 +290,13 @@ function TemporaryCredential({ credential, onClose }) {
                 <button
                     type="button"
                     className="btn btn-outline-light"
-                    onClick={async () => {
-                        try {
-                            await navigator.clipboard.writeText(credential.temporaryPassword);
-                            setMessage('Contraseña copiada.');
-                        } catch {
-                            setMessage('No se pudo copiar. Muestra la contraseña y cópiala manualmente.');
-                        }
-                    }}
+                    onClick={async () =>
+                        setMessage(
+                            (await copyText(credential.temporaryPassword))
+                                ? 'Contraseña copiada.'
+                                : 'No se pudo copiar. Muestra la contraseña y cópiala manualmente.',
+                        )
+                    }
                 >
                     Copiar contraseña
                 </button>
