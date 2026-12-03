@@ -31,6 +31,13 @@ function denied(status = 401, code) {
   };
 }
 
+function deniedFailure(user, matches) {
+  if (!user) return "unknown-account";
+  if (!matches) return "password";
+  if (Number(user.enabled) !== 1) return "account-disabled";
+  return "credentials-changed";
+}
+
 function unwrap(result) {
   if (result.error) {
     const error = new Error(result.error.message);
@@ -243,7 +250,12 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
           user.password_hash === before.password_hash &&
           user.session_version === before.session_version;
         if (!valid) {
-          await event(connection, { targetId: user?.id || null, action: "auth.login_failed", outcome: "failure" });
+          await event(connection, {
+            targetId: user?.id || null,
+            action: "auth.login_failed",
+            outcome: "failure",
+            reason: normalized === null ? "username-invalid" : deniedFailure(user, matches),
+          });
           return denied();
         }
         if (
