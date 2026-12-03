@@ -51,6 +51,7 @@ export const auditActivities = [
         actions: {
             'preferences.updated': 'Preferencias del sistema actualizadas',
             'preferences.currency_changed': 'Moneda del negocio actualizada',
+            'identity.updated': 'Identidad del sistema actualizada',
             'rates.sync_requested': 'Consulta BCV solicitada',
             'rates.sync_completed': 'Consulta BCV finalizada',
             'rates.sync_failed': 'Consulta BCV fallida',

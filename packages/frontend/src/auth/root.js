@@ -1,4 +1,5 @@
 import { CurrencyRateProvider } from 'context/currency_rate';
+import { IdentityProvider } from 'context/identity';
 import { ReportSettingsProvider } from 'context/report_settings';
 import { ShowNoesProvider } from 'context/show_noe';
 import { SidebarProvider } from 'context/sidebar';
@@ -112,9 +113,11 @@ export default function AuthRoot() {
     return (
         <SWRConfig value={sessionConfig}>
             <BrowserRouter>
-                <AuthProvider>
-                    <Boundary />
-                </AuthProvider>
+                <IdentityProvider>
+                    <AuthProvider>
+                        <Boundary />
+                    </AuthProvider>
+                </IdentityProvider>
             </BrowserRouter>
         </SWRConfig>
     );

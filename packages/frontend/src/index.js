@@ -4,7 +4,9 @@ import './index.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import AuthRoot from './auth/root';
 import { installAuthTransport } from './auth/transport';
+import { loadIdentity } from './branding/identity';
 
+loadIdentity();
 installAuthTransport();
 ReactDOM.render(
     <React.StrictMode>

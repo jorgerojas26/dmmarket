@@ -43,6 +43,7 @@ let authRuntime = null;
 const { createAuthRuntime, validateAuthConfig, ensureAccessConfiguration } = require("./auth/runtime");
 const { trustLocalProxy, authErrorHandler } = require("./auth/http-security");
 const { createBusinessRouter } = require("./routes");
+const { readIdentity, DEFAULT_IDENTITY } = require("./identity");
 app.set("trust proxy", trustLocalProxy);
 app.get("/api/health", (_req, res) =>
   res
@@ -50,6 +51,15 @@ app.get("/api/health", (_req, res) =>
     .status(authRuntime ? 200 : 503)
     .json({ ok: Boolean(authRuntime), service: process.env.DMMARKET_SERVICE === "1" }),
 );
+app.get("/identity.json", async (_req, res) => {
+  let identity = DEFAULT_IDENTITY;
+  try {
+    identity = await readIdentity(require("./database"));
+  } catch (error) {
+    console.error(`No se pudo leer la identidad del sistema: ${error.message}`);
+  }
+  res.set("Cache-Control", "no-store").json(identity);
+});
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (!authRuntime) return res.status(503).json({ error: { message: "El servicio de acceso no está disponible." } });

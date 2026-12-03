@@ -1,3 +1,6 @@
+import { identityAlias } from 'branding/identity';
+import BrandMark from 'components/BrandMark';
+import { useIdentity } from 'context/identity';
 import './presentation.css';
 
 export function AuthIcon({ kind = 'shield' }) {
@@ -67,14 +70,20 @@ export default function AuthPresentation({
     onLogout,
     logoutError,
 }) {
+    const { identity } = useIdentity();
     return (
         <main className={`auth-entry${setup ? ' auth-entry-setup' : ''}`}>
             <header className="auth-entry-header">
                 <div className="auth-entry-brand">
                     <span className="auth-entry-monogram" aria-hidden="true">
-                        dm
+                        <BrandMark mark={identity.mark} size={18} />
                     </span>
-                    <span>DMMarket</span>
+                    <span className="auth-entry-brand-text">
+                        <span className="auth-entry-brand-code">{identity.code}</span>
+                        {identityAlias(identity) && (
+                            <span className="auth-entry-brand-name">{identityAlias(identity)}</span>
+                        )}
+                    </span>
                 </div>
                 {!setup && (
                     <span className="auth-entry-header-note">
