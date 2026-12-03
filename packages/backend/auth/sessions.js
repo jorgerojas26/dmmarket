@@ -234,8 +234,8 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
       const address = normalizeSource(source);
       const hash = sessionHash(sid);
       if (!hash) return unwrap(denied());
-      const normalized =
-        typeof username === "string" && /^[a-zA-Z0-9._-]{1,64}$/.test(username) ? username.toLowerCase() : null;
+      const trimmed = typeof username === "string" ? username.trim() : "";
+      const normalized = /^[a-zA-Z0-9._-]{1,64}$/.test(trimmed) ? trimmed.toLowerCase() : null;
       const before = normalized ? await db("dmmarket_auth_users").where("username", normalized).first() : null;
       const account = before ? userAccount(before.id) : loginAccount(normalized || "invalid");
       await attempts.check({ source: address, account, targetUserId: before?.id || null });

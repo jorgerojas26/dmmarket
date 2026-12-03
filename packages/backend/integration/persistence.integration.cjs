@@ -487,3 +487,21 @@ test("el fallo de acceso registra el motivo", async () => {
   await failed({ username: invalid, password: wrong });
   expect(await reasonOf({ target_user_id: null })).toBe("username-invalid");
 });
+
+test("el acceso tolera espacios sobrantes en el usuario y en la contraseña", async () => {
+  const user = await environment.seedUser();
+  expect((await login({ username: `  ${user.username} `, password: user.password })).stage).toBe("ready");
+  expect((await login({ username: user.username, password: ` ${user.password}\n` })).stage).toBe("ready");
+  const permanent = " Permanente integrada 2026! ";
+  const active = await login(user);
+  await sessions.changePassword(
+    active.sid,
+    { currentPassword: user.password, newPassword: permanent, newSid: sid() },
+    source,
+  );
+  expect((await login({ username: user.username, password: permanent.trim() })).stage).toBe("ready");
+  expect((await login({ username: user.username, password: permanent })).stage).toBe("ready");
+  await expect(login({ username: user.username, password: permanent.trim().slice(0, -1) })).rejects.toMatchObject({
+    status: 401,
+  });
+});
