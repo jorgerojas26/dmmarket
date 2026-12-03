@@ -1878,6 +1878,7 @@ label.access-user-mfa-label {
     position: relative;
     width: 42px;
     height: 24px;
+    pointer-events: none;
     border: 1px solid #3a424d;
     border-radius: 999px;
     background: #262d36;
@@ -1921,6 +1922,7 @@ label.access-user-mfa-label {
 
 .access-user-mfa-switch-label {
     min-width: 52px;
+    pointer-events: none;
     color: #c2cbd8;
     font-size: 12.5px;
 }

@@ -5,7 +5,11 @@ import { SWRConfig } from 'swr';
 import DesgloseView from './DesgloseView';
 
 jest.mock('auth/context', () => ({
-    useAuth: () => ({ session: { permissions: [{ capability: 'sales.read', scope: 'global' }] }, can: () => true }),
+    useAuth: () => ({
+        session: { permissions: [{ capability: 'sales.read', scope: 'global' }] },
+        has: () => true,
+        can: () => true,
+    }),
 }));
 
 it('consulta las facturas de desglose por ID descendente por defecto', async () => {

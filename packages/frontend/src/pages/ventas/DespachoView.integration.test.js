@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CurrencyRateProvider } from 'context/currency_rate';
+import { MemoryRouter } from 'react-router-dom';
 import { SWRConfig } from 'swr';
 import DespachoView from './DespachoView';
 
-jest.mock('auth/context', () => ({ useAuth: () => ({ can: () => true }) }));
+jest.mock('auth/context', () => ({ useAuth: () => ({ has: () => true, can: () => true }) }));
 
 const invoice = (id) => ({
     invoiceId: String(id).padStart(10, '0'),
@@ -31,7 +32,10 @@ it('selecciona todas las facturas aunque el total de la tabla haya quedado desac
         return {
             ok: true,
             json: async () => ({
-                data: pathname === '/api/invoices/selection' ? invoices : invoices.slice((page - 1) * limit, page * limit),
+                data:
+                    pathname === '/api/invoices/selection'
+                        ? invoices
+                        : invoices.slice((page - 1) * limit, page * limit),
                 pagination: { page, limit, total: invoices.length },
                 totals: { total: 0, utilidad: 0 },
             }),
@@ -40,11 +44,13 @@ it('selecciona todas las facturas aunque el total de la tabla haya quedado desac
 
     try {
         const { container } = render(
-            <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false }}>
-                <CurrencyRateProvider>
-                    <DespachoView dateRange={{ from: '2026-10-25', to: '2026-10-25' }} showNoe={false} isActive />
-                </CurrencyRateProvider>
-            </SWRConfig>,
+            <MemoryRouter>
+                <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, revalidateOnFocus: false }}>
+                    <CurrencyRateProvider>
+                        <DespachoView dateRange={{ from: '2026-10-25', to: '2026-10-25' }} showNoe={false} isActive />
+                    </CurrencyRateProvider>
+                </SWRConfig>
+            </MemoryRouter>,
         );
         userEvent.click(screen.getByLabelText('Ruta'));
         userEvent.click(await screen.findByText('Valle de la pascua (VP)'));
@@ -71,7 +77,14 @@ it('selecciona todas las facturas aunque el total de la tabla haya quedado desac
                 expect(checkbox).toBeChecked();
             });
         });
-        expect(requests.some(({ pathname, searchParams }) => pathname === '/api/invoices/selection' && searchParams.get('ruta') === 'VP' && !searchParams.has('all'))).toBe(true);
+        expect(
+            requests.some(
+                ({ pathname, searchParams }) =>
+                    pathname === '/api/invoices/selection' &&
+                    searchParams.get('ruta') === 'VP' &&
+                    !searchParams.has('all'),
+            ),
+        ).toBe(true);
         fireEvent.click(within(table).getAllByRole('checkbox')[0]);
         await waitFor(() => expect(screen.queryByRole('button', { name: /Ver selección/ })).not.toBeInTheDocument());
     } finally {
