@@ -1,6 +1,7 @@
 import Modal from 'components/Modal';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { copyText } from 'utils/clipboard';
 import { useAuth } from './context';
 import { AuthIcon, AuthStage } from './presentation';
 
@@ -365,14 +366,13 @@ function ManualMfaConfiguration({ uri }) {
                         type="button"
                         className="btn btn-outline-light"
                         aria-label="Copiar clave MFA"
-                        onClick={async () => {
-                            try {
-                                await navigator.clipboard.writeText(secret);
-                                setMessage('Clave copiada. Pégala en tu autenticador.');
-                            } catch {
-                                setMessage('No se pudo copiar. Pulsa Mostrar y cópiala manualmente.');
-                            }
-                        }}
+                        onClick={async () =>
+                            setMessage(
+                                (await copyText(secret))
+                                    ? 'Clave copiada. Pégala en tu autenticador.'
+                                    : 'No se pudo copiar. Pulsa Mostrar y cópiala manualmente.',
+                            )
+                        }
                     >
                         <AuthIcon kind="copy" />
                     </button>
