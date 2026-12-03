@@ -79,9 +79,32 @@ export const auditActivities = [
 ];
 
 const labels = new Map(auditActivities.flatMap((group) => Object.entries(group.actions)));
+const reasons = new Map(
+    Object.entries({
+        password: 'Contraseña incorrecta',
+        'account-disabled': 'Cuenta deshabilitada',
+        'credentials-changed': 'Las credenciales cambiaron durante la comprobación',
+        'unknown-account': 'La cuenta no existe',
+        'username-invalid': 'Usuario con formato no válido',
+        'temporary-credential': 'Contraseña temporal vencida',
+        account: 'Límite de intentos de la cuenta',
+        source: 'Límite de intentos del equipo',
+        logout: 'Cierre de sesión',
+        'idle-expiry': 'Sesión cerrada por inactividad',
+        'absolute-expiry': 'Sesión cerrada por el límite de doce horas',
+        'temporary-expiry': 'Contraseña temporal vencida',
+        'credentials-reset': 'Un administrador restableció la contraseña',
+        'account-status': 'Un administrador cambió el estado de la cuenta',
+        'server-local-initialization': 'Configuración inicial desde el servidor',
+    }),
+);
 
 export function auditActivity(action) {
     return labels.get(action) || 'Evento del sistema';
+}
+
+export function auditReason(value) {
+    return reasons.get(value) || value;
 }
 
 export function auditDate(timestamp, time = false) {

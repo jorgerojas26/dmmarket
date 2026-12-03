@@ -3,7 +3,7 @@ import useSWR from 'hooks/swr-wrapper';
 import { useEffect, useRef } from 'react';
 import { fetcher } from 'swr-config';
 import { LoadState } from './access-ui';
-import { auditActivity, auditDate } from './audit-events';
+import { auditActivity, auditDate, auditReason } from './audit-events';
 import './access.css';
 import './audit.css';
 
@@ -180,7 +180,9 @@ export default function AuditEvent({ eventId, context, onBack, onContinue }) {
                         <Changes event={event} />
                         <article className="access-card audit-block">
                             <h3>{reference ? 'Referencia de operación' : 'Motivo registrado'}</h3>
-                            <p className="audit-reason">{event.reason || 'Sin motivo registrado'}</p>
+                            <p className="audit-reason">
+                                {event.reason ? auditReason(event.reason) : 'Sin motivo registrado'}
+                            </p>
                         </article>
                         <nav className="audit-continue" aria-label="Continuar la consulta">
                             <h3>Continuar la consulta</h3>
