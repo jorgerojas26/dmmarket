@@ -453,3 +453,12 @@ test("restablecer la contraseña libera la cuota de intentos de la cuenta", asyn
   const entered = await login({ username: target.username, password: reset.temporaryPassword });
   expect(entered.stage).toBe("password");
 });
+
+test("una contraseña permanente no queda bloqueada por un vencimiento temporal viejo", async () => {
+  const user = await environment.seedUser();
+  await environment
+    .db("dmmarket_auth_users")
+    .where("id", user.id)
+    .update({ must_change_password: false, temporary_expires_ms: clock - 1000 });
+  expect((await login(user)).stage).toBe("ready");
+});

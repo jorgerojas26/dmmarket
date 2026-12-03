@@ -246,7 +246,11 @@ async function createSessionService({ db, statusDb = db, mfa, attempts, now = Da
           await event(connection, { targetId: user?.id || null, action: "auth.login_failed", outcome: "failure" });
           return denied();
         }
-        if (user.temporary_expires_ms !== null && current >= Number(user.temporary_expires_ms)) {
+        if (
+          Number(user.must_change_password) === 1 &&
+          user.temporary_expires_ms !== null &&
+          current >= Number(user.temporary_expires_ms)
+        ) {
           await event(connection, {
             targetId: user.id,
             action: "auth.login_failed",
