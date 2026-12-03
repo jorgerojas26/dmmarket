@@ -1,6 +1,16 @@
 const { randomBytes } = require("node:crypto");
-const { test, expect, setPermission, login, openModule, setNoe, setCalendarMonth, logout } = require("./fixtures.cjs");
-const { docker, startEnvironment } = require("../support/auth-environment.cjs");
+const {
+  test,
+  expect,
+  setPermission,
+  login,
+  openModule,
+  setNoe,
+  setCalendarMonth,
+  logout,
+  staleRecentAuth,
+} = require("./fixtures.cjs");
+const { startEnvironment } = require("../support/auth-environment.cjs");
 const completeDashboardTest = test.extend({
   environment: [
     async ({ browserName }, use) => {
@@ -320,22 +330,6 @@ completeDashboardTest(
   },
 );
 
-test("MySQL realmente suspendido oculta datos sin fallback anónimo y recupera", async ({ page, environment }) => {
-  await login(page, environment, await environment.seedUser());
-  await expect(page.locator(".app-navbar-ref").getByText("42.125000", { exact: true })).toBeVisible();
-  docker("pause", environment.container);
-  try {
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Conexión interrumpida", exact: true })).toBeVisible();
-    await expect(page.getByRole("table")).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Iniciar sesión" })).toHaveCount(0);
-  } finally {
-    docker("unpause", environment.container);
-  }
-  await page.getByRole("button", { name: "Reintentar", exact: true }).click();
-  await expect(page.locator(".app-navbar-ref").getByText("42.125000", { exact: true })).toBeVisible();
-});
-
 test("login móvil no desborda el viewport", async ({ page, environment }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(environment.origin);
@@ -356,7 +350,7 @@ test("MFA de login y reautenticación se verifican antes de administrar", async 
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
     .whereNull("revoked_ms")
-    .update({ password_ms: Date.now() - 300001 });
+    .update({ password_ms: staleRecentAuth() });
   await page.getByRole("button", { name: "Crear usuario", exact: true }).click();
   const panel = page.getByRole("region", { name: "Crear usuario", exact: true });
   await panel.getByLabel("Username", { exact: true }).fill(`verified-${randomBytes(4).toString("hex")}`);

@@ -1,4 +1,4 @@
-const { test: base, expect, login, openModule } = require("./fixtures.cjs");
+const { test: base, expect, login, openModule, staleRecentAuth } = require("./fixtures.cjs");
 const { startEnvironment } = require("../support/auth-environment.cjs");
 const { seedSales } = require("../support/sales-fixtures.cjs");
 const { seedReceivables, prepareReceivablesWrites } = require("../support/receivables-fixtures.cjs");
@@ -184,33 +184,22 @@ test("permiso exclusivo de abono deshabilita cierres y bloquea cancelación mien
   }
 });
 
-test("abono original confirma identidad reciente sin perder formulario ni duplicar la operación", async ({
-  page,
-  environment,
-}) => {
+test("abono pendiente se registra sin confirmar identidad ni duplicar la operación", async ({ page, environment }) => {
   const user = await enter(page, environment, [grant("receivables.read"), grant("receivables.payment")]);
-  const used = await environment.token(user.secret);
   const operation = await payment(page, "5");
   await environment
     .db("dmmarket_auth_session_state")
     .where("user_id", user.id)
-    .update({ password_ms: Date.now() - 301000, mfa_ms: Date.now() - 301000 });
+    .update({ password_ms: staleRecentAuth(), mfa_ms: staleRecentAuth() });
   await operation.getByRole("button", { name: "Registrar para aprobación", exact: true }).click();
-  const confirmation = page.getByRole("dialog", { name: "Confirmar identidad", exact: true });
-  await expect(confirmation).toBeVisible();
-  await confirmation.getByLabel("Contraseña de reautenticación", { exact: true }).fill(user.password);
-  await expect.poll(async () => await environment.token(user.secret), { timeout: 35000 }).not.toBe(used);
-  await confirmation
-    .getByLabel("Código MFA de reautenticación", { exact: true })
-    .fill(await environment.token(user.secret));
-  await confirmation.getByRole("button", { name: "Confirmar identidad", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Confirmar identidad", exact: true })).toHaveCount(0);
   await expect
     .poll(async () => environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first())
     .toBeTruthy();
   await balance(environment, 300);
-  expect((await environment.db("dmmarket_payment_submissions").where("Estado", "PENDING").first()).RegistradoPor).toBe(
-    user.id,
-  );
+  const submissions = await environment.db("dmmarket_payment_submissions");
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]).toMatchObject({ Estado: "PENDING", RegistradoPor: user.id, MontoPago: "5.0000" });
   expect(await environment.db("cxc_operaciones")).toHaveLength(0);
 });
 

@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { test, expect, login, openModule } = require("./fixtures.cjs");
+const { test, expect, login, openModule, staleRecentAuth } = require("./fixtures.cjs");
 const ownerPermissions = ["access.users", "access.roles", "access.links", "access.recover"].map((capability) => ({
   capability,
   scope: "global",
@@ -36,7 +36,7 @@ test("operaciones sensibles de cuentas sin MFA confirman solo la contraseña", a
     .db("dmmarket_auth_session_state")
     .where("user_id", owner.id)
     .whereNull("revoked_ms")
-    .update({ password_ms: Date.now() - 300001 });
+    .update({ password_ms: staleRecentAuth() });
   await page.locator(".clients-sidebar").getByRole("button", { name: "Roles", exact: true }).click();
   await page.getByRole("button", { name: "Crear rol", exact: true }).click();
   await page.getByLabel("Nombre del rol", { exact: true }).fill(`Rol-${randomUUID().slice(0, 8)}`);
