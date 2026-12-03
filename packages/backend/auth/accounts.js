@@ -52,7 +52,7 @@ async function temporaryCredential(now) {
   return { temporaryPassword, passwordHash: await hashPassword(temporaryPassword), expiresAtMs: now + TEMPORARY_MS };
 }
 
-async function createAccountService({ db, sessions, attempts, now = Date.now }) {
+async function createAccountService({ db, sessions, attempts = null, now = Date.now }) {
   await assertAuthSchema(db);
 
   function time() {
@@ -107,6 +107,7 @@ async function createAccountService({ db, sessions, attempts, now = Date.now }) 
         ...(resetMfa ? { mfa_secret: null, mfa_last_step: null } : {}),
       });
     await invalidateUser(connection, user.id, time(), "credentials-reset");
+    if (attempts) await attempts.resetLockout(user.id, connection);
     if (!local) await assertAdministratorRemains(connection);
     await audit(
       connection,
