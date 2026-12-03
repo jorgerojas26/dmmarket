@@ -18,6 +18,7 @@ test("el detalle obtiene una cuenta por ID sin exponer credenciales ni depender 
     "display_name",
     "enabled",
     "id",
+    "locked_until_ms",
     "mfa_enabled",
     "mfa_required",
     "must_change_password",

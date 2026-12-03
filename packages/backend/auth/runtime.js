@@ -86,7 +86,7 @@ async function createAuthRuntime({ db, env = process.env }) {
   const store = createSessionStore(connection);
   try {
     const sessions = await createSessionService({ db, statusDb, mfa, attempts });
-    const accounts = await createAccountService({ db, sessions });
+    const accounts = await createAccountService({ db, sessions, attempts });
     const administration = await createAccessAdministration({ db, sessions });
     await store.onReady();
     const options = sessionOptions({ store, secret: env.AUTH_SESSION_SECRET, security });
@@ -110,7 +110,7 @@ async function createAuthRuntime({ db, env = process.env }) {
     router.use(express.json({ limit: "8kb", strict: true }));
     router.use(session(options));
     router.use(reportCache.invalidate);
-    router.use("/auth", createAuthRouter({ sessions, accounts, administration, security }));
+    router.use("/auth", createAuthRouter({ sessions, accounts, administration, security, attempts }));
     router.use(authErrorHandler);
     let maintenance = null;
     const timer = setInterval(() => {

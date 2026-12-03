@@ -25,9 +25,9 @@ function sessionView(context) {
   };
 }
 
-function createAuthRouter({ sessions, accounts, administration, security }) {
+function createAuthRouter({ sessions, accounts, administration, security, attempts }) {
   const router = express.Router();
-  const directory = createAccessDirectory(sessions);
+  const directory = createAccessDirectory(sessions, attempts);
   const handler = (work) => (req, res, next) =>
     Promise.resolve()
       .then(() => work(req, res))
@@ -329,6 +329,10 @@ function createAuthRouter({ sessions, accounts, administration, security }) {
   router.post(
     "/users/:id/mfa/reset",
     handler(async (req, res) => res.json(await accounts.resetMfa(req.sessionID, req.params.id))),
+  );
+  router.post(
+    "/users/:id/lockout/reset",
+    handler(async (req, res) => res.json(await accounts.resetLockout(req.sessionID, req.params.id))),
   );
   return router;
 }

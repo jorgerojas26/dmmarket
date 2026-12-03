@@ -258,6 +258,23 @@
     background: #d4717a;
 }
 
+.access-status.is-locked {
+    border-color: #4a3f2a;
+    background: #2a2620;
+    color: #e2bd82;
+}
+
+.access-status.is-locked::before {
+    background: #e2bd82;
+}
+
+.access-statuses {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
 .access-muted {
     color: #a3adbb;
     font-size: 13px;

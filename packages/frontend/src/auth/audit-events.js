@@ -42,6 +42,7 @@ export const auditActivities = [
             'auth.commercial_profile_changed': 'Perfil comercial actualizado',
             'auth.user_mfa_policy_changed': 'Exigencia de MFA de la cuenta actualizada',
             'auth.user_mfa_reset': 'Autenticador MFA restablecido',
+            'auth.user_lockout_reset': 'Bloqueo de inicio de sesión restablecido',
             'auth.commercial_identity_migrated': 'Identidades comerciales migradas',
         },
     },

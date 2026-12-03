@@ -27,6 +27,14 @@ function requestSource(req) {
   return normalizeSource(req.ip);
 }
 
+function userAccount(userId) {
+  return `user:${userId}`;
+}
+
+function loginAccount(username) {
+  return `login:${username}`;
+}
+
 function createAttemptLimiter({
   db,
   secret,
@@ -155,6 +163,32 @@ function createAttemptLimiter({
       ]);
       return Number(result.affectedRows);
     },
+    async lockouts(ids, connection = db) {
+      if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => !/^[a-zA-Z0-9-]{1,36}$/.test(id)))
+        throw new TypeError("Los identificadores de cuenta no son válidos.");
+      const buckets = new Map(ids.map((id) => [bucketKey("account", userAccount(id)), id]));
+      if (!buckets.size) return new Map();
+      const current = time();
+      const rows = await connection("dmmarket_auth_attempts")
+        .whereIn("bucket_key", [...buckets.keys()])
+        .select("bucket_key", "started_ms", "hits");
+      const locked = new Map();
+      for (const row of rows) {
+        const until = Number(row.started_ms) + ATTEMPT_WINDOW_MS;
+        if (Number(row.hits) >= accountLimit && Number.isSafeInteger(until) && until > current)
+          locked.set(buckets.get(row.bucket_key), until);
+      }
+      return locked;
+    },
+    async resetLockout(userId, connection = db) {
+      if (typeof userId !== "string" || !/^[a-zA-Z0-9-]{1,36}$/.test(userId))
+        throw new TypeError("El identificador de cuenta no es válido.");
+      return Number(
+        await connection("dmmarket_auth_attempts")
+          .where("bucket_key", bucketKey("account", userAccount(userId)))
+          .delete(),
+      );
+    },
   });
 }
 
@@ -162,6 +196,8 @@ module.exports = {
   createAttemptLimiter,
   normalizeSource,
   requestSource,
+  userAccount,
+  loginAccount,
   ATTEMPT_WINDOW_MS,
   ACCOUNT_ATTEMPTS,
   SOURCE_ATTEMPTS,

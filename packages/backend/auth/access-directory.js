@@ -20,7 +20,7 @@ function forbidden() {
 
 const directoryCapabilities = ["access.users.read", "access.roles.read", "access.profile.read", "access.recovery.read"];
 
-function createAccessDirectory(sessions) {
+function createAccessDirectory(sessions, attempts) {
   return {
     user(sid, id) {
       if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) invalid();
@@ -41,7 +41,13 @@ function createAccessDirectory(sessions) {
           .first();
         if (!user) throw Object.assign(new Error("La cuenta no está disponible."), { status: 404 });
         const { mfa_secret: secret, ...account } = user;
-        return { ...account, mfa_required: Number(account.mfa_required) === 1, mfa_enabled: Boolean(secret) };
+        const locked = await attempts.lockouts([user.id], transaction);
+        return {
+          ...account,
+          mfa_required: Number(account.mfa_required) === 1,
+          mfa_enabled: Boolean(secret),
+          locked_until_ms: locked.get(user.id) ?? null,
+        };
       });
     },
     users(sid, query) {
@@ -62,6 +68,11 @@ function createAccessDirectory(sessions) {
           .orderBy("username")
           .limit(100)
           .offset((page - 1) * 100);
+        const locked = await attempts.lockouts(
+          rows.map((user) => user.id),
+          transaction,
+        );
+        for (const user of rows) user.locked_until_ms = locked.get(user.id) ?? null;
         if (access.hasGlobal("access.roles.read")) {
           const roles = rows.length
             ? await transaction("dmmarket_auth_user_roles as ur")

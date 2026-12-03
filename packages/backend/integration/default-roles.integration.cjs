@@ -258,6 +258,7 @@ test("recuperación de una cuenta existente no concede permisos de negocio adici
       "access.profile.update",
       "access.recovery.read",
       "access.recovery.execute",
+      "access.recovery.unlock",
       "settings.rates.read",
     ]
       .sort()
