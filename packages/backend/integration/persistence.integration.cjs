@@ -462,3 +462,28 @@ test("una contraseña permanente no queda bloqueada por un vencimiento temporal 
     .update({ must_change_password: false, temporary_expires_ms: clock - 1000 });
   expect((await login(user)).stage).toBe("ready");
 });
+
+test("el fallo de acceso registra el motivo", async () => {
+  const user = await environment.seedUser();
+  const reasonOf = async (where) => {
+    const query = environment.db("dmmarket_auth_events").where({ action: "auth.login_failed" });
+    for (const [column, value] of Object.entries(where)) query.where(column, value);
+    return (await query.orderBy("occurred_ms", "desc").first())?.reason;
+  };
+  const failed = async (credentials) => {
+    clock += 1;
+    await expect(login(credentials)).rejects.toMatchObject({ status: 401 });
+  };
+  await failed({ username: user.username, password: "Incorrecta!" });
+  expect(await reasonOf({ target_user_id: user.id })).toBe("password");
+  await environment.db("dmmarket_auth_users").where("id", user.id).update({ enabled: false });
+  await failed(user);
+  expect(await reasonOf({ target_user_id: user.id })).toBe("account-disabled");
+  const unknown = "inexistente-2026";
+  const invalid = "usuario con espacios";
+  const wrong = `Equivocada-${randomUUID().slice(0, 8)}`;
+  await failed({ username: unknown, password: wrong });
+  expect(await reasonOf({ target_user_id: null })).toBe("unknown-account");
+  await failed({ username: invalid, password: wrong });
+  expect(await reasonOf({ target_user_id: null })).toBe("username-invalid");
+});
