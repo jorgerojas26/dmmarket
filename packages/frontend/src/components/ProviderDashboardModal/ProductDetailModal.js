@@ -1,5 +1,6 @@
 import { fetchProviderExport } from 'api/providers';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import InvoiceDetailModal from 'components/InvoiceDetailModal';
 import Modal from 'components/Modal';
 import Table from 'components/Table';
@@ -7,15 +8,11 @@ import { CurrencyRateContext } from 'context/currency_rate';
 import usePrivateState from 'hooks/usePrivateState';
 import { useProviderClients, useProviderSales, useProviderSellers } from 'hooks/useProviders';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { Alert, Button } from 'react-bootstrap';
 import { useSWRConfig } from 'swr';
 import { formatCurrency as formatCurrencyValue, formatMoney } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
-
-pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : pdfMake.vfs;
 
 const formatCurrency = (value) => (value == null ? 'No disponible' : formatCurrencyValue(value));
 
@@ -235,53 +232,50 @@ const ProductDetailModal = ({ show, onClose, product, provider, dateRange, showN
                 return String(value ?? '');
             };
             const seller = type === 'documentos' ? selectedClient : selectedSeller;
-            pdfMake
-                .createPdf({
-                    content: [
-                        { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                        { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                        { text: `Proveedor: ${provider.Empresa}`, style: 'subtitle' },
-                        { text: `Producto: ${product.producto}`, style: 'subtitle' },
-                        { text: table.title, style: 'subtitle' },
-                        ...(type !== 'vendedores' && seller
-                            ? [{ text: `Vendedor: ${seller.vendedor}`, style: 'subtitle' }]
-                            : []),
-                        {
-                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')} · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
-                            style: 'subtitle',
-                        },
-                        ...(table.query.search ? [{ text: `Búsqueda: ${table.query.search}`, style: 'subtitle' }] : []),
-                        {
-                            margin: [0, 12, 0, 0],
-                            fontSize: 8,
-                            table: {
-                                headerRows: 1,
-                                widths: columns.map((_, index) => (index === 0 ? '*' : 'auto')),
-                                body: [
-                                    columns.map((column) => ({ text: column.Header, bold: true })),
-                                    ...rows.map((row) =>
-                                        columns.map((column) => formatValue(column.accessor, row[column.accessor])),
-                                    ),
-                                    columns.map((column) => ({
-                                        text:
-                                            result.totals?.[column.accessor] != null
-                                                ? formatValue(column.accessor, result.totals[column.accessor])
-                                                : '',
-                                        bold: true,
-                                    })),
-                                ],
-                            },
-                        },
-                    ],
-                    styles: {
-                        header: { alignment: 'center', fontSize: 10, bold: true },
-                        subtitle: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 0] },
+            reportPdf({
+                content: [
+                    ...reportHeader(),
+                    { text: `Proveedor: ${provider.Empresa}`, style: 'subtitle' },
+                    { text: `Producto: ${product.producto}`, style: 'subtitle' },
+                    { text: table.title, style: 'subtitle' },
+                    ...(type !== 'vendedores' && seller
+                        ? [{ text: `Vendedor: ${seller.vendedor}`, style: 'subtitle' }]
+                        : []),
+                    {
+                        text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')} · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
+                        style: 'subtitle',
                     },
-                    pageMargins: 40,
-                    pageSize: 'LETTER',
-                    pageOrientation: config?.orientation || 'portrait',
-                })
-                .open();
+                    ...(table.query.search ? [{ text: `Búsqueda: ${table.query.search}`, style: 'subtitle' }] : []),
+                    {
+                        margin: [0, 12, 0, 0],
+                        fontSize: 8,
+                        table: {
+                            headerRows: 1,
+                            widths: columns.map((_, index) => (index === 0 ? '*' : 'auto')),
+                            body: [
+                                columns.map((column) => ({ text: column.Header, bold: true })),
+                                ...rows.map((row) =>
+                                    columns.map((column) => formatValue(column.accessor, row[column.accessor])),
+                                ),
+                                columns.map((column) => ({
+                                    text:
+                                        result.totals?.[column.accessor] != null
+                                            ? formatValue(column.accessor, result.totals[column.accessor])
+                                            : '',
+                                    bold: true,
+                                })),
+                            ],
+                        },
+                    },
+                ],
+                styles: {
+                    header: { alignment: 'center', fontSize: 10, bold: true },
+                    subtitle: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 0] },
+                },
+                pageMargins: 40,
+                pageSize: 'LETTER',
+                pageOrientation: config?.orientation || 'portrait',
+            }).open();
         } catch {
             setPrintError('No se pudo generar la impresión. Intenta nuevamente.');
         }

@@ -15,7 +15,15 @@ export const MARKS = [
     { id: 'hexagon', label: 'Hexágono' },
 ];
 
-export const DEFAULT_IDENTITY = { code: 'DM', name: 'Sistema de reportes', accent: 'blue', mark: 'circle' };
+export const DEFAULT_IDENTITY = {
+    code: 'DM',
+    name: 'Sistema de reportes',
+    accent: 'blue',
+    mark: 'circle',
+    legalName: 'ALIMENTOS DM MARKET, C.A.',
+    taxId: 'J-41270446-0',
+    address: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO ZONA POSTAL 2320.',
+};
 
 const listeners = new Set();
 let current = DEFAULT_IDENTITY;
@@ -32,10 +40,19 @@ export function validIdentity(value) {
         typeof value.name !== 'string' ||
         !value.name.trim() ||
         !ACCENTS.some((accent) => accent.id === value.accent) ||
-        !MARKS.some((mark) => mark.id === value.mark)
+        !MARKS.some((mark) => mark.id === value.mark) ||
+        [value.legalName, value.taxId, value.address].some((field) => typeof field !== 'string')
     )
         return null;
-    return { code: value.code, name: value.name, accent: value.accent, mark: value.mark };
+    return {
+        code: value.code,
+        name: value.name,
+        accent: value.accent,
+        mark: value.mark,
+        legalName: value.legalName,
+        taxId: value.taxId,
+        address: value.address,
+    };
 }
 
 export const currentIdentity = () => current;

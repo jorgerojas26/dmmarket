@@ -1,3 +1,4 @@
+import { reportHeader } from 'branding/report';
 import { DateTime } from 'luxon';
 
 import { formatWeight as formatPeso } from 'utils/format';
@@ -34,12 +35,7 @@ const pdfschema = (productList, { quantityTotal, totalSummary, pesoTotal, curren
 
     return {
         content: [
-            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-            {
-                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                style: 'header',
-            },
-            { text: 'R.I.F.: J-41270446-0', style: 'header' },
+            ...reportHeader(),
             { text: DateTime.local().toFormat('dd/MM/yyyy'), style: 'header' },
             {
                 style: 'table',
@@ -53,7 +49,10 @@ const pdfschema = (productList, { quantityTotal, totalSummary, pesoTotal, curren
                             if (col.accessor === 'peso') return { text: formatPeso(pesoTotal), bold: true };
                             if (col.accessor === 'total')
                                 return {
-                                    text: totalSummary == null ? 'No disponible' : `${currency} ${Number(totalSummary).toFixed(2)}`,
+                                    text:
+                                        totalSummary == null
+                                            ? 'No disponible'
+                                            : `${currency} ${Number(totalSummary).toFixed(2)}`,
                                     bold: true,
                                 };
                             if (col.accessor === 'utilidad') {

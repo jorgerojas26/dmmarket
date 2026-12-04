@@ -1,17 +1,14 @@
 import { ResponsiveBar } from '@nivo/bar';
+import { reportHeader, reportPdf } from 'branding/report';
 import ChartTooltip from 'components/ChartTooltip';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
 import Popover from 'react-bootstrap/Popover';
 import { formatMoney as convertMoney, formatNumber, getReportCurrency, formatCurrency as money } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
 import PanelHelpTitle from './PanelHelpTitle';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const formatMoney = (value, currency, rate) => (value == null ? 'No disponible' : convertMoney(value, currency, rate));
 const formatCurrency = (value) => (value == null ? 'No disponible' : money(value));
@@ -217,7 +214,7 @@ const buildNewProductsPdf = (products, cfg, config, rate, rangeLabel) => {
             : formatMoney(totals[accessor], currency, rate);
     return {
         content: [
-            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
+            ...reportHeader(),
             { text: `Productos nuevos — ${cfg.pdfTitle}`, style: 'header' },
             { text: rangeLabel, style: 'header' },
             {
@@ -258,9 +255,8 @@ const NewProductsTable = ({ products, cfg, table, loading, compact = false }) =>
             try {
                 const allProducts = await table.fetchAll(config?.search);
                 const sorted = sortRows(allProducts, config?.sortBy);
-                pdfMake
-                    .createPdf(buildNewProductsPdf(sorted, cfg, config, currencyRate?.Cambio, table.rangeLabel))
-                    .open();
+                const docDef = buildNewProductsPdf(sorted, cfg, config, currencyRate?.Cambio, table.rangeLabel);
+                reportPdf(docDef).open();
             } catch (error) {
                 console.error('No se pudo imprimir productos nuevos:', error);
             }
@@ -403,10 +399,7 @@ const buildParetoPdf = (products, filterLabel, cfg, config = {}, rate) => {
 
     return {
         content: [
-            {
-                text: 'ALIMENTOS DM MARKET, C.A.',
-                style: 'header',
-            },
+            ...reportHeader(),
             {
                 text: cfg.pdfTitle,
                 style: 'subheader',
@@ -612,7 +605,7 @@ const ParetoChart = ({
                     config,
                     currencyRate?.Cambio,
                 );
-                pdfMake.createPdf(docDef).open();
+                reportPdf(docDef).open();
             } catch (error) {
                 if (error.name !== 'AbortError') setPrintError('No se pudo imprimir el análisis autorizado.');
             }

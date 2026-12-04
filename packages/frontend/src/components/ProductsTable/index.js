@@ -1,7 +1,6 @@
 import { useAuth } from 'auth/context';
+import { reportPdf } from 'branding/report';
 import Table from 'components/Table';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { Card } from 'react-bootstrap';
 import {
@@ -15,8 +14,6 @@ import {
 import { sortRows } from 'utils/sortRows';
 import { CurrencyRateContext } from '../../context/currency_rate';
 import pdf from './pdf';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 // Spanish-aware alphabetical sort: handles accents, ñ and case
 // (react-table's default alphanumeric compares raw UTF-16 code units).
@@ -152,7 +149,7 @@ const ProductsTable = ({ data: products, totalSummary: invoicesTotalSummary, pri
                     { quantityTotal, totalSummary, pesoTotal, currency, utilidadTotal: utilidadTotalPdf },
                     { ...config, columns },
                 );
-                pdfMake.createPdf(pdfData).open();
+                reportPdf(pdfData).open();
             } catch (error) {
                 if (error.name !== 'AbortError') setPrintError('No se pudo imprimir la selección autorizada.');
             }

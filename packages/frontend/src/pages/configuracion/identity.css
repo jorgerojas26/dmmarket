@@ -77,3 +77,39 @@
     height: 16px;
     border-radius: 50%;
 }
+
+.identity-printed {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 10px;
+    min-width: 300px;
+}
+
+.identity-printed label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    color: #9aa2ad;
+    font-size: 11px;
+}
+
+.identity-printed input {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #2d3138;
+    border-radius: 8px;
+    background: #16181c;
+    color: #e4e6ea;
+    font-size: 13px;
+}
+
+.identity-printed input:disabled {
+    opacity: 0.6;
+}
+
+.identity-printed input:focus-visible {
+    outline: 2px solid var(--brand-accent, #3b82f6);
+    outline-offset: 1px;
+}

@@ -1,6 +1,7 @@
 import { fetchInvoiceDetail } from 'api/invoice';
 import { fetchInvoiceExport, fetchSalesExport } from 'api/sales';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import ClientSearch from 'components/ClientSearch';
 import DateRangePicker from 'components/DateRangePicker';
 import FacturaDetailModal from 'components/FacturaDetailModal';
@@ -17,14 +18,10 @@ import EmployeeSearch from 'employees/Search/EmployeeSearch';
 import useMediaQuery from 'hooks/useMediaQuery';
 import { useFacturas, useProductos } from 'hooks/useSales';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { formatCurrency, formatMoney, formatWeight as formatPeso, sumWeights } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const PAGE_SIZE = 50;
 
@@ -438,50 +435,48 @@ const DesgloseView = ({ isActive }) => {
                     .filter(Boolean)
                     .join(' | ');
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'Desglose de Ventas — Facturas', style: 'subheader' },
-                            { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: selected.map((col) => col.width),
-                                    body: allColumnsSelected
-                                        ? [
-                                              ...body,
-                                              [
-                                                  { text: '', colSpan: 4, border: [false, true, false, false] },
-                                                  {},
-                                                  {},
-                                                  {},
-                                                  {
-                                                      text: `Total: ${formatMoney(total, currency, rate)}`,
-                                                      style: 'total',
-                                                      colSpan: 3,
-                                                  },
-                                                  {},
-                                                  {},
-                                              ],
-                                          ]
-                                        : body,
-                                },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: 'Desglose de Ventas — Facturas', style: 'subheader' },
+                        { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table: {
+                                widths: selected.map((col) => col.width),
+                                body: allColumnsSelected
+                                    ? [
+                                          ...body,
+                                          [
+                                              { text: '', colSpan: 4, border: [false, true, false, false] },
+                                              {},
+                                              {},
+                                              {},
+                                              {
+                                                  text: `Total: ${formatMoney(total, currency, rate)}`,
+                                                  style: 'total',
+                                                  colSpan: 3,
+                                              },
+                                              {},
+                                              {},
+                                          ],
+                                      ]
+                                    : body,
                             },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10, bold: true },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
-                            th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
-                            total: { bold: true, fontSize: 8 },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
                         },
-                        pageMargins: 30,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10, bold: true },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
+                        th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
+                        total: { bold: true, fontSize: 8 },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 30,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setReportError('No se pudieron imprimir las facturas autorizadas.');
             }
@@ -579,45 +574,43 @@ const DesgloseView = ({ isActive }) => {
                     .filter(Boolean)
                     .join(' | ');
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'Desglose de Ventas — Productos', style: 'subheader' },
-                            { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: selected.map((col) => col.width),
-                                    body: allColumnsSelected
-                                        ? [
-                                              ...body,
-                                              [
-                                                  { text: 'Total', style: 'total' },
-                                                  '',
-                                                  { text: formatPeso(totalPeso), style: 'total' },
-                                                  { text: formatMoney(totalBruto, currency, rate), style: 'total' },
-                                                  { text: formatMoney(totalUtilidad, currency, rate), style: 'total' },
-                                                  '',
-                                              ],
-                                          ]
-                                        : body,
-                                },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: 'Desglose de Ventas — Productos', style: 'subheader' },
+                        { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table: {
+                                widths: selected.map((col) => col.width),
+                                body: allColumnsSelected
+                                    ? [
+                                          ...body,
+                                          [
+                                              { text: 'Total', style: 'total' },
+                                              '',
+                                              { text: formatPeso(totalPeso), style: 'total' },
+                                              { text: formatMoney(totalBruto, currency, rate), style: 'total' },
+                                              { text: formatMoney(totalUtilidad, currency, rate), style: 'total' },
+                                              '',
+                                          ],
+                                      ]
+                                    : body,
                             },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10, bold: true },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
-                            th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
-                            total: { bold: true, fontSize: 8 },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
                         },
-                        pageMargins: 30,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10, bold: true },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
+                        th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
+                        total: { bold: true, fontSize: 8 },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 30,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setReportError('No se pudieron imprimir los productos autorizados.');
             }
@@ -651,56 +644,47 @@ const DesgloseView = ({ isActive }) => {
                     ...(financial ? [formatCurrency(p.utilidad)] : []),
                 ]);
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            {
-                                text: factura.fecha ? DateTime.fromISO(factura.fecha).toFormat('dd/MM/yyyy') : '',
-                                style: 'header',
-                            },
-                            { text: `Factura: ${factura.invoiceId}`, style: 'subheader' },
-                            { text: `Cliente: ${factura.cliente || ''}`, style: 'subheader', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: ['*', 'auto', 'auto', 'auto', ...(financial ? ['auto'] : [])],
-                                    body: [
-                                        [
-                                            'Descripción',
-                                            'Cantidad',
-                                            'Precio',
-                                            'Subtotal',
-                                            ...(financial ? ['Utilidad'] : []),
-                                        ],
-                                        ...rows,
-                                        [
-                                            '',
-                                            '',
-                                            { text: 'Total', bold: true },
-                                            { text: formatCurrency(detail.total || factura.monto || 0), bold: true },
-                                            ...(financial
-                                                ? [{ text: formatCurrency(detail.utilidad), bold: true }]
-                                                : []),
-                                        ],
-                                    ],
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        {
+                            text: factura.fecha ? DateTime.fromISO(factura.fecha).toFormat('dd/MM/yyyy') : '',
+                            style: 'header',
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                    })
-                    .open();
+                        { text: `Factura: ${factura.invoiceId}`, style: 'subheader' },
+                        { text: `Cliente: ${factura.cliente || ''}`, style: 'subheader', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table: {
+                                widths: ['*', 'auto', 'auto', 'auto', ...(financial ? ['auto'] : [])],
+                                body: [
+                                    [
+                                        'Descripción',
+                                        'Cantidad',
+                                        'Precio',
+                                        'Subtotal',
+                                        ...(financial ? ['Utilidad'] : []),
+                                    ],
+                                    ...rows,
+                                    [
+                                        '',
+                                        '',
+                                        { text: 'Total', bold: true },
+                                        { text: formatCurrency(detail.total || factura.monto || 0), bold: true },
+                                        ...(financial ? [{ text: formatCurrency(detail.utilidad), bold: true }] : []),
+                                    ],
+                                ],
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setReportError('No se pudo imprimir la factura autorizada.');
             }

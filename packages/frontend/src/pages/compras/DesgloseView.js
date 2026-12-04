@@ -1,23 +1,20 @@
 import { fetchPurchaseExport } from 'api/purchases';
 import { useAuth } from 'auth/context';
-import invoiceColumns from 'components/PurchasesReportTable/columns';
+import { reportHeader, reportPdf } from 'branding/report';
 import DateRangePicker from 'components/DateRangePicker';
 import GroupSearch from 'components/GroupSearch';
 import ProveedorSearch from 'components/ProveedorSearch';
 import PurchasesReportTable from 'components/PurchasesReportTable';
+import invoiceColumns from 'components/PurchasesReportTable/columns';
 import productosColumns from 'components/PurchasesReportTable/productosColumns';
 import { CurrencyRateContext } from 'context/currency_rate';
 import useMediaQuery from 'hooks/useMediaQuery';
 import { usePurchasesInvoices, usePurchasesProducts } from 'hooks/usePurchases';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { formatMoney as money } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const PAGE_SIZE = 50;
 const formatMoney = (value, currency, rate) => (value == null ? 'No disponible' : money(value, currency, rate));
@@ -302,48 +299,46 @@ const DesgloseView = ({ isActive = true }) => {
                     .filter(Boolean)
                     .join(' | ');
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'Desglose de Compras — Facturas', style: 'subheader' },
-                            { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: selected.map((col) => col.width),
-                                    body: allColumnsSelected
-                                        ? [
-                                              ...body,
-                                              [
-                                                  { text: '', colSpan: 3, border: [false, true, false, false] },
-                                                  {},
-                                                  {},
-                                                  {
-                                                      text: `Total: ${formatMoney(total, currency, rate)}`,
-                                                      style: 'total',
-                                                      colSpan: 2,
-                                                  },
-                                                  {},
-                                              ],
-                                          ]
-                                        : body,
-                                },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: 'Desglose de Compras — Facturas', style: 'subheader' },
+                        { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table: {
+                                widths: selected.map((col) => col.width),
+                                body: allColumnsSelected
+                                    ? [
+                                          ...body,
+                                          [
+                                              { text: '', colSpan: 3, border: [false, true, false, false] },
+                                              {},
+                                              {},
+                                              {
+                                                  text: `Total: ${formatMoney(total, currency, rate)}`,
+                                                  style: 'total',
+                                                  colSpan: 2,
+                                              },
+                                              {},
+                                          ],
+                                      ]
+                                    : body,
                             },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10, bold: true },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
-                            th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
-                            total: { bold: true, fontSize: 8 },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
                         },
-                        pageMargins: 30,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10, bold: true },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
+                        th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
+                        total: { bold: true, fontSize: 8 },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 30,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setPrintError('No se pudieron imprimir las facturas autorizadas.');
             }
@@ -435,51 +430,49 @@ const DesgloseView = ({ isActive = true }) => {
                     .filter(Boolean)
                     .join(' | ');
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'Desglose de Compras — Productos', style: 'subheader' },
-                            { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: selected.map((col) => col.width),
-                                    body: allColumnsSelected
-                                        ? [
-                                              ...body,
-                                              [
-                                                  { text: 'Total', style: 'total' },
-                                                  {
-                                                      text:
-                                                          totalUnidades == null
-                                                              ? 'No disponible'
-                                                              : Number(totalUnidades).toLocaleString(undefined, {
-                                                                    maximumFractionDigits: 3,
-                                                                }),
-                                                      style: 'total',
-                                                  },
-                                                  { text: formatMoney(totalMonto, currency, rate), style: 'total' },
-                                                  '',
-                                              ],
-                                          ]
-                                        : body,
-                                },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: 'Desglose de Compras — Productos', style: 'subheader' },
+                        { text: filterLabel || 'Sin filtros', style: 'filterLabel', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table: {
+                                widths: selected.map((col) => col.width),
+                                body: allColumnsSelected
+                                    ? [
+                                          ...body,
+                                          [
+                                              { text: 'Total', style: 'total' },
+                                              {
+                                                  text:
+                                                      totalUnidades == null
+                                                          ? 'No disponible'
+                                                          : Number(totalUnidades).toLocaleString(undefined, {
+                                                                maximumFractionDigits: 3,
+                                                            }),
+                                                  style: 'total',
+                                              },
+                                              { text: formatMoney(totalMonto, currency, rate), style: 'total' },
+                                              '',
+                                          ],
+                                      ]
+                                    : body,
                             },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10, bold: true },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
-                            th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
-                            total: { bold: true, fontSize: 8 },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
                         },
-                        pageMargins: 30,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10, bold: true },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        filterLabel: { alignment: 'center', fontSize: 8, italics: true, color: '#666' },
+                        th: { bold: true, fontSize: 8, fillColor: '#f3f4f6' },
+                        total: { bold: true, fontSize: 8 },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 30,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setPrintError('No se pudieron imprimir los productos autorizados.');
             }
