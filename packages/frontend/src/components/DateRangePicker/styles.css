@@ -23,14 +23,14 @@
 }
 
 .date-range-trigger:hover {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.15);
 }
 
 .date-range-trigger:focus {
     outline: none;
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .date-range-label {
@@ -104,8 +104,8 @@
 }
 
 .date-range-picker-wrapper .rdrDateDisplayItemActive {
-    background: #0d6efd;
-    border-color: #0d6efd;
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrDateDisplayItemActive input {
@@ -134,12 +134,12 @@
 }
 
 .date-range-picker-wrapper .rdrDayToday .rdrDayNumber span {
-    color: #0d6efd;
+    color: var(--brand-accent);
     font-weight: 700;
 }
 
 .date-range-picker-wrapper .rdrDayToday .rdrDayNumber span:after {
-    background: #0d6efd;
+    background: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrDayHovered .rdrDayNumber span {
@@ -149,22 +149,22 @@
 .date-range-picker-wrapper .rdrDayStartPreview,
 .date-range-picker-wrapper .rdrDayEndPreview,
 .date-range-picker-wrapper .rdrDayInPreview {
-    border-color: #0d6efd;
+    border-color: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrDayStartPreview,
 .date-range-picker-wrapper .rdrDayEndPreview {
-    background: rgba(13, 110, 253, 0.2);
+    background: rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .date-range-picker-wrapper .rdrInRange,
 .date-range-picker-wrapper .rdrDayInPreview {
-    background: rgba(13, 110, 253, 0.1);
+    background: rgba(var(--brand-accent-rgb), 0.1);
 }
 
 .date-range-picker-wrapper .rdrStartEdge,
 .date-range-picker-wrapper .rdrEndEdge {
-    background: #0d6efd;
+    background: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrDay:hover .rdrDayNumber span {
@@ -184,12 +184,12 @@
 }
 
 .date-range-picker-wrapper .rdrStaticRange.rdrStaticRangeSelected {
-    background: #0d6efd;
+    background: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrStaticRange:hover,
 .date-range-picker-wrapper .rdrStaticRange:focus {
-    background: #0d6efd;
+    background: var(--brand-accent);
 }
 
 .date-range-picker-wrapper .rdrStaticRangeLabel {

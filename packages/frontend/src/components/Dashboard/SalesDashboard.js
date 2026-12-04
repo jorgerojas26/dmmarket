@@ -38,8 +38,8 @@ const PURCHASES_PARETO_CONFIG = {
 const NEW_PAGE_SIZE = 20;
 
 const PARETO_MODES = [
-    { key: 'ventas', label: 'Ventas', color: '#3b82f6' },
-    { key: 'compras-sin-vender', label: 'Compras sin vender', color: '#f59e0b' },
+    { key: 'ventas', label: 'Ventas' },
+    { key: 'compras-sin-vender', label: 'Compras sin vender' },
 ];
 
 const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
@@ -208,7 +208,7 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                                     (mode) =>
                                         (mode.key === 'ventas' || !ruta) &&
                                         has(mode.key === 'ventas' ? 'sales.pareto.amounts' : 'sales.unsold.amounts'),
-                                ).map(({ key, label, color }) => (
+                                ).map(({ key, label }) => (
                                     <button
                                         type="button"
                                         key={key}
@@ -218,10 +218,11 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                                             borderRadius: 6,
                                             border:
                                                 paretoMode === key
-                                                    ? `1.5px solid ${color}`
+                                                    ? '1.5px solid var(--brand-accent)'
                                                     : '1px solid rgba(255,255,255,0.1)',
-                                            background: paretoMode === key ? `${color}18` : 'transparent',
-                                            color: paretoMode === key ? color : '#9ca3af',
+                                            background:
+                                                paretoMode === key ? 'rgba(var(--brand-accent-rgb), 0.1)' : 'transparent',
+                                            color: paretoMode === key ? 'var(--brand-accent)' : '#9ca3af',
                                             fontSize: 12,
                                             fontWeight: paretoMode === key ? 600 : 400,
                                             cursor: 'pointer',

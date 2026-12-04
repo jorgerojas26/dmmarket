@@ -560,14 +560,14 @@ const Table = ({
             <span className={`sort-chevron ${active ? 'active' : ''}`}>
                 <span
                     style={{
-                        color: active && !column.isSortedDesc ? '#3b82f6' : undefined,
+                        color: active && !column.isSortedDesc ? 'var(--brand-accent)' : undefined,
                     }}
                 >
                     <ChevronUp />
                 </span>
                 <span
                     style={{
-                        color: active && column.isSortedDesc ? '#3b82f6' : undefined,
+                        color: active && column.isSortedDesc ? 'var(--brand-accent)' : undefined,
                     }}
                 >
                     <ChevronDown />

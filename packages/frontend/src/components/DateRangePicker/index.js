@@ -187,7 +187,7 @@ const DateRangePicker = ({
                         locale={es}
                         staticRanges={staticRanges}
                         inputRanges={[]}
-                        rangeColors={['#0d6efd']}
+                        rangeColors={['var(--brand-accent)']}
                         moveRangeOnFirstSelection={false}
                         retainEndDateOnFirstSelection
                         months={1}

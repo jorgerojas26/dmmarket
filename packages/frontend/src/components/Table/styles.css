@@ -124,8 +124,8 @@ input[type="search"].table-search-input,
 .table-search-input:focus {
     background: #252830;
     box-shadow:
-        0 0 0 2px rgba(100, 140, 200, 0.4),
-        0 0 12px rgba(100, 140, 200, 0.15);
+        0 0 0 2px rgba(var(--brand-accent-rgb), 0.4),
+        0 0 12px rgba(var(--brand-accent-rgb), 0.15);
 }
 
 .table-toolbar-right {
@@ -304,8 +304,8 @@ th.sortable-header:hover {
 
 /* Active page number */
 .table-pagination-btn.table-pagination-num.active {
-    background: #3b82f6;
-    border-color: #3b82f6;
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
     color: #fff;
     cursor: default;
     pointer-events: none;
@@ -443,6 +443,6 @@ div.table-container.table-empty tbody.table-body-empty td.table-empty-cell {
 }
 
 .table-container[tabindex]:focus-visible {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: -2px;
 }

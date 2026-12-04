@@ -85,7 +85,7 @@ const DateSelect = ({ value, min, max, today, onChange, ariaLabel = 'Elegir fech
                         minDate={min ? aFecha(min) : undefined}
                         maxDate={max ? aFecha(max) : undefined}
                         locale={es}
-                        color="#0d6efd"
+                        color="var(--brand-accent)"
                         direction="horizontal"
                         showMonthAndYearPickers
                     />

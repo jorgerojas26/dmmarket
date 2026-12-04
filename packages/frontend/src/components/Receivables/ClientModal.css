@@ -347,7 +347,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #0d6efd;
+    background: var(--brand-accent);
 }
 .cxc-account .cxc-event-void::before,
 .cxc-account .cxc-event-anulacion::before {
@@ -758,7 +758,7 @@
     font-size: 0.75rem;
 }
 .cxc-account .cxc-void-action:focus-visible {
-    outline: 2px solid #8cbcff;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 3px;
 }
 

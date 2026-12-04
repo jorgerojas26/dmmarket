@@ -15,20 +15,20 @@ const buildDarkSelectStyles = (variant = 'default') => {
         control: (base, state) => ({
             ...base,
             backgroundColor: surface,
-            borderColor: state.isFocused ? (form ? '#93c5fd' : '#0d6efd') : border,
+            borderColor: state.isFocused ? (form ? 'var(--brand-accent-light)' : 'var(--brand-accent)') : border,
             borderWidth: 1,
             borderRadius: form ? (compact ? 7 : 9) : 10,
             minHeight: form ? (compact ? 40 : 48) : 38,
             boxShadow: state.isFocused
                 ? form
-                    ? '0 0 0 3px rgba(59, 130, 246, 0.15)'
-                    : '0 0 0 3px rgba(13, 110, 253, 0.2)'
+                    ? '0 0 0 3px rgba(var(--brand-accent-rgb), 0.15)'
+                    : '0 0 0 3px rgba(var(--brand-accent-rgb), 0.2)'
                 : undefined,
             '&:hover': form
-                ? { borderColor: state.isFocused ? '#93c5fd' : '#5a6473' }
+                ? { borderColor: state.isFocused ? 'var(--brand-accent-light)' : '#5a6473' }
                 : {
-                      borderColor: '#0d6efd',
-                      boxShadow: '0 0 0 3px rgba(13, 110, 253, 0.15)',
+                      borderColor: 'var(--brand-accent)',
+                      boxShadow: '0 0 0 3px rgba(var(--brand-accent-rgb), 0.15)',
                   },
         }),
         singleValue: (base) => ({
@@ -77,14 +77,14 @@ const buildDarkSelectStyles = (variant = 'default') => {
         option: (base, state) => ({
             ...base,
             backgroundColor: state.isSelected
-                ? '#0d6efd'
+                ? 'var(--brand-accent)'
                 : state.isFocused
-                  ? 'rgba(13, 110, 253, 0.12)'
+                  ? 'rgba(var(--brand-accent-rgb), 0.12)'
                   : 'transparent',
             color: state.isSelected ? '#fff' : state.isFocused ? '#e4e6ea' : '#c4cad4',
             cursor: 'pointer',
             '&:active': {
-                backgroundColor: 'rgba(13, 110, 253, 0.2)',
+                backgroundColor: 'rgba(var(--brand-accent-rgb), 0.2)',
             },
         }),
         noOptionsMessage: (base) => ({

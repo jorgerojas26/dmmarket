@@ -38,7 +38,7 @@
     border: 1px solid #40536d;
     border-radius: 8px;
     background: #29394f;
-    color: #9dc5ff;
+    color: var(--brand-accent-light);
     font-size: 15px;
     letter-spacing: -1px;
 }
@@ -120,7 +120,7 @@
 .auth-entry .form-control:focus {
     color: #edf1f7;
     background: #191e26;
-    border-color: #86b7fe;
+    border-color: var(--brand-accent-light);
     box-shadow: 0 0 0 3px #78a8f026;
 }
 .auth-entry .form-control::placeholder {
@@ -253,24 +253,24 @@
     width: 100%;
     min-height: 50px;
     padding: 12px 20px;
-    border: 1px solid #4a84d9;
+    border: 1px solid var(--brand-accent);
     border-radius: 8px;
-    background: #3976cf;
+    background: var(--brand-accent);
     color: #fff;
     font-weight: 650;
     font-size: 14px;
     box-shadow: 0 4px 12px #0002;
 }
 .auth-entry .btn-primary:hover {
-    background: #4584dd;
-    border-color: #5e95e4;
+    background: var(--brand-accent-strong);
+    border-color: var(--brand-accent);
     color: #fff;
 }
 .auth-entry .btn-primary:disabled {
     opacity: 0.65;
 }
 .auth-entry button:focus-visible {
-    outline: 2px solid #a8caff;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 4px;
 }
 .auth-entry [role="alert"] {

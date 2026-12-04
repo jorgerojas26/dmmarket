@@ -32,8 +32,8 @@
 }
 
 .filter-bar-add:hover {
-    color: #0d6efd;
-    border-color: #0d6efd;
+    color: var(--brand-accent);
+    border-color: var(--brand-accent);
 }
 
 .filter-bar-menu {
@@ -66,7 +66,7 @@
 
 .filter-bar-menu-item:hover {
     background: #26292f;
-    color: #0d6efd;
+    color: var(--brand-accent);
 }
 
 .filter-bar-menu-icon {
@@ -76,7 +76,7 @@
 }
 
 .filter-bar-menu-item:hover .filter-bar-menu-icon {
-    color: #0d6efd;
+    color: var(--brand-accent);
 }
 
 .filter-bar-menu-empty {
@@ -171,11 +171,11 @@
 }
 
 .filter-chip-tag:hover {
-    background: rgba(13, 110, 253, 0.12);
+    background: rgba(var(--brand-accent-rgb), 0.12);
 }
 
 .filter-chip-tag .filter-chip-value {
-    color: #0d6efd;
+    color: var(--brand-accent);
     font-weight: 600;
 }
 

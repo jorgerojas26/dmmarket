@@ -247,8 +247,8 @@
 .cxc-review-rejection .form-control:focus {
     background: #202429;
     color: #e9ecef;
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px #0d6efd35;
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.21);
 }
 .cxc-review-reasons {
     display: flex;

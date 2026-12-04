@@ -1,5 +1,8 @@
 :root {
     --brand-accent: #3b82f6;
+    --brand-accent-rgb: 59, 130, 246;
+    --brand-accent-strong: #306bca;
+    --brand-accent-light: #80aef9;
 }
 
 html,
@@ -107,7 +110,7 @@ body {
     width: 42px;
     height: 42px;
     border-radius: 10px;
-    background: var(--kpi-accent-bg, rgba(59, 130, 246, 0.08));
+    background: var(--kpi-accent-bg, rgba(var(--brand-accent-rgb), 0.08));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -268,7 +271,7 @@ body {
     color: #e4e6ea;
 }
 .donut-overview-details:focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid var(--brand-accent);
     outline-offset: 2px;
     border-radius: 4px;
 }
@@ -594,8 +597,8 @@ body {
     color: #adb5bd;
 }
 .report-tab-button.active {
-    color: #0d6efd;
-    border-bottom-color: #0d6efd;
+    color: var(--brand-accent);
+    border-bottom-color: var(--brand-accent);
 }
 .report-tab-content {
     display: flex;
@@ -1014,10 +1017,10 @@ div.card-body {
     background: #2a2d33;
     color: #c4cad4;
 }
-.clients-sidebar .nav-link.active {
+.clients-sidebar .nav.nav-pills .nav-link.active {
     background: #2d3748;
     box-shadow: inset 3px 0 0 var(--brand-accent);
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     font-weight: 600;
 }
 .clients-sidebar .nav-link .nav-icon {
@@ -1314,7 +1317,7 @@ input[type="search"] {
 }
 
 .app-navbar .navbar-toggler:focus {
-    box-shadow: 0 0 0 0.15rem rgba(59, 130, 246, 0.25);
+    box-shadow: 0 0 0 0.15rem rgba(var(--brand-accent-rgb), 0.25);
 }
 
 @media (max-width: 1199.98px) {
@@ -1344,7 +1347,7 @@ input[type="search"] {
 
     .app-navbar .app-navbar-links .nav-link.active {
         border-left-color: var(--brand-accent);
-        background: rgba(59, 130, 246, 0.08);
+        background: rgba(var(--brand-accent-rgb), 0.08);
     }
 
     .app-navbar .app-navbar-actions {
@@ -1370,13 +1373,13 @@ input[type="search"] {
 }
 
 .search-select__control--is-focused {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .search-select__control:hover {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.15);
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.15);
 }
 
 /* --- Value / placeholder text --- */
@@ -1440,17 +1443,17 @@ input[type="search"] {
 }
 
 .search-select__option--is-focused {
-    background: rgba(13, 110, 253, 0.12);
+    background: rgba(var(--brand-accent-rgb), 0.12);
     color: #e4e6ea;
 }
 
 .search-select__option--is-selected {
-    background: #0d6efd;
+    background: var(--brand-accent);
     color: #fff;
 }
 
 .search-select__option:active {
-    background: rgba(13, 110, 253, 0.2);
+    background: rgba(var(--brand-accent-rgb), 0.2);
 }
 
 /* --- No options / loading message --- */

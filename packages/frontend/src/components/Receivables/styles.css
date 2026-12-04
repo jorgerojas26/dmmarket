@@ -57,7 +57,7 @@
     border-width: 0.12em;
 }
 .cxc-stat-primary dd {
-    color: #0d6efd;
+    color: var(--brand-accent);
 }
 .cxc-stat-warning dd,
 .cxc-overdue {
@@ -152,8 +152,8 @@
 .cxc-page .form-select:focus,
 .cxc-modal .form-control:focus,
 .cxc-modal .form-select:focus {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px #0d6efd35;
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.21);
 }
 .cxc-panel {
     border: 1px solid #343a40;
@@ -302,7 +302,7 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    background: #0d6efd;
+    background: var(--brand-accent);
     left: -5px;
     top: 5px;
 }
@@ -436,7 +436,7 @@
     margin-bottom: 0.8rem;
 }
 .cxc-operation h3:focus {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: 4px;
 }
 .cxc-rate {
@@ -510,12 +510,12 @@
     justify-content: space-between;
 }
 .cxc-rate-option-active {
-    border-color: #3b82f6;
+    border-color: var(--brand-accent);
     background: #16283c;
-    color: #dbeafe;
+    color: var(--brand-accent-light);
 }
 .cxc-rate-option-active strong {
-    color: #bfdbfe;
+    color: var(--brand-accent-light);
 }
 .cxc-rate-option-static {
     cursor: default;
@@ -613,7 +613,7 @@
 }
 .cxc-page .btn:focus-visible,
 .cxc-modal .btn:focus-visible {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: 3px;
 }
 @media (max-width: 1100px) {
@@ -704,7 +704,7 @@
 }
 
 .cxc-availability-retry:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 3px;
 }
 

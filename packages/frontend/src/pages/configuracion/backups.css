@@ -58,7 +58,7 @@
 .backups-card .btn:focus-visible,
 .backups-card summary:focus-visible,
 .backups-card a:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 4px;
     box-shadow: none;
 }
@@ -105,7 +105,7 @@
     width: 40px;
     height: 40px;
     flex-shrink: 0;
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     background: #263449;
     border-radius: 10px;
 }
@@ -336,7 +336,7 @@
 .backups-filename svg {
     width: 16px;
     height: 16px;
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     vertical-align: middle;
     margin-right: 4px;
 }
@@ -415,7 +415,7 @@
 }
 
 .backups-card a {
-    color: #93c5fd;
+    color: var(--brand-accent-light);
 }
 
 .backups-recovery {

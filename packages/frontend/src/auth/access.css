@@ -101,7 +101,7 @@
 .access-workspace .form-select:focus,
 .access-surface .form-control:focus,
 .access-surface .form-select:focus {
-    border-color: #93c5fd;
+    border-color: var(--brand-accent-light);
     box-shadow: 0 0 0 3px rgb(59 130 246 / 15%);
 }
 
@@ -129,7 +129,7 @@
 
 .access-workspace :is(button, input, select):focus-visible,
 .access-surface :is(button, input, select):focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 3px;
 }
 
@@ -187,7 +187,7 @@
 }
 
 .access-user-link:hover strong {
-    color: #93c5fd;
+    color: var(--brand-accent-light);
 }
 
 .access-more {
@@ -510,7 +510,7 @@
     height: 16px;
     flex-shrink: 0;
     margin-top: 3px;
-    accent-color: #3b82f6;
+    accent-color: var(--brand-accent);
 }
 
 .access-selected {
@@ -684,7 +684,7 @@
 }
 
 .access-row-menu .dropdown-item:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: -2px;
 }
 
@@ -889,7 +889,7 @@
 
 .access-role-permissions h4 {
     margin: 0 0 4px;
-    color: #9dc7ff;
+    color: var(--brand-accent-light);
     font-size: 10.5px;
     letter-spacing: 0.5px;
     text-transform: uppercase;
@@ -926,7 +926,7 @@
 .access-mfa-option input {
     width: 18px;
     height: 18px;
-    accent-color: #3b82f6;
+    accent-color: var(--brand-accent);
 }
 
 .access-role-editor {
@@ -1155,13 +1155,13 @@
     width: 17px;
     height: 17px;
     margin: 0;
-    accent-color: #3b82f6;
+    accent-color: var(--brand-accent);
     color-scheme: dark;
     cursor: pointer;
 }
 
 .access-permission-checkbox input:focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 3px;
 }
 
@@ -1293,8 +1293,8 @@
 
 .access-permission-table .access-permission-groups [data-group="access"] {
     background: #252b35;
-    color: #9dc7ff;
-    box-shadow: inset 0 -2px 0 #3f6ca8;
+    color: var(--brand-accent-light);
+    box-shadow: inset 0 -2px 0 var(--brand-accent);
 }
 
 .access-permission-table .access-permission-groups [data-group="commercial"] {
@@ -1327,8 +1327,8 @@
 .access-permission-table-compact thead [data-group="access"] {
     width: 128px;
     background: #25344b;
-    color: #9dc7ff;
-    box-shadow: inset 0 -2px 0 #3f6ca8;
+    color: var(--brand-accent-light);
+    box-shadow: inset 0 -2px 0 var(--brand-accent);
 }
 
 .access-permission-source {
@@ -1655,7 +1655,7 @@
 
 .access-user-detail .access-back:focus-visible,
 .access-user-link:focus-visible {
-    outline: 2px solid #8dbbfa;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 4px;
 }
 
@@ -1919,17 +1919,17 @@ label.access-user-mfa-label {
 }
 
 .access-user-mfa-switch input:checked + .access-user-mfa-toggle {
-    border-color: #3b6fb4;
-    background: #1e3a5f;
+    border-color: var(--brand-accent);
+    background: rgba(var(--brand-accent-rgb), 0.3);
 }
 
 .access-user-mfa-switch input:checked + .access-user-mfa-toggle::after {
     transform: translateX(18px);
-    background: #9ec7fc;
+    background: var(--brand-accent-light);
 }
 
 .access-user-mfa-switch input:focus-visible + .access-user-mfa-toggle {
-    outline: 2px solid #8dbbfa;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 2px;
 }
 

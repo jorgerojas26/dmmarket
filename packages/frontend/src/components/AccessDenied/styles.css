@@ -23,10 +23,10 @@
     place-items: center;
     width: 128px;
     height: 128px;
-    border: 1px solid #3b82f633;
+    border: 1px solid rgba(var(--brand-accent-rgb), 0.2);
     border-radius: 32px;
-    background: #3b82f60d;
-    color: #93baff;
+    background: rgba(var(--brand-accent-rgb), 0.05);
+    color: var(--brand-accent-light);
 }
 
 .access-denied__icon svg {
@@ -71,9 +71,9 @@
     gap: 10px;
     min-height: 46px;
     padding: 11px 20px;
-    border: 1px solid #3b82f680;
+    border: 1px solid rgba(var(--brand-accent-rgb), 0.5);
     border-radius: 8px;
-    background: #2563eb;
+    background: var(--brand-accent);
     color: #fff;
     font-size: 13px;
     font-weight: 600;
@@ -82,12 +82,12 @@
 }
 
 .access-denied__back:hover {
-    background: #1d4ed8;
+    background: var(--brand-accent-strong);
     color: #fff;
     text-decoration: none;
 }
 
 .access-denied__back:focus-visible {
-    outline: 2px solid #a5c7ff;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 4px;
 }

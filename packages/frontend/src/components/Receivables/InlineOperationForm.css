@@ -57,7 +57,7 @@
     font-size: 0.75rem;
 }
 .cxc-account .cxc-inline-operation :is(.form-control, .btn, .cxc-inline-impact, .alert):focus-visible {
-    outline: 2px solid #8cbcff;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 2px;
 }
 .cxc-account .cxc-movement-summary:disabled {

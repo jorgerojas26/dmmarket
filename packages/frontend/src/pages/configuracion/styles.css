@@ -160,7 +160,7 @@
 }
 
 .configuracion-about__notes-markdown a {
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     text-decoration: underline;
 }
 
@@ -190,7 +190,7 @@
 .configuracion-about__notes-markdown blockquote {
     margin: 8px 0;
     padding: 4px 12px;
-    border-left: 3px solid #3b82f6;
+    border-left: 3px solid var(--brand-accent);
     color: #9aa2ad;
     background: #16181c;
     border-radius: 0 6px 6px 0;
@@ -295,13 +295,13 @@
 }
 
 .report-settings__option input:checked + span {
-    color: #93c5fd;
-    border-color: #3b82f64d;
-    background: #3b82f61a;
+    color: var(--brand-accent-light);
+    border-color: rgba(var(--brand-accent-rgb), 0.3);
+    background: rgba(var(--brand-accent-rgb), 0.1);
 }
 
 .report-settings__option input:focus-visible + span {
-    outline: 2px solid #60a5fa;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 2px;
 }
 
@@ -479,7 +479,7 @@
 }
 
 .collection-settings .collection-settings__drag-handle:focus-visible {
-    outline: 2px solid #60a5fa;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 1px;
 }
 
@@ -524,8 +524,8 @@
 
 .collection-settings__actions .btn:hover,
 .collection-settings__actions .btn:focus-visible {
-    color: #93c5fd;
-    background: #3b82f61a;
+    color: var(--brand-accent-light);
+    background: rgba(var(--brand-accent-rgb), 0.1);
 }
 
 .collection-settings__actions .collection-settings__deactivate:hover,
@@ -574,8 +574,8 @@
 .collection-settings__fields .form-control:focus {
     background-color: #20242b;
     color: #e8eaed;
-    border-color: #60a5fa;
-    box-shadow: 0 0 0 2px #3b82f633;
+    border-color: var(--brand-accent-light);
+    box-shadow: 0 0 0 2px rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .collection-settings__fields .form-control:disabled {
@@ -595,7 +595,7 @@
     min-width: 0;
     padding: 0;
     overflow: hidden;
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     font-size: 12px;
     text-align: right;
     text-overflow: ellipsis;

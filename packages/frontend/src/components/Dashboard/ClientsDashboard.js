@@ -84,8 +84,8 @@ const CLIENT_UTILITY_PARETO_CONFIG = {
 };
 
 const CLIENT_PARETO_MODES = [
-    { key: 'ventas', label: 'Ventas totales', color: '#3b82f6' },
-    { key: 'utilidad', label: 'Utilidad', color: '#22c55e' },
+    { key: 'ventas', label: 'Ventas totales' },
+    { key: 'utilidad', label: 'Utilidad' },
 ];
 
 // Waterfall row with hover tooltip (same styling as ChartTooltip).
@@ -429,7 +429,7 @@ const ClientsDashboard = ({ dateRange, showNoe, ruta, onClientSelect }) => {
                     <div className="col-12">
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginBottom: 12 }}>
                             {CLIENT_PARETO_MODES.filter((mode) => mode.key !== 'utilidad' || data?.abcUtility).map(
-                                ({ key, label, color }) => (
+                                ({ key, label }) => (
                                     <button
                                         key={key}
                                         type="button"
@@ -440,10 +440,11 @@ const ClientsDashboard = ({ dateRange, showNoe, ruta, onClientSelect }) => {
                                             borderRadius: 6,
                                             border:
                                                 paretoMode === key
-                                                    ? `1.5px solid ${color}`
+                                                    ? '1.5px solid var(--brand-accent)'
                                                     : '1px solid rgba(255,255,255,0.1)',
-                                            background: paretoMode === key ? `${color}18` : 'transparent',
-                                            color: paretoMode === key ? color : '#9ca3af',
+                                            background:
+                                                paretoMode === key ? 'rgba(var(--brand-accent-rgb), 0.1)' : 'transparent',
+                                            color: paretoMode === key ? 'var(--brand-accent)' : '#9ca3af',
                                             fontSize: 12,
                                             fontWeight: paretoMode === key ? 600 : 400,
                                             cursor: 'pointer',

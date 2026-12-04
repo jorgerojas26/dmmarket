@@ -172,12 +172,12 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #93c5fd;
+    color: var(--brand-accent-light);
     font-size: 12px;
 }
 
 .user-menu :is(button, a):focus-visible {
-    outline: 2px solid #93c5fd;
+    outline: 2px solid var(--brand-accent-light);
     outline-offset: 2px;
     box-shadow: none;
 }

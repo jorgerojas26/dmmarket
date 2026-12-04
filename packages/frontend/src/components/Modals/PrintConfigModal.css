@@ -8,7 +8,7 @@
 }
 
 .print-config-modal .modal-header {
-    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+    background: linear-gradient(135deg, var(--brand-accent) 0%, var(--brand-accent-strong) 100%);
     color: #fff;
     border-top-left-radius: 16px;
     border-top-right-radius: 16px;
@@ -102,7 +102,7 @@
     padding: 0 0 0 10px;
     font-size: 12px;
     font-weight: 600;
-    color: #6ea8fe;
+    color: var(--brand-accent-light);
     cursor: pointer;
 }
 
@@ -144,8 +144,8 @@
 }
 
 .print-config-modal .pc-search:focus-within {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.2);
+    border-color: var(--brand-accent);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.2);
 }
 
 .print-config-modal .column-list {
@@ -178,13 +178,13 @@
 }
 
 .print-config-modal .column-item:focus-visible {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: -2px;
 }
 
 .print-config-modal .column-item.checked {
     color: #e9ecef;
-    background: rgba(13, 110, 253, 0.08);
+    background: rgba(var(--brand-accent-rgb), 0.08);
 }
 
 .print-config-modal .column-item-check {
@@ -204,12 +204,12 @@
 }
 
 .print-config-modal .column-item:hover .column-item-check {
-    border-color: #6ea8fe;
+    border-color: var(--brand-accent-light);
 }
 
 .print-config-modal .column-item.checked .column-item-check {
-    background: #0d6efd;
-    border-color: #0d6efd;
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
 }
 
 .print-config-modal .column-item-label {
@@ -247,13 +247,13 @@
 }
 
 .print-config-modal .pc-filter-item:focus-visible {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: -2px;
 }
 
 .print-config-modal .pc-filter-item.checked {
     color: #e9ecef;
-    background: rgba(13, 110, 253, 0.08);
+    background: rgba(var(--brand-accent-rgb), 0.08);
 }
 
 .print-config-modal .pc-filter-check {
@@ -273,12 +273,12 @@
 }
 
 .print-config-modal .pc-filter-item:hover .pc-filter-check {
-    border-color: #6ea8fe;
+    border-color: var(--brand-accent-light);
 }
 
 .print-config-modal .pc-filter-item.checked .pc-filter-check {
-    background: #0d6efd;
-    border-color: #0d6efd;
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
 }
 
 .print-config-modal .pc-filter-label {
@@ -322,7 +322,7 @@
 
 .print-config-modal .sort-rule.dragging {
     opacity: 0.9;
-    border-color: #0d6efd;
+    border-color: var(--brand-accent);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     z-index: 10;
 }
@@ -391,7 +391,7 @@
 }
 
 .print-config-modal .sort-rule-direction button.active {
-    background: #0d6efd;
+    background: var(--brand-accent);
     color: #fff;
 }
 
@@ -460,13 +460,13 @@
    is styled via the :checked sibling selector, not .active */
 .print-config-modal .pc-segmented .btn-check:checked + .btn-outline-secondary,
 .print-config-modal .pc-segmented .btn.active {
-    background: #0d6efd;
-    border-color: #0d6efd;
+    background: var(--brand-accent);
+    border-color: var(--brand-accent);
     color: #fff;
 }
 
 .print-config-modal .pc-segmented .btn-check:focus + .btn-outline-secondary {
-    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
+    box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.25);
 }
 
 /* ── react-select tweaks ── */

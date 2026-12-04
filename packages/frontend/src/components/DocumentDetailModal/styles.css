@@ -23,7 +23,7 @@
     gap: 1rem;
     padding: 1rem 1.25rem;
     border-bottom: 1px solid #3a4756;
-    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+    background: linear-gradient(135deg, var(--brand-accent) 0%, var(--brand-accent-strong) 100%);
     color: #fff;
 }
 .document-detail-heading {
@@ -119,7 +119,7 @@
 }
 .document-detail-meta .btn-link {
     padding: 0;
-    color: #8bb9fe;
+    color: var(--brand-accent-light);
     font-size: 0.8rem;
 }
 .document-detail-meta .btn-link:hover,
@@ -158,7 +158,7 @@
     border-color: #6c757d;
 }
 .document-detail-modal :is(.btn, .form-control):focus-visible {
-    outline: 2px solid #0d6efd;
+    outline: 2px solid var(--brand-accent);
     outline-offset: 3px;
 }
 

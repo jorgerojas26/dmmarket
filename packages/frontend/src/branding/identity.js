@@ -64,6 +64,25 @@ export function subscribeIdentity(listener) {
 
 const firstLetter = (code) => (String(code).replace(/[^A-Za-z0-9]/g, '')[0] || '?').toUpperCase();
 
+const channels = (hex) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+
+const blend = (hex, target, ratio) =>
+    `#${channels(hex)
+        .map((channel) =>
+            Math.round(channel + (target - channel) * ratio)
+                .toString(16)
+                .padStart(2, '0'),
+        )
+        .join('')}`;
+
+function applyAccent(accent) {
+    const style = document.documentElement.style;
+    style.setProperty('--brand-accent', accent);
+    style.setProperty('--brand-accent-rgb', channels(accent).join(', '));
+    style.setProperty('--brand-accent-strong', blend(accent, 0, 0.18));
+    style.setProperty('--brand-accent-light', blend(accent, 255, 0.35));
+}
+
 function favicon(identity) {
     const svg =
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
@@ -86,7 +105,7 @@ function meta(name) {
 export function applyIdentity(value) {
     const identity = validIdentity(value) || DEFAULT_IDENTITY;
     const accent = accentHex(identity.accent);
-    document.documentElement.style.setProperty('--brand-accent', accent);
+    applyAccent(accent);
     document.documentElement.dataset.brandMark = identity.mark;
     document.title = `${identity.code} · ${identity.name}`;
     meta('theme-color').content = accent;
