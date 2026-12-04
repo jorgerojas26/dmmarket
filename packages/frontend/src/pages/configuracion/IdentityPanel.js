@@ -77,7 +77,6 @@ export default function IdentityPanel() {
         <section className="report-settings" aria-labelledby="system-identity-title">
             <header className="report-settings__header">
                 <h1 id="system-identity-title">Identidad del sistema</h1>
-                <p>Cómo se reconoce este negocio en la pestaña del navegador, en la barra superior y al entrar.</p>
                 {!editable && <span className="report-settings__badge">Solo lectura</span>}
             </header>
             <section className="report-settings__section">
@@ -88,13 +87,10 @@ export default function IdentityPanel() {
                         {alias && <span className="identity-preview-name">{alias}</span>}
                     </span>
                 </div>
-                <p className="report-settings__note" aria-live="polite">
-                    {`En la pestaña del navegador: ${preview.code || '··'} · ${preview.name || 'Sin nombre'}`}
-                </p>
                 <div className="report-settings__row identity-fields">
                     <div>
                         <h2>Código</h2>
-                        <p>Entre 2 y 6 letras o números. Es la señal más rápida para reconocer el sistema.</p>
+                        <p>Entre 2 y 6 letras o números.</p>
                     </div>
                     <div className="identity-field">
                         <label htmlFor="identity-code" className="visually-hidden">
@@ -117,7 +113,6 @@ export default function IdentityPanel() {
                 <div className="report-settings__row identity-fields">
                     <div>
                         <h2>Nombre</h2>
-                        <p>Nombre del negocio. Acompaña al código en la barra superior.</p>
                     </div>
                     <div className="identity-field">
                         <label htmlFor="identity-name" className="visually-hidden">
@@ -139,9 +134,7 @@ export default function IdentityPanel() {
                 <div className="report-settings__row">
                     <div>
                         <h2 id="identity-printed-label">Datos impresos</h2>
-                        <p id="identity-printed-help">
-                            Encabezado de los reportes en PDF. Se guarda por separado de la identidad visual.
-                        </p>
+                        <p id="identity-printed-help">Encabezado de los reportes en PDF.</p>
                     </div>
                     <div className="identity-printed">
                         <label htmlFor="identity-legal-name">
@@ -185,16 +178,12 @@ export default function IdentityPanel() {
                 <div className="report-settings__row">
                     <div>
                         <h2 id="identity-accent-label">Color</h2>
-                        <p id="identity-accent-help">
-                            Tiñe el borde superior, la sección activa y el icono del navegador.
-                        </p>
                     </div>
                     <fieldset
                         className="report-settings__currencies"
                         disabled={!editable || saving}
                         aria-busy={saving}
                         aria-labelledby="identity-accent-label"
-                        aria-describedby="identity-accent-help"
                     >
                         {ACCENTS.map((accent) => (
                             <label key={accent.id} className="report-settings__option identity-option">
@@ -223,14 +212,12 @@ export default function IdentityPanel() {
                 <div className="report-settings__row">
                     <div>
                         <h2 id="identity-mark-label">Forma</h2>
-                        <p id="identity-mark-help">Distingue esta instalación sin depender del color.</p>
                     </div>
                     <fieldset
                         className="report-settings__currencies"
                         disabled={!editable || saving}
                         aria-busy={saving}
                         aria-labelledby="identity-mark-label"
-                        aria-describedby="identity-mark-help"
                     >
                         {MARKS.map((mark) => (
                             <label key={mark.id} className="report-settings__option identity-option">

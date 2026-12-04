@@ -227,11 +227,21 @@
 
 .report-settings__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 24px;
     padding: 24px 0;
     border-top: 1px solid #2d3138;
+}
+
+.report-settings__row > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.report-settings__row > fieldset {
+    margin-left: auto;
 }
 
 .report-settings__row h2 {
@@ -243,7 +253,9 @@
 
 .report-settings__currencies {
     display: flex;
+    flex-wrap: wrap;
     flex-shrink: 0;
+    max-width: 100%;
     gap: 4px;
     padding: 4px;
     border: 1px solid #2d3138;

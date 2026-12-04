@@ -66,10 +66,10 @@
     border-color: #f87171;
 }
 
-.identity-option span {
+.report-settings__option.identity-option span {
     gap: 4px;
-    min-width: 74px;
-    padding: 8px 12px;
+    min-width: 70px;
+    padding: 8px 10px;
 }
 
 .identity-swatch {
