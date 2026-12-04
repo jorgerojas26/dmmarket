@@ -1,6 +1,6 @@
 import { updateIdentity } from 'api/identity';
 import { useAuth } from 'auth/context';
-import { ACCENTS, identityAlias, MARKS } from 'branding/identity';
+import { ACCENTS, applyIdentity, identityAlias, MARKS } from 'branding/identity';
 import BrandMark from 'components/BrandMark';
 import { useIdentity } from 'context/identity';
 import { useEffect, useState } from 'react';
