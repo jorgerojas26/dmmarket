@@ -80,7 +80,7 @@
     margin-left: auto;
     border: 0;
     background: none;
-    color: #b5c9e4;
+    color: var(--brand-accent-light);
     font-size: 12px;
 }
 
@@ -163,7 +163,7 @@
 }
 
 .audit-event-link:hover {
-    color: #b5d2fa;
+    color: var(--brand-accent-light);
     text-decoration: underline;
 }
 

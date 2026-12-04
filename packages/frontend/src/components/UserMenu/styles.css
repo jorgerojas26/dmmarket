@@ -35,7 +35,7 @@
     border: 1px solid #40516a;
     border-radius: 50%;
     background: #2d3748;
-    color: #b7d7ff;
+    color: var(--brand-accent-light);
     font-size: 12px;
     font-weight: 600;
     line-height: 1;

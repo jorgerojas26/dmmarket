@@ -8,6 +8,7 @@ import Table from 'components/Table';
 import { useClientsDashboard } from 'hooks/useClients';
 import { DateTime } from 'luxon';
 import { useMemo, useState } from 'react';
+import { useAccentHex } from 'context/identity';
 import { formatCurrency, formatNumber, formatPercent } from 'utils/format';
 import KpiCard from './KpiCard';
 import PanelHelpTitle from './PanelHelpTitle';
@@ -160,6 +161,7 @@ const WaterfallBar = ({ bar, barHeight }) => {
 };
 
 const ClientsDashboard = ({ dateRange, showNoe, ruta, onClientSelect }) => {
+    const accent = useAccentHex();
     const { has } = useAuth();
     const { data, error, isLoading } = useClientsDashboard(dateRange, showNoe, ruta);
     const [requestedMode, setParetoMode] = useState('utilidad');
@@ -512,9 +514,9 @@ const ClientsDashboard = ({ dateRange, showNoe, ruta, onClientSelect }) => {
                                         tickSize: 5,
                                         tickPadding: 5,
                                     }}
-                                    colors={['#3b82f6']}
+                                    colors={[accent]}
                                     pointSize={6}
-                                    pointColor="#3b82f6"
+                                    pointColor={accent}
                                     pointBorderWidth={2}
                                     pointBorderColor="#1e2126"
                                     enableArea={true}

@@ -124,7 +124,7 @@
 }
 .document-detail-meta .btn-link:hover,
 .document-detail-meta .btn-link:focus {
-    color: #b6d4fe;
+    color: var(--brand-accent-light);
 }
 .document-detail-totals {
     display: flex;

@@ -464,7 +464,7 @@
     border: 1px solid #2f3945;
     border-radius: 12px;
     background: #232b36;
-    color: #a9cdfb;
+    color: var(--brand-accent-light);
     font-size: 20px;
     font-weight: 600;
 }
@@ -552,7 +552,7 @@
     height: 36px;
     border-radius: 8px;
     background: #2a3342;
-    color: #b7d7ff;
+    color: var(--brand-accent-light);
     font-size: 22px;
     flex-shrink: 0;
 }
@@ -577,7 +577,7 @@
 
 .access-mfa {
     font-size: 11px;
-    color: #b5c9e4;
+    color: var(--brand-accent-light);
 }
 
 .access-role-editor .access-form-actions {
@@ -779,7 +779,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #a9cfff;
+    color: var(--brand-accent-light);
     font-size: 13px;
 }
 
@@ -828,7 +828,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #a9cfff;
+    color: var(--brand-accent-light);
     font-size: 12px;
     line-height: 1.4;
 }
@@ -847,7 +847,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #a9cfff;
+    color: var(--brand-accent-light);
     font-size: inherit;
     text-decoration: underline;
 }
@@ -1049,7 +1049,7 @@
     min-height: 40px;
     border: 0;
     background: transparent;
-    color: #b8d7fc;
+    color: var(--brand-accent-light);
     font-size: 12px;
     padding: 8px 0;
 }
@@ -1460,7 +1460,7 @@
     border: 1px solid #34455b;
     border-radius: 999px;
     background: #1c2734;
-    color: #a7c1dc;
+    color: var(--brand-accent-light);
     font-size: 12px;
     line-height: 1.7;
     white-space: nowrap;
@@ -1649,7 +1649,7 @@
 }
 
 .access-user-link:hover {
-    color: #b8d7fc;
+    color: var(--brand-accent-light);
     text-decoration: none;
 }
 
@@ -2071,7 +2071,7 @@ label.access-user-mfa-label {
 }
 
 .access-timeline-link:hover {
-    color: #b5d2fa;
+    color: var(--brand-accent-light);
     text-decoration: underline;
 }
 

@@ -17,6 +17,7 @@ import usePrivateState from 'hooks/usePrivateState';
 import { useSellerSales, useSellerSummary } from 'hooks/useSellers';
 import { DateTime } from 'luxon';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useAccentHex } from 'context/identity';
 import { Alert, Badge } from 'react-bootstrap';
 import {
     computeComparison,
@@ -86,6 +87,7 @@ const axisMoney = (value) =>
     Number(value) >= 1000 ? `${getReportCurrency()} ${(Number(value) / 1000).toFixed(0)}k` : formatCurrency(value);
 
 const SellerDashboardModal = ({ show, onClose, seller, initialDateRange }) => {
+    const accent = useAccentHex();
     const { has } = useAuth('sellers.details');
     const summaryAllowed = has('sellers.details.read');
     const documentsAllowed = has('sellers.documents.read');
@@ -429,9 +431,9 @@ const SellerDashboardModal = ({ show, onClose, seller, initialDateRange }) => {
                                                                     tickPadding: 5,
                                                                     format: axisMoney,
                                                                 }}
-                                                                colors={['#3b82f6']}
+                                                                colors={[accent]}
                                                                 pointSize={6}
-                                                                pointColor="#3b82f6"
+                                                                pointColor={accent}
                                                                 pointBorderWidth={2}
                                                                 pointBorderColor="#1e2126"
                                                                 enableArea
@@ -441,7 +443,7 @@ const SellerDashboardModal = ({ show, onClose, seller, initialDateRange }) => {
                                                                 tooltip={({ point }) => (
                                                                     <ChartTooltip
                                                                         title={String(point.data.x)}
-                                                                        color="#3b82f6"
+                                                                        color={accent}
                                                                     >
                                                                         <span>Ventas</span>
                                                                         <strong>{formatCurrency(point.data.y)}</strong>

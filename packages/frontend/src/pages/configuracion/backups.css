@@ -75,7 +75,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #b7d7ff;
+    color: var(--brand-accent-light);
     margin: 0 0 16px;
     overflow-wrap: anywhere;
 }
@@ -213,7 +213,7 @@
 .backups-panel .badge.bg-backups-info,
 .backups-card .badge.bg-backups-info {
     background: #243d55;
-    color: #a8d8ff;
+    color: var(--brand-accent-light);
 }
 
 .backups-panel .badge.bg-backups-secondary,
@@ -247,7 +247,7 @@
 
 .backups-panel .alert-info,
 .backups-card .alert-info {
-    color: #b7d7ff;
+    color: var(--brand-accent-light);
     background: #223144;
     border-color: #3d5675;
 }
@@ -274,7 +274,7 @@
 }
 
 .backups-card code {
-    color: #c2d9f5;
+    color: var(--brand-accent-light);
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -351,7 +351,7 @@
 
 .backups-details summary {
     cursor: pointer;
-    color: #c2d9f5;
+    color: var(--brand-accent-light);
     width: fit-content;
 }
 

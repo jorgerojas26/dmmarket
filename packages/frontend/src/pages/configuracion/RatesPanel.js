@@ -4,6 +4,7 @@ import { useAuth } from 'auth/context';
 import ChartTooltip from 'components/ChartTooltip';
 import DateSelect from 'components/DateSelect';
 import { useBcvRateByDate, useBcvRates, useBcvStatus } from 'hooks/useBcvRates';
+import { useAccentHex } from 'context/identity';
 import { DateTime } from 'luxon';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Spinner } from 'react-bootstrap';
@@ -33,6 +34,7 @@ const nivoTheme = {
 // se formatean en hora local: con la escala en UTC, el 01/10 a las 00:00Z se
 // rotulaba 30/09.
 const RatesChart = ({ rates, marcada }) => {
+    const accent = useAccentHex();
     const serie = useMemo(
         () => [
             {
@@ -72,7 +74,7 @@ const RatesChart = ({ rates, marcada }) => {
                 tickSize: 5,
                 tickPadding: 5,
             }}
-            colors={['#3b82f6']}
+            colors={[accent]}
             lineWidth={2}
             pointSize={0}
             enableArea
@@ -86,7 +88,7 @@ const RatesChart = ({ rates, marcada }) => {
             sliceTooltip={({ slice }) => {
                 const [punto] = slice.points;
                 return (
-                    <ChartTooltip title={formatFecha(punto.data.fecha)} color="#3b82f6">
+                    <ChartTooltip title={formatFecha(punto.data.fecha)} color={accent}>
                         <span>Tasa</span>
                         <strong>Bs {formatTasa(punto.data.y)}</strong>
                     </ChartTooltip>

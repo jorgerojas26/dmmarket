@@ -18,6 +18,26 @@
     border-color: var(--brand-accent);
 }
 
+.btn-outline-primary {
+    color: var(--brand-accent);
+    border-color: var(--brand-accent);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus,
+.btn-outline-primary:active,
+.btn-outline-primary:not(:disabled):not(.disabled):active,
+.btn-outline-primary:not(:disabled):not(.disabled).active {
+    background-color: var(--brand-accent);
+    border-color: var(--brand-accent);
+    color: #fff;
+}
+
+.btn-outline-primary:focus,
+.btn-outline-primary:focus-visible {
+    box-shadow: 0 0 0 0.25rem rgba(var(--brand-accent-rgb), 0.35);
+}
+
 .btn:focus,
 .btn-primary:focus,
 .btn-primary:focus-visible {

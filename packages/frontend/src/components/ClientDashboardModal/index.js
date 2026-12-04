@@ -11,6 +11,7 @@ import { ShowNoeContext } from 'context/show_noe';
 import { useClientSales, useClientSummary } from 'hooks/useClients';
 import { DateTime } from 'luxon';
 import { useCallback, useContext, useMemo, useState } from 'react';
+import { useAccentHex } from 'context/identity';
 import { Alert, Badge, Spinner } from 'react-bootstrap';
 import { formatCurrency, formatMoney, formatReportId } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
@@ -144,6 +145,7 @@ const aggregateSalesByMonth = (sales) => {
 };
 
 const ClientDashboardModal = ({ show, onClose, client }) => {
+    const accent = useAccentHex();
     const { has } = useAuth('clients.details');
     const exporting = has('clients.documents.export');
     const { showNoe } = useContext(ShowNoeContext);
@@ -359,7 +361,7 @@ const ClientDashboardModal = ({ show, onClose, client }) => {
             domain: { line: { stroke: '#2f3338' } },
         },
         grid: { line: { stroke: '#2f3338', strokeDasharray: '4 4' } },
-        crosshair: { line: { stroke: '#0d6efd', strokeWidth: 1, strokeOpacity: 0.5 } },
+        crosshair: { line: { stroke: accent, strokeWidth: 1, strokeOpacity: 0.5 } },
         tooltip: {
             background: '#1a1d21',
             color: '#e9ecef',
@@ -415,10 +417,10 @@ const ClientDashboardModal = ({ show, onClose, client }) => {
                             format: (v) => formatCurrency(v),
                         }}
                         enableGridX={false}
-                        colors={['#0d6efd']}
+                        colors={[accent]}
                         lineWidth={3}
                         pointSize={6}
-                        pointColor="#0d6efd"
+                        pointColor={accent}
                         pointBorderWidth={2}
                         pointBorderColor="#1a1d21"
                         pointLabelYOffset={-12}

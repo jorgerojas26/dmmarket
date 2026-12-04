@@ -461,7 +461,7 @@
     min-height: 24px;
     padding: 2px;
     line-height: 1;
-    color: #8fb4d9;
+    color: var(--brand-accent-light);
     border-radius: 4px;
 }
 .cxc-rate .cxc-rate-edit:hover,

@@ -77,10 +77,13 @@ const blend = (hex, target, ratio) =>
 
 function applyAccent(accent) {
     const style = document.documentElement.style;
+    const rgb = channels(accent).join(', ');
     style.setProperty('--brand-accent', accent);
-    style.setProperty('--brand-accent-rgb', channels(accent).join(', '));
+    style.setProperty('--brand-accent-rgb', rgb);
     style.setProperty('--brand-accent-strong', blend(accent, 0, 0.18));
     style.setProperty('--brand-accent-light', blend(accent, 255, 0.35));
+    style.setProperty('--bs-primary', accent);
+    style.setProperty('--bs-primary-rgb', rgb);
 }
 
 function favicon(identity) {

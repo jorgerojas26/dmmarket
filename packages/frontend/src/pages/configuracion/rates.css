@@ -64,7 +64,7 @@
 }
 
 .rates-loading {
-    color: #b7d7ff;
+    color: var(--brand-accent-light);
     margin: 0 0 16px;
 }
 
@@ -87,8 +87,8 @@
 }
 
 .rates-card-primary {
-    border-color: #2b4a75;
-    background: linear-gradient(180deg, #1b2634 0%, #1a1d21 100%);
+    border-color: rgba(var(--brand-accent-rgb), 0.5);
+    background: linear-gradient(180deg, rgba(var(--brand-accent-rgb), 0.14) 0%, #1a1d21 100%);
 }
 
 .rates-card-label {

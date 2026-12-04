@@ -3,6 +3,7 @@ import { reportHeader, reportPdf } from 'branding/report';
 import ChartTooltip from 'components/ChartTooltip';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
+import { useAccentHex } from 'context/identity';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
 import Popover from 'react-bootstrap/Popover';
@@ -443,6 +444,7 @@ const buildParetoPdf = (products, filterLabel, cfg, config = {}, rate) => {
 // ── custom layer: cumulative line + 80% threshold + right axis ──
 
 const CumulativeLine = ({ bars, xScale, innerHeight, innerWidth, data }) => {
+    const accent = useAccentHex();
     if (!bars.length) return null;
 
     const yPct = (v) => innerHeight - (v / 100) * innerHeight;
@@ -491,9 +493,9 @@ const CumulativeLine = ({ bars, xScale, innerHeight, innerWidth, data }) => {
             <text x={leftX} y={thresholdY - 5} fill="#ef4444" fontSize={11} fontWeight="700">
                 80%
             </text>
-            <path d={linePath} fill="none" stroke="#3b82f6" strokeWidth={2.5} opacity={0.85} />
+            <path d={linePath} fill="none" stroke={accent} strokeWidth={2.5} opacity={0.85} />
             {dots.map((d) => (
-                <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r={3.5} fill="#3b82f6" />
+                <circle key={`${d.x}-${d.y}`} cx={d.x} cy={d.y} r={3.5} fill={accent} />
             ))}
         </g>
     );
@@ -512,6 +514,7 @@ const ParetoChart = ({
     exportData,
     compact = false,
 }) => {
+    const accent = useAccentHex();
     const cfg = useMemo(() => ({ ...DEFAULT_CONFIG, ...config }), [config]);
     const { currencyRate } = useContext(CurrencyRateContext);
     const [printError, setPrintError] = useState('');
@@ -858,7 +861,7 @@ const ParetoChart = ({
                             display: 'inline-block',
                             width: 14,
                             height: 0,
-                            borderTop: '2.5px solid #3b82f6',
+                            borderTop: `2.5px solid ${accent}`,
                             marginRight: 5,
                             verticalAlign: 'middle',
                         }}

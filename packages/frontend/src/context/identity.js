@@ -1,4 +1,4 @@
-import { currentIdentity, subscribeIdentity } from 'branding/identity';
+import { currentIdentity, subscribeIdentity, accentHex } from 'branding/identity';
 import { createContext, useContext, useEffect, useState } from 'react';
 
 const IdentityContext = createContext({ identity: currentIdentity() });
@@ -10,3 +10,5 @@ export function IdentityProvider({ children }) {
 }
 
 export const useIdentity = () => useContext(IdentityContext);
+
+export const useAccentHex = () => accentHex(useIdentity().identity.accent);

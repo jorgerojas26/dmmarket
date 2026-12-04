@@ -78,7 +78,7 @@
     place-items: center;
     width: 38px;
     height: 38px;
-    color: #a8cafa;
+    color: var(--brand-accent-light);
     background: #2a374a;
     border: 1px solid #3b4d66;
     border-radius: 14px;

@@ -6,6 +6,7 @@ import Table from 'components/Table';
 import { useSellersDashboard } from 'hooks/useSellers';
 import { DateTime } from 'luxon';
 import { useMemo } from 'react';
+import { useAccentHex } from 'context/identity';
 import { computeComparison, formatCurrency, formatNumber, formatPercent, getReportCurrency } from 'utils/format';
 import KpiCard from './KpiCard';
 import PanelHelpTitle from './PanelHelpTitle';
@@ -37,6 +38,7 @@ const INACTIVE_COLUMNS = [
 ];
 
 const SellersDashboard = ({ dateRange, showNoe, onSellerSelect }) => {
+    const accent = useAccentHex();
     const { data, error, isLoading } = useSellersDashboard(dateRange, showNoe);
 
     const kpis = data?.kpis;
@@ -352,9 +354,9 @@ const SellersDashboard = ({ dateRange, showNoe, onSellerSelect }) => {
                                     curve="monotoneX"
                                     axisBottom={{ tickSize: 5, tickPadding: 5, tickRotation: -30 }}
                                     axisLeft={{ tickSize: 5, tickPadding: 5, format: axisMoney }}
-                                    colors={['#3b82f6']}
+                                    colors={[accent]}
                                     pointSize={6}
-                                    pointColor="#3b82f6"
+                                    pointColor={accent}
                                     pointBorderWidth={2}
                                     pointBorderColor="#1e2126"
                                     enableArea={true}
@@ -362,7 +364,7 @@ const SellersDashboard = ({ dateRange, showNoe, onSellerSelect }) => {
                                     useMesh={true}
                                     enableGridX={false}
                                     tooltip={({ point }) => (
-                                        <ChartTooltip title={String(point.data.x)} color="#3b82f6">
+                                        <ChartTooltip title={String(point.data.x)} color={accent}>
                                             <span>Ventas</span>
                                             <strong>{formatCurrency(point.data.y)}</strong>
                                         </ChartTooltip>
