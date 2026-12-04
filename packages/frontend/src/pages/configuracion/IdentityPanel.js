@@ -1,6 +1,6 @@
 import { updateIdentity } from 'api/identity';
 import { useAuth } from 'auth/context';
-import { ACCENTS, applyIdentity, identityAlias, MARKS } from 'branding/identity';
+import { ACCENTS, accentHex, applyIdentity, identityAlias, MARKS } from 'branding/identity';
 import BrandMark from 'components/BrandMark';
 import { useIdentity } from 'context/identity';
 import { useEffect, useState } from 'react';
@@ -80,7 +80,7 @@ export default function IdentityPanel() {
                 {!editable && <span className="report-settings__badge">Solo lectura</span>}
             </header>
             <section className="report-settings__section">
-                <div className="identity-preview" aria-hidden="true">
+                <div className="identity-preview" style={{ '--brand-accent': accentHex(draft.accent) }} aria-hidden="true">
                     <span className="identity-preview-brand">
                         <BrandMark mark={draft.mark} size={16} />
                         <span className="identity-preview-code">{preview.code || '··'}</span>
