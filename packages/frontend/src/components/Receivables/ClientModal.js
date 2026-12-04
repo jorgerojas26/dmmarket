@@ -1,9 +1,8 @@
 import { fetchReceivableClientExport } from 'api/receivables';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import Modal from 'components/Modal';
 import { useReceivableClient } from 'hooks/useReceivables';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
@@ -26,8 +25,6 @@ import './styles.css';
 import './ClientModal.css';
 
 const DOCUMENTS_PAGE_SIZE = 20;
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
-
 export default function ClientModal({
     client,
     onClose,
@@ -266,7 +263,7 @@ export default function ClientModal({
             ]);
             const docDef = {
                 content: [
-                    { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
+                    ...reportHeader(),
                     { text: 'Estado de cuenta por cobrar', style: 'title' },
                     { text: firstPage.client.name || firstPage.client.id, style: 'client' },
                     {
@@ -335,7 +332,7 @@ export default function ClientModal({
                 pageSize: 'LETTER',
                 pageOrientation: 'landscape',
             };
-            pdfMake.createPdf(docDef).open();
+            reportPdf(docDef).open();
         } catch (printError) {
             console.error('No se pudo imprimir el estado de cuenta:', printError);
             setNotice({ variant: 'danger', message: 'No se pudo generar el estado de cuenta. Vuelve a intentarlo.' });

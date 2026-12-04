@@ -1,24 +1,21 @@
 import { fetchClientExport } from 'api/clients';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { ShowNoeContext } from 'context/show_noe';
 import { useClientsSinFacturar } from 'hooks/useClients';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useMemo, useState } from 'react';
 import { formatCurrency, formatMoney, formatNumber } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const LIMIT = 50;
 
 /**
  * Server-side table of clients without any invoice in [from, to].
  * Search, sort and pagination hit /api/clients/sin-facturar; global print
- * fetches all matching rows and exports them via pdfMake.
+ * fetches all matching rows and exports them via reportPdf.
  */
 const SinFacturarTable = ({ from, to, ruta, onRowSelect }) => {
     const { has } = useAuth('clients.inactive');
@@ -117,12 +114,7 @@ const SinFacturarTable = ({ from, to, ruta, onRowSelect }) => {
 
                 const docDef = {
                     content: [
-                        { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                        {
-                            text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                            style: 'header',
-                        },
-                        { text: 'R.I.F.: J-41270446-0', style: 'header' },
+                        ...reportHeader(),
                         { text: subtitle, style: 'subheader' },
                         {
                             style: 'table',
@@ -147,7 +139,7 @@ const SinFacturarTable = ({ from, to, ruta, onRowSelect }) => {
                     pageOrientation: config?.orientation || 'portrait',
                 };
 
-                pdfMake.createPdf(docDef).open();
+                reportPdf(docDef).open();
             } catch (err) {
                 if (err.name !== 'AbortError') setPrintError('No se pudo imprimir el reporte autorizado.');
             }

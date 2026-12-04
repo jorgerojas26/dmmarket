@@ -1,13 +1,12 @@
 import { fetchReceivableExport } from 'api/receivables';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import DateRangePicker from 'components/DateRangePicker';
 import RouteFilter from 'components/RouteFilter';
 import { darkSelectStyles } from 'components/selectStyles';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { usePaymentSubmissions, useReceivables } from 'hooks/useReceivables';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
@@ -24,8 +23,6 @@ import PaymentDrawer from './PaymentDrawer';
 import PaymentReview from './PaymentReview';
 import Summary from './Summary';
 import './styles.css';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const dueOptions = [
     { value: 'all', label: 'Todos los vencimientos' },
@@ -259,7 +256,7 @@ export default function Receivables() {
                     .join(' · ');
                 const docDef = {
                     content: [
-                        { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
+                        ...reportHeader(),
                         {
                             text: isHistory ? 'Historial de clientes · Cuentas por cobrar' : 'Cuentas por cobrar',
                             style: 'title',
@@ -291,7 +288,7 @@ export default function Receivables() {
                     pageSize: 'LETTER',
                     pageOrientation: config.orientation || 'landscape',
                 };
-                pdfMake.createPdf(docDef).open();
+                reportPdf(docDef).open();
             } catch (printError) {
                 console.error('No se pudo imprimir la cartera de cuentas por cobrar:', printError);
             }

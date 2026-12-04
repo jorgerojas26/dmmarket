@@ -6,12 +6,20 @@ import { useIdentity } from 'context/identity';
 import { useEffect, useState } from 'react';
 import './identity.css';
 
-const FIELDS = ['code', 'name', 'accent', 'mark'];
+const FIELDS = ['code', 'name', 'accent', 'mark', 'legalName', 'taxId', 'address'];
+const PRINTED_LIMITS = { legalName: 64, taxId: 24, address: 160 };
 const validCode = (code) => /^[A-Za-z0-9]{2,6}$/.test(code.trim());
 const validName = (name) => Boolean(name.trim()) && name.trim().length <= 48;
 
 function trimmed(draft) {
-    return { ...draft, code: draft.code.trim().toUpperCase(), name: draft.name.trim() };
+    return {
+        ...draft,
+        code: draft.code.trim().toUpperCase(),
+        name: draft.name.trim(),
+        legalName: draft.legalName.trim(),
+        taxId: draft.taxId.trim(),
+        address: draft.address.trim(),
+    };
 }
 
 export default function IdentityPanel() {
@@ -25,12 +33,23 @@ export default function IdentityPanel() {
 
     useEffect(() => {
         setDraft(identity);
-    }, [identity.code, identity.name, identity.accent, identity.mark]);
+    }, [
+        identity.code,
+        identity.name,
+        identity.accent,
+        identity.mark,
+        identity.legalName,
+        identity.taxId,
+        identity.address,
+    ]);
 
     const preview = trimmed(draft);
     const alias = identityAlias(preview);
     const changed = FIELDS.some((field) => preview[field] !== identity[field]);
-    const complete = validCode(draft.code) && validName(draft.name);
+    const complete =
+        validCode(draft.code) &&
+        validName(draft.name) &&
+        Object.entries(PRINTED_LIMITS).every(([field, limit]) => draft[field].length <= limit);
 
     const change = (field) => (event) => {
         const value = field === 'code' ? event.target.value.toUpperCase() : event.target.value;
@@ -115,6 +134,52 @@ export default function IdentityPanel() {
                             disabled={!editable || saving}
                             aria-invalid={draft.name ? !validName(draft.name) : undefined}
                         />
+                    </div>
+                </div>
+                <div className="report-settings__row">
+                    <div>
+                        <h2 id="identity-printed-label">Datos impresos</h2>
+                        <p id="identity-printed-help">
+                            Encabezado de los reportes en PDF. Se guarda por separado de la identidad visual.
+                        </p>
+                    </div>
+                    <div className="identity-printed">
+                        <label htmlFor="identity-legal-name">
+                            <span>Razón social</span>
+                            <input
+                                id="identity-legal-name"
+                                type="text"
+                                value={draft.legalName}
+                                onChange={change('legalName')}
+                                maxLength={PRINTED_LIMITS.legalName}
+                                autoComplete="off"
+                                disabled={!editable || saving}
+                            />
+                        </label>
+                        <label htmlFor="identity-tax-id">
+                            <span>R.I.F.</span>
+                            <input
+                                id="identity-tax-id"
+                                type="text"
+                                value={draft.taxId}
+                                onChange={change('taxId')}
+                                maxLength={PRINTED_LIMITS.taxId}
+                                autoComplete="off"
+                                disabled={!editable || saving}
+                            />
+                        </label>
+                        <label htmlFor="identity-address">
+                            <span>Dirección</span>
+                            <input
+                                id="identity-address"
+                                type="text"
+                                value={draft.address}
+                                onChange={change('address')}
+                                maxLength={PRINTED_LIMITS.address}
+                                autoComplete="off"
+                                disabled={!editable || saving}
+                            />
+                        </label>
                     </div>
                 </div>
                 <div className="report-settings__row">

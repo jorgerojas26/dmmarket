@@ -11,6 +11,9 @@ exports.up = async (knex) => {
     table.string("name", 48).notNullable();
     table.string("accent", 16).notNullable();
     table.string("mark", 16).notNullable();
+    table.string("legal_name", 64).notNullable();
+    table.string("tax_id", 24).notNullable();
+    table.string("address", 160).notNullable();
   });
   await knex("dmmarket_identity").insert({
     id: 1,
@@ -18,6 +21,9 @@ exports.up = async (knex) => {
     name: "Sistema de reportes",
     accent: "blue",
     mark: "circle",
+    legal_name: "ALIMENTOS DM MARKET, C.A.",
+    tax_id: "J-41270446-0",
+    address: "CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO ZONA POSTAL 2320.",
   });
 };
 

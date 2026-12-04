@@ -1,17 +1,14 @@
 import { fetchSellersExport } from 'api/sellers';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { ShowNoeContext } from 'context/show_noe';
 import { useSellersList } from 'hooks/useSellers';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { formatCurrency, formatMoney, formatNumber, formatPercent } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
-
-pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : pdfMake.vfs;
 
 const LIMIT = 20;
 
@@ -153,43 +150,40 @@ const SellersTable = ({ onRowSelect, dateRange }) => {
                     selected.map((column) => column.render(row)),
                 );
 
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            {
-                                text: [
-                                    'Desglose de Vendedores',
-                                    ...(dateRange
-                                        ? [
-                                              ` — Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} - ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                          ]
-                                        : []),
-                                    ...(search ? [` — Búsqueda: "${search}"`] : []),
-                                    ` · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
-                                ].join(''),
-                                style: 'subheader',
-                            },
-                            {
-                                style: 'table',
-                                table: {
-                                    headerRows: 1,
-                                    widths: selected.map((column) => column.width),
-                                    body: [selected.map((column) => column.Header), ...rows],
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 9 },
-                            subheader: { alignment: 'center', fontSize: 8, margin: [0, 4, 0, 2], bold: true },
-                            table: { margin: [0, 10, 0, 0], fontSize: 7 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        {
+                            text: [
+                                'Desglose de Vendedores',
+                                ...(dateRange
+                                    ? [
+                                          ` — Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} - ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                                      ]
+                                    : []),
+                                ...(search ? [` — Búsqueda: "${search}"`] : []),
+                                ` · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
+                            ].join(''),
+                            style: 'subheader',
                         },
-                        pageMargins: 30,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        {
+                            style: 'table',
+                            table: {
+                                headerRows: 1,
+                                widths: selected.map((column) => column.width),
+                                body: [selected.map((column) => column.Header), ...rows],
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 9 },
+                        subheader: { alignment: 'center', fontSize: 8, margin: [0, 4, 0, 2], bold: true },
+                        table: { margin: [0, 10, 0, 0], fontSize: 7 },
+                    },
+                    pageMargins: 30,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo imprimir el reporte autorizado de vendedores.');

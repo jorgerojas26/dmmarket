@@ -1,17 +1,14 @@
 import { useAuth } from 'auth/context';
+import { reportPdf } from 'branding/report';
 import Table from 'components/Table';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { useProducts } from 'hooks/useProducts';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from 'react-bootstrap';
 import { fetcher } from 'swr-config';
 import { convertReportAmount, formatCurrency, formatWeight, getReportCurrency } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
 import pdf from './pdf';
-
-pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
 const LIMIT = 20;
 
@@ -160,7 +157,7 @@ const InventoryTable = ({ categoryId, proveedorId }) => {
 
                 const pdfData = pdf(productsData, { currency }, { ...config, columns });
 
-                pdfMake.createPdf(pdfData).open();
+                reportPdf(pdfData).open();
             } catch (err) {
                 if (active.current && err.name !== 'AbortError')
                     setPrintError('No se pudo imprimir el inventario autorizado.');

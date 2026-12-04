@@ -1,6 +1,7 @@
 import { ResponsiveLine } from '@nivo/line';
 import { fetchSalesExport } from 'api/sales';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import ChartTooltip from 'components/ChartTooltip';
 import KpiCard from 'components/Dashboard/KpiCard';
 import OperationalDashboard from 'components/Dashboard/OperationalDashboard';
@@ -15,8 +16,6 @@ import { ShowNoeContext } from 'context/show_noe';
 import usePrivateState from 'hooks/usePrivateState';
 import { useSellerSales, useSellerSummary } from 'hooks/useSellers';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Alert, Badge } from 'react-bootstrap';
 import {
@@ -30,8 +29,6 @@ import {
 } from 'utils/format';
 import { sortRows } from 'utils/sortRows';
 import './styles.css';
-
-pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : pdfMake.vfs;
 
 const LIMIT = 50;
 const DEFAULT_SORT = [{ id: 'fecha', desc: true }];
@@ -237,47 +234,44 @@ const SellerDashboardModal = ({ show, onClose, seller, initialDateRange }) => {
                     if (key === 'fecha') return DateTime.fromISO(value).toFormat('dd/MM/yyyy');
                     return String(value ?? '');
                 };
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Ventas de: ${identity.name || 'Vendedor'}`, style: 'subtitle' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')} · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
-                                style: 'subtitle',
-                            },
-                            ...(salesSearch ? [{ text: `Búsqueda: ${salesSearch}`, style: 'subtitle' }] : []),
-                            {
-                                margin: [0, 12, 0, 0],
-                                fontSize: 8,
-                                table: {
-                                    headerRows: 1,
-                                    widths: columns.map((column) => (column.accessor === 'client' ? '*' : 'auto')),
-                                    body: [
-                                        columns.map((column) => ({ text: column.Header, bold: true })),
-                                        ...rows.map((row) =>
-                                            columns.map((column) => formatValue(column.accessor, row[column.accessor])),
-                                        ),
-                                        columns.map((column) => ({
-                                            text: moneyKeys.includes(column.accessor)
-                                                ? formatValue(column.accessor, result.totals?.[column.accessor] ?? 0)
-                                                : '',
-                                            bold: true,
-                                        })),
-                                    ],
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10, bold: true },
-                            subtitle: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 0] },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Ventas de: ${identity.name || 'Vendedor'}`, style: 'subtitle' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')} · ${showNoe ? 'Notas de entrega' : 'Facturas'}`,
+                            style: 'subtitle',
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        ...(salesSearch ? [{ text: `Búsqueda: ${salesSearch}`, style: 'subtitle' }] : []),
+                        {
+                            margin: [0, 12, 0, 0],
+                            fontSize: 8,
+                            table: {
+                                headerRows: 1,
+                                widths: columns.map((column) => (column.accessor === 'client' ? '*' : 'auto')),
+                                body: [
+                                    columns.map((column) => ({ text: column.Header, bold: true })),
+                                    ...rows.map((row) =>
+                                        columns.map((column) => formatValue(column.accessor, row[column.accessor])),
+                                    ),
+                                    columns.map((column) => ({
+                                        text: moneyKeys.includes(column.accessor)
+                                            ? formatValue(column.accessor, result.totals?.[column.accessor] ?? 0)
+                                            : '',
+                                        bold: true,
+                                    })),
+                                ],
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10, bold: true },
+                        subtitle: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 0] },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (error) {
                 console.error('Failed to print seller sales:', error);
                 setPrintError('No se pudo generar la impresión. Intenta nuevamente.');

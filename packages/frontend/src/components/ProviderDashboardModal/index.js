@@ -1,5 +1,6 @@
 import { fetchProviderExport, fetchProviderPurchaseExport, fetchProviderSaleExport } from 'api/providers';
 import { useAuth } from 'auth/context';
+import { reportHeader, reportPdf } from 'branding/report';
 import DateRangePicker from 'components/DateRangePicker';
 import Modal from 'components/Modal';
 import Table from 'components/Table';
@@ -17,8 +18,6 @@ import {
     useProviderSummary,
 } from 'hooks/useProviders';
 import { DateTime } from 'luxon';
-import pdfMake from 'pdfmake/build/pdfmake';
-import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { useSWRConfig } from 'swr';
@@ -29,8 +28,6 @@ import PurchaseDetailModal from './PurchaseDetailModal';
 import SaleDetailModal from './SaleDetailModal';
 import SellerDetailModal from './SellerDetailModal';
 import './styles.css';
-
-pdfMake.vfs = pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : pdfMake.vfs;
 
 const formatCurrency = (value) => (value == null ? 'No disponible' : formatCurrencyValue(value));
 
@@ -538,32 +535,25 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
             try {
                 const detail = await fetchProviderPurchaseExport(provider.IdProveedor, purchase.idFactura);
                 const table = documentTable(detail, formatCurrency);
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: DateTime.fromISO(detail.fecha).toFormat('dd/MM/yyyy'), style: 'header' },
-                            { text: `Factura de compra: ${detail.idFactura}`, style: 'subheader' },
-                            { text: `Proveedor: ${provider.Empresa}`, style: 'subheader', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table,
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: DateTime.fromISO(detail.fecha).toFormat('dd/MM/yyyy'), style: 'header' },
+                        { text: `Factura de compra: ${detail.idFactura}`, style: 'subheader' },
+                        { text: `Proveedor: ${provider.Empresa}`, style: 'subheader', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table,
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -601,34 +591,27 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
                         },
                     );
                 }
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Compras a: ${provider.Empresa}`, style: 'subheader' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                style: 'subheader',
-                                margin: [0, 0, 0, 12],
-                            },
-                            ...tables,
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            invoiceTitle: { fontSize: 9, bold: true },
-                            table: { margin: [0, 4, 0, 10], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Compras a: ${provider.Empresa}`, style: 'subheader' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                            style: 'subheader',
+                            margin: [0, 0, 0, 12],
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        ...tables,
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        invoiceTitle: { fontSize: 9, bold: true },
+                        table: { margin: [0, 4, 0, 10], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -667,34 +650,27 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
                         },
                     );
                 }
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Ventas de: ${provider.Empresa}`, style: 'subheader' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                style: 'subheader',
-                                margin: [0, 0, 0, 12],
-                            },
-                            ...tables,
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            invoiceTitle: { fontSize: 9, bold: true },
-                            table: { margin: [0, 4, 0, 10], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Ventas de: ${provider.Empresa}`, style: 'subheader' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                            style: 'subheader',
+                            margin: [0, 0, 0, 12],
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        ...tables,
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        invoiceTitle: { fontSize: 9, bold: true },
+                        table: { margin: [0, 4, 0, 10], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -725,39 +701,32 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
                     cols.map((c) => c.Header),
                     ...rows.map((r) => cols.map((c) => printCellValue(c, r, currency, rate))),
                 ];
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Clientes de: ${provider.Empresa}`, style: 'subheader' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                style: 'subheader',
-                                margin: [0, 0, 0, 12],
-                            },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
-                                    body,
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Clientes de: ${provider.Empresa}`, style: 'subheader' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                            style: 'subheader',
+                            margin: [0, 0, 0, 12],
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        {
+                            style: 'table',
+                            table: {
+                                widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
+                                body,
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -788,39 +757,32 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
                     cols.map((c) => c.Header),
                     ...rows.map((r) => cols.map((c) => printCellValue(c, r, currency, rate))),
                 ];
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Vendedores de: ${provider.Empresa}`, style: 'subheader' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                style: 'subheader',
-                                margin: [0, 0, 0, 12],
-                            },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
-                                    body,
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Vendedores de: ${provider.Empresa}`, style: 'subheader' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                            style: 'subheader',
+                            margin: [0, 0, 0, 12],
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        {
+                            style: 'table',
+                            table: {
+                                widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
+                                body,
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -851,39 +813,32 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
                     cols.map((c) => c.Header),
                     ...rows.map((r) => cols.map((c) => printCellValue(c, r, currency, rate))),
                 ];
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: `Productos de: ${provider.Empresa}`, style: 'subheader' },
-                            {
-                                text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
-                                style: 'subheader',
-                                margin: [0, 0, 0, 12],
-                            },
-                            {
-                                style: 'table',
-                                table: {
-                                    widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
-                                    body,
-                                },
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: `Productos de: ${provider.Empresa}`, style: 'subheader' },
+                        {
+                            text: `Período: ${DateTime.fromISO(dateRange.from).toFormat('dd/MM/yyyy')} — ${DateTime.fromISO(dateRange.to).toFormat('dd/MM/yyyy')}`,
+                            style: 'subheader',
+                            margin: [0, 0, 0, 12],
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                        pageOrientation: config?.orientation || 'portrait',
-                    })
-                    .open();
+                        {
+                            style: 'table',
+                            table: {
+                                widths: cols.map((_, i) => (i === 0 ? '*' : 'auto')),
+                                body,
+                            },
+                        },
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                    pageOrientation: config?.orientation || 'portrait',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
@@ -906,32 +861,25 @@ const ProviderDashboardModal = ({ show, onClose, provider }) => {
             try {
                 const detail = await fetchProviderSaleExport(provider.IdProveedor, sale.idFactura, showNoe);
                 const table = documentTable(detail, formatCurrency);
-                pdfMake
-                    .createPdf({
-                        content: [
-                            { text: 'ALIMENTOS DM MARKET, C.A.', style: 'header' },
-                            {
-                                text: 'CALLE ILUSTRES PROCERES LOCAL NRO S/N SECTOR CENTRO ALTAGRACIA DE ORITUCO DE ORITUCO ZONA POSTAL 2320.',
-                                style: 'header',
-                            },
-                            { text: 'R.I.F.: J-41270446-0', style: 'header' },
-                            { text: DateTime.fromISO(detail.fecha).toFormat('dd/MM/yyyy'), style: 'header' },
-                            { text: `Factura: ${detail.idFactura}`, style: 'subheader' },
-                            { text: `Proveedor: ${provider.Empresa}`, style: 'subheader', margin: [0, 0, 0, 12] },
-                            {
-                                style: 'table',
-                                table,
-                            },
-                        ],
-                        styles: {
-                            header: { alignment: 'center', fontSize: 10 },
-                            subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
-                            table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                reportPdf({
+                    content: [
+                        ...reportHeader(),
+                        { text: DateTime.fromISO(detail.fecha).toFormat('dd/MM/yyyy'), style: 'header' },
+                        { text: `Factura: ${detail.idFactura}`, style: 'subheader' },
+                        { text: `Proveedor: ${provider.Empresa}`, style: 'subheader', margin: [0, 0, 0, 12] },
+                        {
+                            style: 'table',
+                            table,
                         },
-                        pageMargins: 40,
-                        pageSize: 'LETTER',
-                    })
-                    .open();
+                    ],
+                    styles: {
+                        header: { alignment: 'center', fontSize: 10 },
+                        subheader: { alignment: 'center', fontSize: 9, margin: [0, 4, 0, 2] },
+                        table: { margin: [0, 10, 0, 0], fontSize: 8 },
+                    },
+                    pageMargins: 40,
+                    pageSize: 'LETTER',
+                }).open();
             } catch (err) {
                 if (err.name !== 'AbortError')
                     setPrintError('No se pudo completar la operación autorizada del proveedor.');
