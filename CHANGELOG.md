@@ -7,6 +7,15 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.19.1] - 2026-12-04
+
+### Correcciones
+
+- **Guardar la identidad del sistema ya no falla**: al guardar el código, el nombre, el
+  color, la forma o los datos impresos, la operación se rechazaba con un aviso de que el
+  servicio de acceso no estaba disponible y no se guardaba nada. Ahora la identidad se
+  guarda y el cambio queda registrado en auditoría con lo que había antes y lo que quedó.
+
 ## [v1.19.0] - 2026-12-04
 
 ### Nuevas funciones

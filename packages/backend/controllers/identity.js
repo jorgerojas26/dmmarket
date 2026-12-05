@@ -20,7 +20,7 @@ async function updateIdentity(connection, user, body, query) {
   await appendEvent(connection, {
     actorId: user.id,
     action: "identity.updated",
-    reason: JSON.stringify({ previous, next }),
+    details: { previous, next },
     occurredMs: Date.now(),
   });
   return next;
