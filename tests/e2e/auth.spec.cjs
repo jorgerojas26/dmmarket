@@ -92,7 +92,7 @@ test("configuración manual MFA permite mostrar y copiar la clave sin escanear",
     };
   });
   await copy.click();
-  await expect(page.getByRole("status").filter({ hasText: "No se pudo copiar" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Clave copiada" })).toBeVisible();
   await page.getByRole("button", { name: "Mostrar clave MFA", exact: true }).click();
   await expect(field).toHaveAttribute("type", "text");
   await page.getByLabel("Código de confirmación MFA", { exact: true }).fill(await environment.token(secret));

@@ -7,6 +7,60 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.19.0] - 2026-12-04
+
+### Nuevas funciones
+
+- **Cada sistema se distingue de los demás**: al trabajar con varios negocios abiertos
+  a la vez ya no se confunden las ventanas. Cada instalación tiene un código corto, un
+  color y una forma que aparecen en la pestaña del navegador, en la barra superior y en
+  la pantalla de acceso. Se editan en Configuración → Identidad, donde se elige el
+  nombre del negocio, un código de 2 a 6 letras o números, uno de seis colores y una de
+  cinco formas, con una vista previa que responde al instante. El color elegido tiñe
+  además botones, enlaces, focos, casillas y listas desplegables —incluidos sus estados
+  al pasar el puntero o deshabilitados—, así que todo el sistema se ve de ese color.
+
+- **Los reportes llevan el membrete y el pie del negocio**: en Configuración →
+  Identidad se indican la razón social, el R.I.F. y la dirección que se imprimen, así
+  que cada negocio imprime su propio encabezado en lugar de uno fijo. Las hojas de
+  cualquier reporte terminan con un pie que repite el código, el nombre del negocio y
+  el número de página, y el archivo se guarda como «código · nombre», de modo que una
+  hoja o un PDF suelto sigue diciendo a qué negocio pertenece.
+
+- **Desbloquear una cuenta bloqueada por intentos fallidos**: quien administra usuarios
+  puede quitar el bloqueo de una cuenta sin esperar el cuarto de hora de castigo, desde
+  el listado o desde el detalle del usuario. Las cuentas bloqueadas se señalan en la
+  lista, la acción pide confirmar la contraseña y queda registrada en auditoría.
+
+### Mejoras
+
+- **La auditoría de accesos explica por qué falló cada intento**: el registro de
+  sesiones y seguridad indica ahora el motivo en español —contraseña equivocada, cuenta
+  deshabilitada, usuario inexistente, credenciales cambiadas durante la comprobación o
+  usuario con formato inválido—; antes todos los intentos fallidos se veían igual.
+
+### Correcciones
+
+- **Una contraseña temporal vencida ya no deja fuera a quien tiene contraseña
+  definitiva**: la cuenta quedaba rechazada con «La contraseña temporal venció» aunque
+  la persona ya hubiera establecido su contraseña, y ningún cambio lo resolvía. El
+  vencimiento vuelve a aplicarse solo mientras esa credencial siga siendo la vigente.
+
+- **Restablecer la contraseña permite entrar de inmediato**: al entregar una credencial
+  nueva, la cuenta arrastraba el bloqueo por los intentos fallidos anteriores y seguía
+  rechazando el acceso hasta un cuarto de hora después, así que restablecer parecía no
+  servir. Ahora el restablecimiento libera esos intentos al mismo tiempo.
+
+- **Copiar la contraseña temporal y la clave de verificación funciona en la red
+  local**: con el sistema servido en la red interna, los botones de copiar fallaban y
+  había que transcribir los caracteres a mano; ya copian igual que en el resto de los
+  casos.
+
+- **Los espacios sobrantes al pegar el usuario o la contraseña ya no impiden entrar**:
+  una contraseña pegada desde un chat o una nota arrastraba espacios o saltos de línea,
+  el formulario los guardaba como parte de la contraseña y el acceso se rechazaba sin
+  explicación. Ahora se ignoran, y las contraseñas guardadas antes siguen sirviendo.
+
 ## [v1.18.6] - 2026-12-02
 
 ### Mejoras

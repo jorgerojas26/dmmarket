@@ -42,7 +42,8 @@ test("refresh conserva el marco de la app sin pantalla de comprobación ni datos
   try {
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect.poll(() => waiting).toBe(true);
-    await expect(page.locator(".app-navbar-brand")).toHaveText("SISTEMA DE REPORTES");
+    await expect(page.locator(".app-navbar-brand-code")).toHaveText("DM");
+    await expect(page.locator(".app-navbar-brand-name")).toHaveText("Sistema de reportes");
     await expect(page.getByText("Comprobando sesión…", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "DMMarket", exact: true })).toHaveCount(0);
     await expect(page.locator(".dashboard-kpi-card")).toHaveCount(0);

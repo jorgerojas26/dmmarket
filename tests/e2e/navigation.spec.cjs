@@ -46,7 +46,8 @@ test("URL directa y rutas pendientes no montan formularios ni consultas protegid
   const user = await inventoryUser(environment, [grant("inventory.read")]);
   await login(page, environment, user);
   await expect(page.getByRole("region", { name: "Inventario", exact: true })).toBeVisible();
-  await expect(page.locator(".app-navbar-brand")).toHaveText("SISTEMA DE REPORTES");
+  await expect(page.locator(".app-navbar-brand-code")).toHaveText("DM");
+  await expect(page.locator(".app-navbar-brand-name")).toHaveText("Sistema de reportes");
   await expect(page.getByRole("heading", { name: "DMMarket", exact: true })).toHaveCount(0);
   const frame = await page.locator("#main").boundingBox();
   expect(frame.width).toBe(1280);
