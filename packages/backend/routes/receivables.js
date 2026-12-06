@@ -7,8 +7,10 @@ const {
   requireReceivables,
   requireReceivablesOperation,
   requireReceivablesReview,
+  requireReceivablesReconcile,
 } = require("../controllers/receivables-policy");
 const { createPaymentApprovals } = require("../payment-approvals");
+const { createConciliation } = require("../conciliation");
 const { assertWritableReceivables } = require("../receivables-storage");
 const { appendEvent } = require("../auth/identity");
 const { invoiceDetail } = require("../controllers/sales");
@@ -31,6 +33,11 @@ function clientId(value) {
   if (typeof value !== "string" || !/^[\p{L}\p{N}._-]{1,15}$/u.test(value))
     throw Object.assign(new Error("Cliente no válido."), { status: 400 });
   return value;
+}
+
+function statementName(value) {
+  const text = typeof value === "string" ? value.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim() : "";
+  return (text || "extracto").slice(0, 180);
 }
 
 function createReceivablesRoutes({ sessions, security }) {
@@ -138,6 +145,13 @@ function createReceivablesRoutes({ sessions, security }) {
     ),
   );
   router.get(
+    "/receivables/conciliation",
+    handle(
+      (_service, _req, query, transaction) => createConciliation({ db: transaction }).review(query),
+      ["from", "to", "result", "page", "limit"],
+    ),
+  );
+  router.get(
     "/receivables/payments",
     handle(
       (_service, _req, query, transaction, access, user) => reviews(transaction, access, user.id).list(query),
@@ -175,6 +189,27 @@ function createReceivablesRoutes({ sessions, security }) {
     }, []),
   );
   router.use("/receivables", security.csrfProtection);
+  router.post(
+    "/receivables/conciliation/statements",
+    express.raw({ type: "application/octet-stream", limit: "2mb" }),
+    async (req, res, next) => {
+      try {
+        res.json(
+          await requestSession(sessions, req, {}, async ({ transaction, access, user }) => {
+            requireReceivablesReconcile(access);
+            if (!req.is("application/octet-stream") || !Buffer.isBuffer(req.body) || req.body.length === 0)
+              throw Object.assign(new Error("Envía el archivo del extracto."), { status: 415 });
+            return createConciliation({ db: transaction, actorId: user.id }).importStatement(
+              req.body,
+              statementName(req.query.filename),
+            );
+          }),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
   router.post(
     "/receivables/catalogs/:type/reorder",
     catalog((service, req) => service.reorderCatalog(req.params.type, req.body?.ids), true),

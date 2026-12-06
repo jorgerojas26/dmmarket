@@ -29,7 +29,7 @@ const DEFINITIONS = [
         "receivables",
         "Cuentas por cobrar",
         ["amounts", "personal"],
-        ["export", "payment", "void", "close", "reopen", "review"],
+        ["export", "payment", "void", "close", "reopen", "review", "reconcile"],
       ],
     ],
   ],
@@ -102,6 +102,7 @@ const LABELS = {
   close: "Cerrar deuda",
   reopen: "Reabrir deuda",
   review: "Revisar abonos",
+  reconcile: "Conciliar extractos bancarios",
 };
 const INFORMATION = ["amounts", "financial", "personal", "inventory"];
 const PRIVILEGED = [
@@ -117,6 +118,7 @@ const PRIVILEGED = [
   "close",
   "reopen",
   "review",
+  "reconcile",
 ];
 const NAVIGATION = {
   sales: ["dashboard", "breakdown", "dispatch"],

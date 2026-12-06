@@ -1,0 +1,13 @@
+# La conciliación bancaria verifica abonos con importes exactos y no crea dinero
+
+Los abonos se registran a mano y nadie comprueba si el dinero llegó al banco. El control se hacía fuera del sistema, comparando el extracto descargado de la web del banco contra los abonos del día: es lento y los cobros que nunca se registraron pasan inadvertidos.
+
+Se decidió importar el extracto bancario tal como lo descarga el banco y responder una sola pregunta por abono: ¿su importe está en el extracto? El emparejamiento es exacto en importe y moneda, dentro del período cubierto por los extractos importados. La referencia del banco y la cercanía de fechas solo desempatan cuando dos créditos comparten importe; nunca relajan el importe.
+
+El estado de cada abono se calcula al leer y no se guarda: verificado, sin respaldo —el período está importado y el dinero no aparece— o sin verificar —ese período no se ha importado—. No hay tabla de coincidencias, ni confirmación manual, ni cierre de conciliación: un abono nuevo queda verificado en cuanto exista el extracto que lo contiene, y una reimportación no puede duplicar líneas. La cobertura se acumula como unión de los rangos de fechas de cada archivo importado, de modo que un mes sin extracto no produce falsos culpables.
+
+Se importa una fila por crédito. Los débitos se leen para validar que el archivo esté completo —`saldo inicial + créditos + débitos = saldo final`— y se descartan: la conciliación es sobre dinero recibido. Los métodos que no pasan por el banco, como efectivo o las liquidaciones de tarjeta con comisión, quedan fuera; el abono en bolívares se compara con líneas en bolívares, sin conversión de tasa.
+
+Se descartaron tres alternativas: guardar una decisión por coincidencia —el usuario tendría que confirmar lo que el importe ya demuestra, y el estado quedaría obsoleto al registrar un abono posterior—; generar abonos desde líneas huérfanas —el extracto no identifica al cliente y aplicaría dinero a la cuenta equivocada, además de romper la aprobación de abonos—; y aceptar tolerancias por comisión bancaria —convertiría una diferencia de dinero en una coincidencia discutible.
+
+Esta decisión es deliberadamente parcial. La reversión de una transferencia llega como débito y no se detecta, así que un abono puede figurar como verificado sobre dinero devuelto. Hay un único formato de extracto soportado y cada banco nuevo exige su propio lector declarativo. No existe corrección manual de una coincidencia: si el emparejamiento se equivoca, se corrige la regla, no el dato. Los depósitos sin abono se informan pero no generan ninguna operación.

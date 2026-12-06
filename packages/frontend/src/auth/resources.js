@@ -45,6 +45,7 @@ const operations = {
     'receivables.void': 'clients.receivables.void',
     'receivables.close': 'clients.receivables.close',
     'receivables.reopen': 'clients.receivables.reopen',
+    'receivables.reconcile': 'clients.receivables.reconcile',
 };
 export function permissionReference(capability, resource) {
     if (operations[capability]) return permissionKey(operations[capability]);

@@ -91,3 +91,31 @@ _Avoid_: (n/a — es un flag técnico, no un concepto de negocio)
 **Tasa BCV (BCV Reference Rate)**:
 Tipo de cambio de referencia Bs/USD que el Banco Central de Venezuela publica una vez por día hábil con fecha valor. El BCV lo publica en dos columnas (compra y venta): DMMarket captura ambas en `bcv_tasas` para auditar la fuente, pero llama **tasa** a la de venta, que es el valor de referencia con el que se convierte. Es historial, no la tasa vigente de `divisas`.
 _Avoid_: Tasa oficial (esa es la de `divisas`, sin fecha, que mantiene el sistema de ventas), compra, venta (la aplicación expone una sola tasa)
+
+**Extracto bancario (Bank Statement)**:
+Archivo que el banco entrega con los movimientos de una cuenta en un período, descargado a mano desde su web. Se importa completo, se guarda una fila por crédito y se rechaza si sus propios totales no cuadran.
+_Avoid_: Estado de cuenta (usado por el banco para el PDF que no se importa), archivo de pagos
+
+**Crédito del extracto (Statement Credit)**:
+Movimiento del extracto en el que entra dinero a la cuenta. Es la única línea que se conserva y la que puede respaldar un abono.
+_Avoid_: Abono (el abono es el registro del sistema; el crédito es el hecho del banco), depósito
+
+**Cobertura del extracto (Statement Coverage)**:
+Rango de fechas que los extractos importados permiten afirmar. Se acumula por moneda como unión de los períodos de cada archivo; fuera de ella un abono no está ni verificado ni sin respaldo.
+_Avoid_: Período contable, cierre
+
+**Abono verificado (Verified Payment)**:
+Abono cuyo importe exacto aparece como crédito del extracto, en la misma moneda y dentro de la cobertura. No se guarda: se recalcula al consultar.
+_Avoid_: Abono conciliado (implica una decisión que el sistema no toma), abono aprobado (ese es el estado de la revisión)
+
+**Abono sin respaldo (Unbacked Payment)**:
+Abono cuya fecha cae dentro de la cobertura importada y cuyo importe no aparece en ningún crédito del extracto.
+_Avoid_: Abono perdido, abono rechazado
+
+**Abono sin verificar (Unverified Payment)**:
+Abono cuya fecha queda fuera de la cobertura importada, porque falta el extracto de ese período. No afirma nada sobre el dinero.
+_Avoid_: Abono sin respaldo
+
+**Depósito sin abono (Unmatched Deposit)**:
+Crédito del extracto que no coincide con ningún abono registrado. Se informa para que cobranza lo revise; no crea deuda ni abono.
+_Avoid_: Saldo a favor, ingreso

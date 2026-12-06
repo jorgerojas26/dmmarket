@@ -1,0 +1,131 @@
+.cxc-conciliation {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-width: 0;
+}
+.cxc-conciliation-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+.cxc-conciliation-file {
+    display: none;
+}
+.cxc-conciliation-hint {
+    margin: 0.4rem 0 0;
+    color: #adb5bd;
+    font-size: 0.78rem;
+}
+.cxc-conciliation-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #adb5bd;
+    font-size: 0.8rem;
+}
+.cxc-conciliation-uploads {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.cxc-conciliation-upload {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #343a40;
+    border-radius: 8px;
+    background: #1a1d21;
+    font-size: 0.82rem;
+}
+.cxc-conciliation-upload strong {
+    font-weight: 600;
+    color: #e9ecef;
+    overflow-wrap: anywhere;
+}
+.cxc-conciliation-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.8rem;
+}
+.cxc-conciliation-list {
+    min-width: 0;
+    max-height: 560px;
+}
+.cxc-conciliation-list .data-table {
+    height: auto;
+}
+.cxc-conciliation-client {
+    display: block;
+    max-width: 240px;
+    overflow: hidden;
+    color: #e9ecef;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cxc-conciliation-when {
+    white-space: nowrap;
+}
+.cxc-conciliation-evidence span {
+    display: block;
+    color: #e9ecef;
+}
+.cxc-conciliation-evidence small {
+    display: block;
+    font-size: 0.73rem;
+    overflow-wrap: anywhere;
+}
+.cxc-badge-verified {
+    border-color: #20c997;
+    color: #20c997;
+}
+.cxc-badge-unverified {
+    border-color: #dc3545;
+    color: #f28b93;
+}
+.cxc-badge-uncovered,
+.cxc-badge-warning {
+    border-color: #ffc107;
+    color: #ffc107;
+}
+.cxc-badge-uncovered {
+    border-color: #6c757d;
+    color: #adb5bd;
+}
+.cxc-conciliation-deposits {
+    padding: 0.9rem 1rem;
+}
+.cxc-conciliation-deposits summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #e9ecef;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cxc-conciliation-deposits[open] summary {
+    margin-bottom: 0.5rem;
+}
+.cxc-conciliation-deposits p {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+}
+@media (max-width: 767px) {
+    .cxc-conciliation-client {
+        max-width: 140px;
+    }
+    .cxc-conciliation-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
