@@ -10,8 +10,8 @@ import { dateLabel, dateTimeLabel, money } from './format';
 import './Conciliation.css';
 
 const outcomeLabels = {
-    VERIFIED: { label: 'Cayó en el banco', tone: 'verified' },
-    UNCONFIRMED: { label: 'Coincide el importe', tone: 'warning' },
+    VERIFIED: { label: 'Verificado', tone: 'verified' },
+    UNCONFIRMED: { label: 'Solo importe', tone: 'warning' },
     UNVERIFIED: { label: 'Sin respaldo', tone: 'unverified' },
     UNCOVERED: { label: 'Sin extracto', tone: 'uncovered' },
 };
@@ -80,10 +80,10 @@ function RunBody({ run, selected, onToggle }) {
     const amounts = can('amounts');
     const filters = [
         { value: 'VERIFIED', label: 'Verificados', count: summary.verified },
-        { value: 'UNCONFIRMED', label: 'Coincide el importe', count: summary.unconfirmed },
+        { value: 'UNCONFIRMED', label: 'Solo importe', count: summary.unconfirmed },
         { value: 'UNVERIFIED', label: 'Sin respaldo', count: summary.unverified },
         ...(summary.uncovered ? [{ value: 'UNCOVERED', label: 'Sin extracto', count: summary.uncovered }] : []),
-        { value: 'DEPOSITS', label: 'Depósitos sin abono', count: summary.deposits },
+        { value: 'DEPOSITS', label: 'Depósitos', count: summary.deposits },
     ];
     const items = [
         ...(selected.has('DEPOSITS') ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit })) : []),
