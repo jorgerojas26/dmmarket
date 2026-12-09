@@ -171,7 +171,7 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
       abono({ Referencia: "0123", Estado: "REJECTED" }),
     ]);
   await upload(reconciliation, statement());
-  const { status, body } = await reconciliation.client.request("/api/receivables/conciliation");
+  const { status, body } = await reconciliation.client.request("/api/receivables/conciliation?result=all&limit=200");
   expect(status).toBe(200);
   expect(body.summary).toMatchObject({
     verified: 2,

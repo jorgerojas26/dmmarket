@@ -1,10 +1,9 @@
 const { createHash } = require("node:crypto");
-const { localDate, dateOnly, timestamp } = require("./receivables");
+const { dateOnly, timestamp } = require("./receivables");
 const { Money, fail, fixed } = require("./utils/receivables-money");
 const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
-const STATES = ["PENDING", "APPROVED"];
 const RESULTS = ["all", "decision", "verified", "unconfirmed", "unverified", "uncovered", "unsupported"];
 const MARGIN_DAYS = 7;
 
@@ -227,42 +226,54 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
       .orderBy("Id");
     const coverage = coverageOf(statements);
     const periods = [...coverage.values()].flat();
-    const today = localDate(now());
     const starts = periods.map((range) => range.from).sort();
     const ends = periods.map((range) => range.to).sort();
-    const from = starts.length ? starts[0] : shift(today, -MARGIN_DAYS);
-    const to = ends.length && ends.at(-1) > today ? ends.at(-1) : today;
-    const abonos = await db("dmmarket_payment_submissions as s")
-      .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
-      .whereIn("s.Estado", STATES)
-      .whereNotIn("s.FormaPago", CASH_METHODS)
-      .where("s.FechaPago", ">=", from)
-      .where("s.FechaPago", "<=", to)
-      .orderBy("s.FechaPago")
-      .orderBy("s.Id")
-      .select(
-        "s.Id",
-        "s.OperacionId",
-        "s.IdCliente",
-        "s.FechaPago",
-        "s.MonedaPago",
-        "s.MontoPago",
-        "s.FormaPago",
-        "s.Referencia",
-        "s.Banco",
-        "s.Estado",
-        "s.Datos",
-        "c.Empresa as clientName",
+    const first = starts[0] || null;
+    const last = ends.length ? ends[ends.length - 1] : null;
+    const query = () =>
+      db("dmmarket_payment_submissions as s")
+        .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
+        .whereNotIn("s.FormaPago", CASH_METHODS)
+        .orderBy("s.FechaPago")
+        .orderBy("s.Id")
+        .select(
+          "s.Id",
+          "s.OperacionId",
+          "s.IdCliente",
+          "s.FechaPago",
+          "s.MonedaPago",
+          "s.MontoPago",
+          "s.FormaPago",
+          "s.Referencia",
+          "s.Banco",
+          "s.Estado",
+          "s.Datos",
+          "c.Empresa as clientName",
+        );
+    const abonos = await query().where("s.Estado", "PENDING");
+    if (last)
+      abonos.push(
+        ...(await query()
+          .where("s.Estado", "APPROVED")
+          .where("s.FechaPago", ">=", first)
+          .where("s.FechaPago", "<=", last)),
       );
-    const lines = await db("dmmarket_bank_statement_lines as l")
-      .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
-      .where("l.Fecha", ">=", shift(from, -MARGIN_DAYS))
-      .where("l.Fecha", "<=", shift(to, MARGIN_DAYS))
-      .orderBy("l.Fecha")
-      .orderBy("l.Id")
-      .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
+    abonos.sort((left, right) => {
+      const before = dateOnly(left.FechaPago);
+      const after = dateOnly(right.FechaPago);
+      return before === after ? left.Id - right.Id : before < after ? -1 : 1;
+    });
+    const lines = last
+      ? await db("dmmarket_bank_statement_lines as l")
+          .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
+          .where("l.Fecha", ">=", shift(first, -MARGIN_DAYS))
+          .where("l.Fecha", "<=", shift(last, MARGIN_DAYS))
+          .orderBy("l.Fecha")
+          .orderBy("l.Id")
+          .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda")
+      : [];
     const reconciled = reconcile(abonos, lines, coverage);
-    const deposits = reconciled.unused.filter((line) => dateOnly(line.Fecha) >= from && dateOnly(line.Fecha) <= to);
+    const deposits = reconciled.unused.filter((line) => dateOnly(line.Fecha) >= first && dateOnly(line.Fecha) <= last);
     return { statements, coverage, reconciled, deposits };
   }
 
@@ -279,7 +290,7 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
 
   const matches = (row, filter) => {
     if (filter === "all") return true;
-    if (filter === "decision") return row.approval === "PENDING";
+    if (filter === "decision") return row.approval === "PENDING" && row.result !== "UNCOVERED";
     if (filter === "unsupported") return row.approval === "APPROVED" && row.result === "UNVERIFIED";
     return row.approval === "PENDING" && row.result === filter.toUpperCase();
   };
