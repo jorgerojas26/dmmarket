@@ -1,15 +1,12 @@
 import { approveVerifiedPayments, uploadBankStatement } from 'api/receivables';
 import { useAuth } from 'auth/context';
 import Modal from 'components/Modal';
-import { darkSelectStyles } from 'components/selectStyles';
 import { useConciliation } from 'hooks/useReceivables';
 import { DateTime } from 'luxon';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
-import Form from 'react-bootstrap/Form';
 import Spinner from 'react-bootstrap/Spinner';
-import Select from 'react-select';
 import { dateLabel, money, today } from './format';
 import './Conciliation.css';
 
@@ -71,14 +68,10 @@ const uploadDetail = (result) => {
     return result.mensaje || 'Revisa el archivo e inténtalo de nuevo.';
 };
 
-const emptyMessage = (data, summary, filter) => {
-    if (!data?.statements?.length)
-        return `Todavía no has subido ningún extracto.${
-            summary?.uncovered ? ` ${summary.uncovered} abonos esperan el extracto de su período.` : ''
-        }`;
+const emptyMessage = (summary, filter) => {
     if (filter === 'decision')
         return summary?.uncovered > 0
-            ? `No hay nada por decidir ahora. ${summary.uncovered} abonos esperan el extracto de su período.`
+            ? 'No hay abonos que requieran decisión.'
             : 'Nada por conciliar. Todo lo registrado tiene respaldo en el banco.';
     if (filter === 'unsupported') return 'Ningún abono aprobado carece de respaldo.';
     return 'No hay abonos con este resultado.';
@@ -116,6 +109,7 @@ function Uploads({ results }) {
 function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
     const { can, runPrivileged } = useAuth();
     const picker = useRef(null);
+    const zone = useRef(null);
     const [step, setStep] = useState(mode === 'approve' ? 'result' : 'drop');
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
@@ -127,7 +121,6 @@ function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
     const verified = rows.reduce((total, row) => total + Math.round(Number(row.amount || 0) * 100), 0);
     const clients = new Set(rows.map((row) => row.client.id)).size;
     const busy = step === 'processing' || step === 'approving';
-
     const send = async (files) => {
         if (!files.length || busy) return;
         setStep('processing');
@@ -153,6 +146,25 @@ function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
         setStep('result');
         onChanged();
     };
+
+    const sendRef = useRef(send);
+    sendRef.current = send;
+
+    useEffect(() => {
+        const node = zone.current;
+        if (!node) return undefined;
+        const over = (event) => event.preventDefault();
+        const drop = (event) => {
+            event.preventDefault();
+            sendRef.current([...event.dataTransfer.files]);
+        };
+        node.addEventListener('dragover', over);
+        node.addEventListener('drop', drop);
+        return () => {
+            node.removeEventListener('dragover', over);
+            node.removeEventListener('drop', drop);
+        };
+    }, []);
 
     const approve = async () => {
         setStep('approving');
@@ -184,15 +196,7 @@ function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
             </Modal.Header>
             <Modal.Body>
                 {step === 'drop' && (
-                    <fieldset
-                        className="cxc-conciliation-drop"
-                        aria-label="Zona para arrastrar extractos"
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={(event) => {
-                            event.preventDefault();
-                            send([...event.dataTransfer.files]);
-                        }}
-                    >
+                    <div className="cxc-conciliation-drop" ref={zone}>
                         <p>Arrastra el extracto que descargaste del banco</p>
                         <Button variant="primary" onClick={() => picker.current?.click()}>
                             Seleccionar archivos
@@ -200,7 +204,7 @@ function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
                         <p className="cxc-muted">
                             .xlsx, .xls o .csv · hasta 2 MB cada uno · puedes seleccionar varios
                         </p>
-                    </fieldset>
+                    </div>
                 )}
 
                 {step === 'processing' && (
@@ -383,10 +387,8 @@ function ConciliationModal({ mode = 'upload', onClose, onChanged }) {
     );
 }
 
-export default function Conciliation() {
+export default function Conciliation({ filter = 'decision', page = 1, onPage = () => {}, onFilter = () => {} }) {
     const { can } = useAuth();
-    const [filter, setFilter] = useState('decision');
-    const [page, setPage] = useState(1);
     const [modal, setModal] = useState(null);
     const report = useConciliation({ result: filter, page, limit: 30 });
     const data = report.data;
@@ -398,21 +400,6 @@ export default function Conciliation() {
     const canReconcile = can('receivables.reconcile') && !missingSchema;
     const canApprove = can('receivables.review');
     const last = data?.statements?.[0];
-    const decision = summary ? summary.verified + summary.unconfirmed + summary.unverified : 0;
-    const options = [
-        { value: 'decision', label: `Requieren decisión (${decision})` },
-        { value: 'verified', label: `Listos para aprobar (${summary?.verified ?? 0})` },
-        { value: 'unconfirmed', label: `Solo coincide el importe (${summary?.unconfirmed ?? 0})` },
-        { value: 'unverified', label: `Sin respaldo (${summary?.unverified ?? 0})` },
-        { value: 'uncovered', label: `Sin extracto (${summary?.uncovered ?? 0})` },
-        { value: 'unsupported', label: `Aprobados sin respaldo (${summary?.unsupported ?? 0})` },
-        { value: 'all', label: 'Todos los abonos' },
-    ];
-    const change = (value) => {
-        setFilter(value);
-        setPage(1);
-    };
-
     return (
         <div
             className="cxc-conciliation"
@@ -421,21 +408,39 @@ export default function Conciliation() {
             aria-labelledby="cxc-view-conciliation"
         >
             <div className="cxc-conciliation-toolbar">
-                <div>
-                    <Button variant="primary" disabled={!canReconcile} onClick={() => setModal('upload')}>
-                        Conciliar extracto
-                    </Button>
-                    <p className="cxc-conciliation-hint">
-                        {missingSchema
-                            ? 'La base de datos todavía no tiene las tablas de conciliación.'
-                            : canReconcile
-                              ? 'Sube el extracto del banco y aprueba en bloque los abonos que ya cayeron.'
-                              : 'Tu cuenta puede consultar la conciliación, pero no importar extractos.'}
-                    </p>
-                </div>
+                <Button
+                    variant="primary"
+                    className="cxc-conciliation-cta"
+                    disabled={!canReconcile}
+                    title={canReconcile ? undefined : 'Tu cuenta no puede importar extractos'}
+                    onClick={() => setModal('upload')}
+                >
+                    <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M12 16V4" />
+                        <path d="m7 9 5-5 5 5" />
+                        <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                    </svg>
+                    Conciliar extracto
+                </Button>
                 {last && (
                     <p className="cxc-muted cxc-conciliation-last">
                         Último extracto: {dateLabel(last.desde)} a {dateLabel(last.hasta)} · {last.banco}
+                    </p>
+                )}
+                {last && (
+                    <p className="cxc-muted cxc-conciliation-last">
+                        Cobertura: {coverageLabel(data)}
+                        {summary?.oldest?.unverified && ` · sin respaldo desde ${ageLabel(summary.oldest.unverified)}`}
                     </p>
                 )}
             </div>
@@ -465,7 +470,7 @@ export default function Conciliation() {
             )}
 
             {summary && summary.unsupported > 0 && (
-                <button type="button" className="cxc-conciliation-alert" onClick={() => change('unsupported')}>
+                <button type="button" className="cxc-conciliation-alert" onClick={() => onFilter('unsupported')}>
                     <span className="cxc-badge cxc-badge-unverified">{summary.unsupported}</span>
                     {summary.unsupported === 1
                         ? 'abono aprobado que el banco no respalda'
@@ -473,33 +478,12 @@ export default function Conciliation() {
                 </button>
             )}
 
-            <div className="cxc-conciliation-filters">
-                <Form.Group className="cxc-filter">
-                    <Select
-                        inputId="cxc-conciliation-filter"
-                        aria-label="Qué abonos mostrar"
-                        options={options}
-                        value={options.find((option) => option.value === filter)}
-                        onChange={(option) => change(option?.value ?? 'decision')}
-                        isSearchable={false}
-                        styles={darkSelectStyles}
-                        classNamePrefix="search-select"
-                        menuPortalTarget={document.body}
-                        menuPlacement="auto"
-                    />
-                </Form.Group>
-                <span className="cxc-muted">
-                    {coverageLabel(data)}
-                    {summary?.oldest?.unverified && ` · sin respaldo desde ${ageLabel(summary.oldest.unverified)}`}
-                </span>
-            </div>
-
             {!data && !report.error ? (
                 <div className="cxc-loading" role="status">
                     <Spinner animation="border" size="sm" /> Cargando conciliación…
                 </div>
             ) : rows.length === 0 ? (
-                <p className="cxc-empty">{emptyMessage(data, summary, filter)}</p>
+                data?.statements?.length && <p className="cxc-empty">{emptyMessage(summary, filter)}</p>
             ) : (
                 <div className="table-container cxc-conciliation-list">
                     <table className="data-table">
@@ -584,7 +568,7 @@ export default function Conciliation() {
                             size="sm"
                             variant="outline-secondary"
                             disabled={page <= 1}
-                            onClick={() => setPage(page - 1)}
+                            onClick={() => onPage(page - 1)}
                         >
                             Anterior
                         </Button>
@@ -592,7 +576,7 @@ export default function Conciliation() {
                             size="sm"
                             variant="outline-secondary"
                             disabled={page >= pages}
-                            onClick={() => setPage(page + 1)}
+                            onClick={() => onPage(page + 1)}
                         >
                             Siguiente
                         </Button>
@@ -646,7 +630,7 @@ export default function Conciliation() {
                     mode={modal}
                     onClose={() => {
                         setModal(null);
-                        setPage(1);
+                        onPage(1);
                         report.mutate();
                     }}
                     onChanged={() => report.mutate()}

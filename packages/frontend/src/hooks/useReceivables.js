@@ -43,8 +43,8 @@ export function usePaymentSubmission(id) {
     });
 }
 
-export function useConciliation(filters) {
-    return useSWR(['conciliation', JSON.stringify(filters)], () => fetchConciliation(filters), {
+export function useConciliation(filters, enabled = true) {
+    return useSWR(enabled ? ['conciliation', JSON.stringify(filters)] : null, () => fetchConciliation(filters), {
         revalidateOnFocus: true,
     });
 }
