@@ -208,12 +208,15 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
   const run = (await upload(reconciliation, statement())).body.run;
   const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
   expect(body.summary).toMatchObject({ verified: 2, unconfirmed: 2, unverified: 2, uncovered: 0, deposits: 2 });
-  const verified = body.verified.map((row) => [row.reference, row.referenceMatch]);
+  const verified = body.data
+    .filter((row) => row.result === "VERIFIED")
+    .map((row) => [row.reference, row.referenceMatch]);
   expect(verified).toEqual([
     ["0123", "MATCH"],
     ["000124", "MATCH"],
   ]);
-  const exceptions = body.exceptions
+  const exceptions = body.data
+    .filter((row) => row.result === "UNCONFIRMED" || row.result === "UNVERIFIED")
     .map((row) => [row.amount, row.result, row.referenceMatch])
     .sort((left, right) => left[0].localeCompare(right[0]));
   expect(exceptions).toEqual([
@@ -222,7 +225,7 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
     ["700.0000", "UNCONFIRMED", "ABSENT"],
     ["800.0000", "UNVERIFIED", null],
   ]);
-  const hint = body.exceptions.find((row) => row.amount === "800.0000");
+  const hint = body.data.find((row) => row.amount === "800.0000");
   expect(hint.referenceFound).toMatchObject({ reference: "000900", amount: "900.0000" });
 });
 

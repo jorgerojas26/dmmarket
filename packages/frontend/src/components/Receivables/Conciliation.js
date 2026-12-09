@@ -10,8 +10,10 @@ import { dateLabel, dateTimeLabel, money } from './format';
 import './Conciliation.css';
 
 const outcomeLabels = {
+    VERIFIED: { label: 'Cayó en el banco', tone: 'verified' },
     UNCONFIRMED: { label: 'Coincide el importe', tone: 'warning' },
     UNVERIFIED: { label: 'Sin respaldo', tone: 'unverified' },
+    UNCOVERED: { label: 'Sin extracto', tone: 'uncovered' },
 };
 
 const referenceNotes = { ABSENT: 'sin referencia', MISMATCH: 'otra referencia' };
@@ -72,197 +74,107 @@ function Uploads({ results }) {
     );
 }
 
-function RunSummary({ run, onApproved }) {
-    const { can, runPrivileged } = useAuth();
-    const [busy, setBusy] = useState(false);
-    const [outcome, setOutcome] = useState(null);
-    const [error, setError] = useState('');
-    const { run: header, statements, summary, verified, exceptions, deposits, approvals } = run;
-    const pending = verified.filter((row) => row.approval === 'PENDING');
-    const applied = sumByCurrency(approvals.map((item) => ({ currency: item.currency, amount: item.applied })));
+function RunBody({ run, selected, onToggle }) {
+    const { can } = useAuth();
+    const { statements, summary, data, deposits } = run;
+    const amounts = can('amounts');
+    const filters = [
+        { value: 'VERIFIED', label: 'Verificados', count: summary.verified },
+        { value: 'UNCONFIRMED', label: 'Coincide el importe', count: summary.unconfirmed },
+        { value: 'UNVERIFIED', label: 'Sin respaldo', count: summary.unverified },
+        ...(summary.uncovered ? [{ value: 'UNCOVERED', label: 'Sin extracto', count: summary.uncovered }] : []),
+        { value: 'DEPOSITS', label: 'Depósitos sin abono', count: summary.deposits },
+    ];
+    const items = [
+        ...(selected.has('DEPOSITS') ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit })) : []),
+        ...data.filter((row) => selected.has(row.result)).map((row) => ({ kind: 'abono', ...row })),
+    ].sort((left, right) => (left.date === right.date ? 0 : left.date < right.date ? -1 : 1));
+    const mixed = selected.has('DEPOSITS') && selected.size > 1;
 
     return (
         <>
-            <ul className="cxc-conciliation-files">
-                {statements.map((statement) => (
-                    <li key={statement.id}>
-                        <strong>{statement.file}</strong>
-                        <span className="cxc-muted">
-                            {dateLabel(statement.from)} a {dateLabel(statement.to)} · {statement.bank}
-                        </span>
-                    </li>
+            <p className="cxc-conciliation-files">
+                {statements.map((statement) => statement.file).join(' · ')}
+                <span className="cxc-muted"> · {statements[0]?.bank}</span>
+            </p>
+
+            <div className="cxc-conciliation-filters">
+                {filters.map((filter) => (
+                    <label key={filter.value}>
+                        <input
+                            type="checkbox"
+                            checked={selected.has(filter.value)}
+                            onChange={() => onToggle(filter.value)}
+                        />
+                        {filter.label} <span className="cxc-muted">{filter.count}</span>
+                    </label>
                 ))}
-            </ul>
+            </div>
 
-            {outcome && (
-                <Alert variant="success" role="status" className="cxc-conciliation-notice">
-                    {outcome.approved.length} {outcome.approved.length === 1 ? 'abono aprobado' : 'abonos aprobados'}
-                    {applied.length ? ` · ${amountText(applied)} aplicados` : ''}
-                    {outcome.failed.length ? ` · ${outcome.failed.length} sin aprobar` : ''}
-                </Alert>
-            )}
-
-            <dl className="cxc-conciliation-result">
-                <div className={summary.verified ? 'cxc-conciliation-hit' : ''}>
-                    <dt>Verificados por referencia</dt>
-                    <dd>{summary.verified}</dd>
-                </div>
-                <div>
-                    <dt>Solo coincide el importe</dt>
-                    <dd>{summary.unconfirmed}</dd>
-                </div>
-                <div>
-                    <dt>Sin respaldo</dt>
-                    <dd>{summary.unverified}</dd>
-                </div>
-                <div>
-                    <dt>Depósitos sin abono</dt>
-                    <dd>{deposits.count}</dd>
-                </div>
-            </dl>
-
-            {pending.length > 0 ? (
-                <>
-                    <p className="cxc-conciliation-verdict">
-                        {pending.length} {pending.length === 1 ? 'abono tiene' : 'abonos tienen'} el respaldo del banco
-                        y siguen pendientes de aprobación.
-                    </p>
-                    <div className="table-container cxc-conciliation-summary">
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Cliente</th>
-                                    <th>Fecha</th>
-                                    {can('amounts') && <th>Importe</th>}
-                                    <th>Respaldo del banco</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {pending.map((row) => (
-                                    <tr key={row.id}>
-                                        <td className="cxc-conciliation-client">{row.client.name}</td>
-                                        <td className="cxc-conciliation-when">{dateLabel(row.date)}</td>
-                                        {can('amounts') && (
-                                            <td className="cxc-numeric">{money(row.amount, row.currency)}</td>
-                                        )}
-                                        <td>{row.evidence?.reference || '—'}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <p className="cxc-muted">
-                        No se puede deshacer. Un error se corrige anulando el abono, que conserva su historial.
-                    </p>
-                </>
+            {items.length === 0 ? (
+                <p className="cxc-empty">No hay abonos en los estados seleccionados.</p>
             ) : (
-                <p className="cxc-conciliation-verdict">
-                    {approvals.length
-                        ? 'Los abonos que respaldaba este extracto ya están aprobados.'
-                        : 'Este extracto no respalda ningún abono pendiente.'}
-                </p>
-            )}
-
-            {approvals.length > 0 && (
-                <div className="cxc-conciliation-approved">
-                    <p className="cxc-muted">
-                        {approvals.length} {approvals.length === 1 ? 'aprobado' : 'aprobados'} en esta conciliación
-                        {applied.length ? ` · ${amountText(applied)}` : ''}
-                    </p>
-                    <ul>
-                        {approvals.map((item) => (
-                            <li key={item.id}>
-                                <span>{item.clientName || 'Cliente'}</span>
-                                {can('amounts') && (
-                                    <span className="cxc-muted">{money(item.amount, item.currency)}</span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-
-            {exceptions.length > 0 && (
-                <details className="cxc-conciliation-details">
-                    <summary>Requieren revisión ({summary.unconfirmed + summary.unverified})</summary>
-                    <ul>
-                        {exceptions.map((row) => (
-                            <li key={row.id}>
-                                <span>{row.client.name}</span>
-                                {can('amounts') && <span className="cxc-muted">{money(row.amount, row.currency)}</span>}
-                                <span className={`cxc-badge cxc-badge-${outcomeLabels[row.result].tone}`}>
-                                    {outcomeLabels[row.result].label}
-                                </span>
-                                {row.referenceMatch && (
-                                    <span className="cxc-muted">{referenceNotes[row.referenceMatch]}</span>
-                                )}
-                                {row.referenceFound && (
-                                    <span className="cxc-conciliation-reference-found">
-                                        La referencia está en el extracto
-                                        {can('amounts')
-                                            ? ` por ${money(row.referenceFound.amount, row.referenceFound.currency)}`
-                                            : ' con otro importe'}
-                                    </span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </details>
-            )}
-
-            {deposits.count > 0 && (
-                <details className="cxc-conciliation-details">
-                    <summary>Depósitos sin abono registrado ({deposits.count})</summary>
-                    <ul>
-                        {deposits.data.map((deposit) => (
-                            <li key={`${deposit.date}-${deposit.reference}-${deposit.amount}`}>
-                                <span>{dateLabel(deposit.date)}</span>
-                                <span className="cxc-muted">{deposit.reference || 'sin referencia'}</span>
-                                {can('amounts') && (
-                                    <span className="cxc-muted">{money(deposit.amount, deposit.currency)}</span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </details>
-            )}
-
-            {error && (
-                <Alert variant="danger" role="alert">
-                    {error}
-                </Alert>
-            )}
-
-            {pending.length > 0 && !can('receivables.review') && (
-                <p className="cxc-muted">Tu cuenta puede consultar la conciliación, pero no aprobar abonos.</p>
-            )}
-
-            {pending.length > 0 && (
-                <div className="cxc-conciliation-approve">
-                    <Button
-                        variant="primary"
-                        disabled={busy || !can('receivables.review')}
-                        onClick={async () => {
-                            setBusy(true);
-                            setError('');
-                            try {
-                                const response = await runPrivileged(() =>
-                                    approveVerifiedPayments(
-                                        pending.map((row) => row.id),
-                                        header.id,
-                                    ),
-                                );
-                                setOutcome(response);
-                                await onApproved();
-                            } catch (failure) {
-                                setError(failure.message);
-                            } finally {
-                                setBusy(false);
-                            }
-                        }}
-                    >
-                        {busy ? 'Aprobando…' : `Aprobar ${pending.length}`}
-                    </Button>
+                <div className="table-container cxc-conciliation-runs">
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>{mixed ? 'Detalle' : 'Cliente'}</th>
+                                {amounts && <th>Importe</th>}
+                                <th>Estado</th>
+                                <th>Respaldo del banco</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map((item) =>
+                                item.kind === 'deposit' ? (
+                                    <tr key={`d-${item.date}-${item.reference}-${item.amount}`}>
+                                        <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
+                                        <td>{item.description || '—'}</td>
+                                        {amounts && (
+                                            <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
+                                        )}
+                                        <td>
+                                            <span className="cxc-badge cxc-badge-warning">Sin abono</span>
+                                        </td>
+                                        <td>{item.reference || '—'}</td>
+                                    </tr>
+                                ) : (
+                                    <tr key={item.id}>
+                                        <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
+                                        <td className="cxc-conciliation-client">{item.client.name}</td>
+                                        {amounts && (
+                                            <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
+                                        )}
+                                        <td>
+                                            <span className={`cxc-badge cxc-badge-${outcomeLabels[item.result].tone}`}>
+                                                {outcomeLabels[item.result].label}
+                                            </span>
+                                            {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
+                                                <small className="cxc-muted"> aprobado</small>
+                                            )}
+                                        </td>
+                                        <td>
+                                            {item.evidence?.reference || '—'}
+                                            {item.referenceMatch && (
+                                                <small className="cxc-muted cxc-conciliation-note">
+                                                    {referenceNotes[item.referenceMatch]}
+                                                </small>
+                                            )}
+                                            {item.referenceFound && (
+                                                <small className="cxc-conciliation-reference-found">
+                                                    La referencia está en el extracto
+                                                    {amounts
+                                                        ? ` por ${money(item.referenceFound.amount, item.referenceFound.currency)}`
+                                                        : ' con otro importe'}
+                                                </small>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ),
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             )}
         </>
@@ -270,15 +182,44 @@ function RunSummary({ run, onApproved }) {
 }
 
 function ConciliationModal({ initialRun = null, onClose, onChanged }) {
+    const { can, runPrivileged } = useAuth();
     const picker = useRef(null);
     const zone = useRef(null);
     const [run, setRun] = useState(initialRun);
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
+    const [selected, setSelected] = useState(() => new Set(['VERIFIED']));
+    const [approving, setApproving] = useState(false);
+    const [outcome, setOutcome] = useState(null);
+    const [error, setError] = useState('');
     const detail = useConciliationRun(run);
-    const busy = step === 'processing';
+    const busy = step === 'processing' || approving;
     const data = detail.data || null;
+    const pending = (data?.data || []).filter((row) => row.result === 'VERIFIED' && row.approval === 'PENDING');
+    const applied = outcome
+        ? sumByCurrency(outcome.approved.map((item) => ({ currency: item.currency, amount: item.applied })))
+        : [];
+
+    const approve = async () => {
+        setApproving(true);
+        setError('');
+        try {
+            const response = await runPrivileged(() =>
+                approveVerifiedPayments(
+                    pending.map((row) => row.id),
+                    data.run.id,
+                ),
+            );
+            setOutcome(response);
+            await detail.mutate();
+            onChanged();
+        } catch (failure) {
+            setError(failure.message);
+        } finally {
+            setApproving(false);
+        }
+    };
     const send = async (files) => {
         if (!files.length || busy) return;
         setStep('processing');
@@ -367,6 +308,20 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
 
                 {step !== 'drop' && step !== 'processing' && <Uploads results={uploads} />}
 
+                {outcome && (
+                    <Alert variant="success" role="status" className="cxc-conciliation-notice">
+                        {outcome.approved.length}{' '}
+                        {outcome.approved.length === 1 ? 'abono aprobado' : 'abonos aprobados'}
+                        {applied.length ? ` · ${amountText(applied)} aplicados` : ''}
+                        {outcome.failed.length ? ` · ${outcome.failed.length} sin aprobar` : ''}
+                    </Alert>
+                )}
+                {error && (
+                    <Alert variant="danger" role="alert">
+                        {error}
+                    </Alert>
+                )}
+
                 {step === 'view' && !run && (
                     <p className="cxc-conciliation-verdict">
                         {uploads?.length && uploads.every((item) => item.estado === 'duplicado')
@@ -387,12 +342,17 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunSummary
+                        <RunBody
                             run={data}
-                            onApproved={async () => {
-                                await detail.mutate();
-                                onChanged();
-                            }}
+                            selected={selected}
+                            onToggle={(value) =>
+                                setSelected((current) => {
+                                    const next = new Set(current);
+                                    if (next.has(value)) next.delete(value);
+                                    else next.add(value);
+                                    return next;
+                                })
+                            }
                         />
                     ))}
             </Modal.Body>
@@ -408,14 +368,18 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                         event.target.value = '';
                     }}
                 />
-                {step === 'processing' ? (
+                <Button variant="outline-secondary" onClick={onClose} disabled={busy}>
+                    Cancelar
+                </Button>
+                {step === 'view' && pending.length > 0 && (
+                    <Button variant="primary" onClick={approve} disabled={busy || !can('receivables.review')}>
+                        {approving ? 'Aprobando…' : `Aprobar ${pending.length}`}
+                    </Button>
+                )}
+                {busy && step === 'processing' && (
                     <span className="cxc-conciliation-progress" role="status">
                         <Spinner animation="border" size="sm" /> Leyendo…
                     </span>
-                ) : (
-                    <Button variant={step === 'drop' ? 'outline-secondary' : 'primary'} onClick={onClose}>
-                        {step === 'drop' ? 'Cancelar' : 'Cerrar'}
-                    </Button>
                 )}
             </Modal.Footer>
         </Modal>

@@ -356,9 +356,8 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         )
       : [];
     const reconciled = reconcile(abonos, lines, coverageOf(statements));
-    const verified = reconciled.data.filter((item) => item.result === "VERIFIED");
     const summary = {
-      verified: verified.length,
+      verified: reconciled.data.filter((item) => item.result === "VERIFIED").length,
       unconfirmed: reconciled.data.filter((item) => item.result === "UNCONFIRMED").length,
       unverified: reconciled.data.filter((item) => item.result === "UNVERIFIED").length,
       uncovered: reconciled.data.filter((item) => item.result === "UNCOVERED").length,
@@ -401,13 +400,10 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         to: dateOnly(statement.Hasta),
       })),
       summary,
-      verified,
-      exceptions: reconciled.data
-        .filter((item) => item.result === "UNCONFIRMED" || item.result === "UNVERIFIED")
-        .slice(0, 50),
+      data: reconciled.data,
       deposits: {
         count: reconciled.unused.length,
-        data: reconciled.unused.slice(0, 20).map((line) => ({
+        data: reconciled.unused.slice(0, 100).map((line) => ({
           date: dateOnly(line.Fecha),
           reference: line.Referencia || null,
           description: line.Descripcion || null,
