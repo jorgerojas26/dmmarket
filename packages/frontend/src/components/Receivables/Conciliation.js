@@ -5,6 +5,8 @@ import { useConciliationRun, useConciliationRuns } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
+import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
+import Popover from 'react-bootstrap/Popover';
 import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
@@ -72,6 +74,15 @@ function Uploads({ results }) {
         </ul>
     );
 }
+
+const states = [
+    { label: 'Verificado', text: 'el banco confirma el pago con la referencia del abono.' },
+    { label: 'Sin referencia', text: 'coincide el importe, pero el abono no tiene referencia.' },
+    { label: 'Otra referencia', text: 'coincide el importe, pero la referencia es distinta.' },
+    { label: 'No está en el extracto', text: 'el período sí se importó y ese importe no aparece.' },
+    { label: 'Falta el extracto', text: 'no se importó el extracto de ese período.' },
+    { label: 'Sin abono', text: 'el banco lo cobró y no hay abono registrado.' },
+];
 
 function RunBody({ run, tab, onTab }) {
     const { can } = useAuth();
@@ -155,7 +166,40 @@ function RunBody({ run, tab, onTab }) {
                                 <th>Fecha</th>
                                 <th>{tab === 'deposits' ? 'Descripción del banco' : 'Cliente'}</th>
                                 {amounts && <th>Importe</th>}
-                                <th>Estado</th>
+                                <th>
+                                    <span className="cxc-conciliation-th">
+                                        Estado
+                                        <OverlayTrigger
+                                            trigger="click"
+                                            rootClose
+                                            placement="bottom"
+                                            overlay={
+                                                <Popover
+                                                    id="cxc-conciliation-estado-ayuda"
+                                                    className="kpi-help-popover"
+                                                >
+                                                    <Popover.Body>
+                                                        {states.map((state) => (
+                                                            <div key={state.label} className="kpi-help-line">
+                                                                <span className="kpi-help-k">{state.label}: </span>
+                                                                {state.text}
+                                                            </div>
+                                                        ))}
+                                                    </Popover.Body>
+                                                </Popover>
+                                            }
+                                        >
+                                            <button
+                                                type="button"
+                                                className="panel-help-btn"
+                                                aria-label="Ayuda sobre el estado"
+                                                title="Ayuda sobre el estado"
+                                            >
+                                                ?
+                                            </button>
+                                        </OverlayTrigger>
+                                    </span>
+                                </th>
                                 <th>Respaldo del banco</th>
                             </tr>
                         </thead>
@@ -173,7 +217,9 @@ function RunBody({ run, tab, onTab }) {
                                                 className="cxc-conciliation-mark cxc-conciliation-mark-uncovered"
                                                 aria-hidden="true"
                                             />
-                                            Sin abono
+                                            <span className="cxc-conciliation-label cxc-conciliation-label-uncovered">
+                                                Sin abono
+                                            </span>
                                         </td>
                                         <td>{item.reference || '—'}</td>
                                     </tr>
@@ -191,7 +237,11 @@ function RunBody({ run, tab, onTab }) {
                                                 className={`cxc-conciliation-mark cxc-conciliation-mark-${statusOf(item).tone}`}
                                                 aria-hidden="true"
                                             />
-                                            {statusOf(item).label}
+                                            <span
+                                                className={`cxc-conciliation-label cxc-conciliation-label-${statusOf(item).tone}`}
+                                            >
+                                                {statusOf(item).label}
+                                            </span>
                                             {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
                                                 <span className="cxc-muted"> · aprobado</span>
                                             )}
