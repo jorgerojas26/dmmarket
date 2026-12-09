@@ -74,7 +74,8 @@ export default function Conciliation() {
     const summary = data?.summary;
     const pages = Math.ceil((data?.total || 0) / 30);
     const amounts = can('amounts');
-    const canReconcile = can('receivables.reconcile');
+    const missingSchema = report.error?.code === 'CXC_SCHEMA_UNAVAILABLE';
+    const canReconcile = can('receivables.reconcile') && !missingSchema;
 
     const send = async (files) => {
         if (!files?.length) return;
@@ -146,9 +147,11 @@ export default function Conciliation() {
                         {busy ? 'Importando…' : 'Subir extractos'}
                     </Button>
                     <p className="cxc-conciliation-hint">
-                        {canReconcile
-                            ? 'Puedes seleccionar varios archivos de distintos bancos. Máximo 2 MB por archivo.'
-                            : 'Tu cuenta puede consultar la conciliación, pero no importar extractos.'}
+                        {missingSchema
+                            ? 'La base de datos todavía no tiene las tablas de conciliación.'
+                            : canReconcile
+                              ? 'Puedes seleccionar varios archivos de distintos bancos. Máximo 2 MB por archivo.'
+                              : 'Tu cuenta puede consultar la conciliación, pero no importar extractos.'}
                     </p>
                 </div>
                 {busy && (
@@ -175,7 +178,9 @@ export default function Conciliation() {
 
             {report.error && (
                 <Alert variant="danger" role="alert">
-                    {report.error.message}
+                    {missingSchema
+                        ? 'La conciliación bancaria necesita que se apliquen las migraciones pendientes de la base de datos. Reinicia el servicio con bun run dev y vuelve a intentarlo.'
+                        : report.error.message}
                     <Button variant="link" size="sm" onClick={() => report.mutate()}>
                         Reintentar
                     </Button>
