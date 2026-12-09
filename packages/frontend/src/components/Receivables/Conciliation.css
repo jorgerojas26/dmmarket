@@ -134,28 +134,20 @@
     min-width: 0;
     height: min(48vh, 380px);
 }
-.cxc-conciliation-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem 1.1rem;
-    font-size: 0.8rem;
+.cxc-conciliation-tabs {
+    margin-top: 0.1rem;
 }
-.cxc-conciliation-filters label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-    color: #ced4da;
-    cursor: pointer;
+.cxc-conciliation-tabs .report-tab-button {
+    padding: 0.55rem 0.9rem;
+    font-size: 0.84rem;
 }
-.cxc-conciliation-filters input {
-    width: 0.95rem;
-    height: 0.95rem;
-    margin: 0;
-    accent-color: var(--brand-accent, #0d6efd);
-    cursor: pointer;
-}
-.cxc-conciliation-filters .cxc-muted {
+.cxc-conciliation-count {
+    color: #6c757d;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
+}
+.cxc-conciliation-tabs .report-tab-button.active .cxc-conciliation-count {
+    color: var(--brand-accent);
 }
 .cxc-conciliation-files {
     margin: 0;

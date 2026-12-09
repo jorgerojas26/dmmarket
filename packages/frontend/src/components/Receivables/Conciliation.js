@@ -78,7 +78,7 @@ function Uploads({ results }) {
     );
 }
 
-function RunBody({ run, selected, onToggle }) {
+function RunBody({ run, tab, onTab }) {
     const { can } = useAuth();
     const { statements, summary, data, deposits } = run;
     const amounts = can('amounts');
@@ -91,17 +91,12 @@ function RunBody({ run, selected, onToggle }) {
         },
         { value: 'deposits', label: 'Cobros sin registrar', count: summary.deposits },
     ];
-    const items = [
-        ...(selected.has('deposits') ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit })) : []),
-        ...data
-            .filter(
-                (row) =>
-                    (selected.has('verified') && row.result === 'VERIFIED') ||
-                    (selected.has('unverified') && row.result !== 'VERIFIED'),
-            )
-            .map((row) => ({ kind: 'abono', ...row })),
-    ].sort((left, right) => (left.date === right.date ? 0 : left.date < right.date ? -1 : 1));
-    const mixed = selected.has('deposits') && selected.size > 1;
+    const items =
+        tab === 'deposits'
+            ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit }))
+            : data
+                  .filter((row) => (tab === 'verified' ? row.result === 'VERIFIED' : row.result !== 'VERIFIED'))
+                  .map((row) => ({ kind: 'abono', ...row }));
 
     return (
         <>
@@ -110,16 +105,34 @@ function RunBody({ run, selected, onToggle }) {
                 <span className="cxc-muted"> · {statements[0]?.bank}</span>
             </p>
 
-            <div className="cxc-conciliation-filters">
+            <div className="report-tab-nav cxc-conciliation-tabs" role="tablist" aria-label="Estado de la conciliación">
                 {filters.map((filter) => (
-                    <label key={filter.value}>
-                        <input
-                            type="checkbox"
-                            checked={selected.has(filter.value)}
-                            onChange={() => onToggle(filter.value)}
-                        />
-                        {filter.label} <span className="cxc-muted">{filter.count}</span>
-                    </label>
+                    <button
+                        key={filter.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === filter.value}
+                        tabIndex={tab === filter.value ? 0 : -1}
+                        className={`report-tab-button${tab === filter.value ? ' active' : ''}`}
+                        onClick={() => onTab(filter.value)}
+                        onKeyDown={(event) => {
+                            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                            event.preventDefault();
+                            const index = filters.findIndex((item) => item.value === tab);
+                            const next =
+                                event.key === 'Home'
+                                    ? 0
+                                    : event.key === 'End'
+                                      ? filters.length - 1
+                                      : event.key === 'ArrowRight'
+                                        ? (index + 1) % filters.length
+                                        : (index - 1 + filters.length) % filters.length;
+                            onTab(filters[next].value);
+                        }}
+                    >
+                        {filter.label}
+                        <span className="cxc-conciliation-count">{filter.count}</span>
+                    </button>
                 ))}
             </div>
 
@@ -131,7 +144,7 @@ function RunBody({ run, selected, onToggle }) {
                         <thead>
                             <tr>
                                 <th>Fecha</th>
-                                <th>{mixed ? 'Detalle' : 'Cliente'}</th>
+                                <th>{tab === 'deposits' ? 'Descripción del banco' : 'Cliente'}</th>
                                 {amounts && <th>Importe</th>}
                                 <th>Estado</th>
                                 <th>Respaldo del banco</th>
@@ -201,7 +214,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
-    const [selected, setSelected] = useState(() => new Set(['verified']));
+    const [tab, setTab] = useState('verified');
     const [approving, setApproving] = useState(false);
     const [outcome, setOutcome] = useState(null);
     const [error, setError] = useState('');
@@ -354,18 +367,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody
-                            run={data}
-                            selected={selected}
-                            onToggle={(value) =>
-                                setSelected((current) => {
-                                    const next = new Set(current);
-                                    if (next.has(value)) next.delete(value);
-                                    else next.add(value);
-                                    return next;
-                                })
-                            }
-                        />
+                        <RunBody run={data} tab={tab} onTab={setTab} />
                     ))}
             </Modal.Body>
             <Modal.Footer>
