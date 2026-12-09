@@ -154,11 +154,15 @@ function createReceivablesRoutes({ sessions, security }) {
     ),
   );
   router.get(
-    "/receivables/conciliation",
+    "/receivables/conciliation/runs",
     handle(
-      (_service, _req, query, transaction) => createConciliation({ db: transaction }).review(query),
-      ["result", "page", "limit"],
+      (_service, _req, query, transaction) => createConciliation({ db: transaction }).runs(query),
+      ["page", "limit"],
     ),
+  );
+  router.get(
+    "/receivables/conciliation/runs/:id",
+    handle((_service, req, _query, transaction) => createConciliation({ db: transaction }).run(req.params.id), []),
   );
   router.get(
     "/receivables/payments",
@@ -206,10 +210,18 @@ function createReceivablesRoutes({ sessions, security }) {
           requireReceivablesReconcile(access);
           requireReceivablesReview(access);
           await assertWritableReceivables(transaction);
-          if (!req.body || Array.isArray(req.body) || Object.keys(req.body).some((key) => key !== "ids"))
+          if (
+            !req.body ||
+            Array.isArray(req.body) ||
+            Object.keys(req.body).some((key) => !["ids", "run"].includes(key))
+          )
             throw Object.assign(new Error("La aprobación masiva no es válida."), { status: 400 });
           const ids = batch(req.body.ids);
-          const outcomes = await createConciliation({ db: transaction }).outcomes();
+          const conciliation = createConciliation({ db: transaction });
+          const run = req.body.run === undefined || req.body.run === null ? null : Number(req.body.run);
+          if (run !== null && (!Number.isSafeInteger(run) || run < 1))
+            throw Object.assign(new Error("La conciliación seleccionada no es válida."), { status: 400 });
+          const outcomes = await conciliation.outcomes();
           const approvals = reviews(transaction, access, user.id);
           const approved = [];
           const skipped = [];
@@ -233,12 +245,14 @@ function createReceivablesRoutes({ sessions, security }) {
               if (!detail.proposal?.snapshot)
                 throw new Error(detail.proposalError || "No se pudo calcular la aplicación del abono.");
               const { result } = await approvals.approve(id, { snapshot: detail.proposal.snapshot });
-              approved.push({
+              const item = {
                 id,
                 currency: outcome.currency,
                 applied: result?.applied || null,
                 excess: result?.excess || null,
-              });
+              };
+              approved.push(item);
+              if (run !== null) await conciliation.recordApproval(run, item);
               await appendEvent(transaction, {
                 actorId: user.id,
                 action: "receivables.approved",
@@ -269,6 +283,7 @@ function createReceivablesRoutes({ sessions, security }) {
             return createConciliation({ db: transaction, actorId: user.id }).importStatement(
               req.body,
               statementName(req.query.filename),
+              req.query.run,
             );
           }),
         );

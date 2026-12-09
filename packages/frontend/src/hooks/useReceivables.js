@@ -1,5 +1,6 @@
 import {
-    fetchConciliation,
+    fetchConciliationRun,
+    fetchConciliationRuns,
     fetchPaymentSubmission,
     fetchPaymentSubmissions,
     fetchReceivableBanks,
@@ -43,8 +44,14 @@ export function usePaymentSubmission(id) {
     });
 }
 
-export function useConciliation(filters, enabled = true) {
-    return useSWR(enabled ? ['conciliation', JSON.stringify(filters)] : null, () => fetchConciliation(filters), {
+export function useConciliationRuns(filters) {
+    return useSWR(['conciliation-runs', JSON.stringify(filters)], () => fetchConciliationRuns(filters), {
+        revalidateOnFocus: true,
+    });
+}
+
+export function useConciliationRun(id) {
+    return useSWR(id ? ['conciliation-run', id] : null, () => fetchConciliationRun(id), {
         revalidateOnFocus: true,
     });
 }

@@ -49,7 +49,7 @@ test("MySQL de Compose persiste todas las tablas propias en InnoDB/utf8_bin", as
     .db("information_schema.TABLES")
     .whereRaw("TABLE_SCHEMA = DATABASE()")
     .select("TABLE_NAME", "ENGINE", "TABLE_COLLATION");
-  expect(rows).toHaveLength(migration.tables.length + 11);
+  expect(rows).toHaveLength(migration.tables.length + 13);
   const general = [
     "dmmarket_settings",
     "dmmarket_bank_settings",
@@ -57,6 +57,8 @@ test("MySQL de Compose persiste todas las tablas propias en InnoDB/utf8_bin", as
     "dmmarket_payment_submissions",
     "dmmarket_bank_statements",
     "dmmarket_bank_statement_lines",
+    "dmmarket_conciliation_runs",
+    "dmmarket_conciliation_approvals",
   ];
   expect(
     rows.every(

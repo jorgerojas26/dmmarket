@@ -1,17 +1,22 @@
 const { createHash } = require("node:crypto");
 const { dateOnly, timestamp } = require("./receivables");
-const { Money, fail, fixed } = require("./utils/receivables-money");
+const { fail, fixed } = require("./utils/receivables-money");
 const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
-const RESULTS = ["all", "decision", "verified", "unconfirmed", "unverified", "uncovered", "unsupported"];
 const MARGIN_DAYS = 7;
+const TABLES = [
+  "dmmarket_bank_statements",
+  "dmmarket_bank_statement_lines",
+  "dmmarket_conciliation_runs",
+  "dmmarket_conciliation_approvals",
+];
 
-function integer(value, fallback, max = 10000) {
+function integer(value, fallback, max = 1000000) {
   if (value === undefined || value === null || value === "") return fallback;
-  if (!/^\d+$/.test(String(value))) fail("Número de página no válido.");
+  if (!/^\d+$/.test(String(value))) fail("Número de registro o página no válido.");
   const result = Number(value);
-  if (!Number.isSafeInteger(result) || result < 1 || result > max) fail("Número de página no válido.");
+  if (!Number.isSafeInteger(result) || result < 1 || result > max) fail("Número de registro o página no válido.");
   return result;
 }
 
@@ -20,6 +25,13 @@ function shift(date, days) {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
+
+const stamp = (value) =>
+  value instanceof Date
+    ? timestamp(value)
+    : String(value || "")
+        .slice(0, 19)
+        .replace("T", " ");
 
 const apart = (left, right) => Math.abs(Date.parse(`${left}T00:00:00Z`) - Date.parse(`${right}T00:00:00Z`));
 
@@ -147,22 +159,54 @@ function reconcile(abonos, lines, coverage) {
 
 function createConciliation({ db, now = () => new Date(), actorId = null }) {
   async function available() {
-    const tables = await Promise.all(
-      ["dmmarket_bank_statements", "dmmarket_bank_statement_lines"].map((table) => db.schema.hasTable(table)),
-    );
-    if (tables.every(Boolean)) return;
+    const tables = await Promise.all(TABLES.map((table) => db.schema.hasTable(table)));
+    if (tables.every(Boolean) && (await db.schema.hasColumn("dmmarket_bank_statements", "IdRun"))) return;
     throw Object.assign(new Error("La conciliación bancaria todavía no está preparada en esta base de datos."), {
       status: 503,
       code: "CXC_SCHEMA_UNAVAILABLE",
     });
   }
 
-  async function importStatement(buffer, filename) {
+  const stampNow = () => timestamp(now()).slice(0, 19);
+  const abonosQuery = () =>
+    db("dmmarket_payment_submissions as s")
+      .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
+      .whereNotIn("s.FormaPago", CASH_METHODS)
+      .select(
+        "s.Id",
+        "s.OperacionId",
+        "s.IdCliente",
+        "s.FechaPago",
+        "s.MonedaPago",
+        "s.MontoPago",
+        "s.FormaPago",
+        "s.Referencia",
+        "s.Banco",
+        "s.Estado",
+        "s.Datos",
+        "c.Empresa as clientName",
+      );
+
+  async function linesOf(statementIds, from, to) {
+    if (!statementIds.length) return [];
+    return db("dmmarket_bank_statement_lines as l")
+      .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
+      .whereIn("l.IdStatement", statementIds)
+      .where("l.Fecha", ">=", shift(from, -MARGIN_DAYS))
+      .where("l.Fecha", "<=", shift(to, MARGIN_DAYS))
+      .orderBy("l.Fecha")
+      .orderBy("l.Id")
+      .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
+  }
+
+  async function importStatement(buffer, filename, runId = null) {
     await available();
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) fail("Envía el archivo del extracto.");
+    const run = runId ? integer(runId, null, 2147483647) : null;
     const huella = createHash("sha256").update(buffer).digest("hex");
     const stored = await db("dmmarket_bank_statements").where("Huella", huella).first();
-    if (stored)
+    if (stored) {
+      if (run) await db("dmmarket_conciliation_runs").where("Id", run).increment("Duplicados", 1);
       return {
         archivo: stored.Archivo,
         estado: "duplicado",
@@ -170,24 +214,37 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         moneda: stored.Moneda,
         desde: dateOnly(stored.Desde),
         hasta: dateOnly(stored.Hasta),
+        run: run || stored.IdRun || null,
       };
+    }
     let parsed;
     try {
       parsed = readStatement(buffer);
     } catch (error) {
-      return { archivo: filename, estado: "invalido", mensaje: error.message };
+      return { archivo: filename, estado: "invalido", mensaje: error.message, run };
     }
     try {
       return await db.transaction(async (connection) => {
-        const [Id] = await connection("dmmarket_bank_statements").insert({
+        let id = run;
+        if (id) {
+          const row = await connection("dmmarket_conciliation_runs").where("Id", id).first();
+          if (!row) fail("La conciliación no existe.", 404);
+        } else {
+          [id] = await connection("dmmarket_conciliation_runs").insert({
+            ActorId: typeof actorId === "string" ? actorId : null,
+            FechaRegistro: stampNow(),
+          });
+        }
+        const [statementId] = await connection("dmmarket_bank_statements").insert({
           Archivo: filename,
           Huella: huella,
           Banco: parsed.banco,
           Moneda: parsed.moneda,
           Desde: parsed.desde,
           Hasta: parsed.hasta,
+          IdRun: id,
           ImportadoPor: typeof actorId === "string" ? actorId : null,
-          FechaRegistro: timestamp(now()).slice(0, 19),
+          FechaRegistro: stampNow(),
         });
         const known = parsed.lines.length
           ? new Set(
@@ -201,7 +258,17 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
           : new Set();
         const fresh = parsed.lines.filter((line) => !known.has(line.Huella));
         if (fresh.length)
-          await connection("dmmarket_bank_statement_lines").insert(fresh.map((line) => ({ ...line, IdStatement: Id })));
+          await connection("dmmarket_bank_statement_lines").insert(
+            fresh.map((line) => ({ ...line, IdStatement: statementId })),
+          );
+        await connection("dmmarket_conciliation_runs")
+          .where("Id", id)
+          .update({
+            Archivos: connection.raw("Archivos + 1"),
+            Lineas: connection.raw("Lineas + ?", [fresh.length]),
+            Desde: connection.raw("LEAST(COALESCE(Desde, ?), ?)", [parsed.desde, parsed.desde]),
+            Hasta: connection.raw("GREATEST(COALESCE(Hasta, ?), ?)", [parsed.hasta, parsed.hasta]),
+          });
         return {
           archivo: filename,
           estado: "importado",
@@ -211,131 +278,136 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
           hasta: parsed.hasta,
           lineas: fresh.length,
           repetidas: parsed.lines.length - fresh.length,
+          run: id,
         };
       });
     } catch (error) {
       if (error.code !== "ER_DUP_ENTRY") throw error;
-      return { archivo: filename, estado: "duplicado" };
+      return { archivo: filename, estado: "duplicado", run };
     }
   }
 
-  async function state() {
+  async function runs(filters = {}) {
     await available();
-    const statements = await db("dmmarket_bank_statements")
-      .select("Archivo", "Banco", "Moneda", "Desde", "Hasta")
-      .orderBy("Id");
-    const coverage = coverageOf(statements);
-    const periods = [...coverage.values()].flat();
-    const starts = periods.map((range) => range.from).sort();
-    const ends = periods.map((range) => range.to).sort();
-    const first = starts[0] || null;
-    const last = ends.length ? ends[ends.length - 1] : null;
-    const query = () =>
-      db("dmmarket_payment_submissions as s")
-        .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
-        .whereNotIn("s.FormaPago", CASH_METHODS)
-        .orderBy("s.FechaPago")
-        .orderBy("s.Id")
-        .select(
-          "s.Id",
-          "s.OperacionId",
-          "s.IdCliente",
-          "s.FechaPago",
-          "s.MonedaPago",
-          "s.MontoPago",
-          "s.FormaPago",
-          "s.Referencia",
-          "s.Banco",
-          "s.Estado",
-          "s.Datos",
-          "c.Empresa as clientName",
-        );
-    const abonos = await query().where("s.Estado", "PENDING");
-    if (last)
-      abonos.push(
-        ...(await query()
-          .where("s.Estado", "APPROVED")
-          .where("s.FechaPago", ">=", first)
-          .where("s.FechaPago", "<=", last)),
-      );
-    abonos.sort((left, right) => {
-      const before = dateOnly(left.FechaPago);
-      const after = dateOnly(right.FechaPago);
-      return before === after ? left.Id - right.Id : before < after ? -1 : 1;
-    });
-    const lines = last
-      ? await db("dmmarket_bank_statement_lines as l")
-          .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
-          .where("l.Fecha", ">=", shift(first, -MARGIN_DAYS))
-          .where("l.Fecha", "<=", shift(last, MARGIN_DAYS))
-          .orderBy("l.Fecha")
-          .orderBy("l.Id")
-          .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda")
-      : [];
-    const reconciled = reconcile(abonos, lines, coverage);
-    const deposits = reconciled.unused.filter((line) => dateOnly(line.Fecha) >= first && dateOnly(line.Fecha) <= last);
-    return { statements, coverage, reconciled, deposits };
-  }
-
-  const pending = (rows) => rows.filter((row) => row.approval === "PENDING");
-  const bucket = (rows, result) => pending(rows).filter((row) => row.result === result);
-  const oldest = (rows) => rows.reduce((value, row) => (!value || row.date < value ? row.date : value), null);
-
-  function totals(rows) {
-    const byCurrency = new Map();
-    for (const row of rows)
-      byCurrency.set(row.currency, (byCurrency.get(row.currency) || new Money(0)).plus(row.amount));
-    return [...byCurrency].map(([currency, amount]) => ({ currency, amount: fixed(amount) }));
-  }
-
-  const matches = (row, filter) => {
-    if (filter === "all") return true;
-    if (filter === "decision") return row.approval === "PENDING" && row.result !== "UNCOVERED";
-    if (filter === "unsupported") return row.approval === "APPROVED" && row.result === "UNVERIFIED";
-    return row.approval === "PENDING" && row.result === filter.toUpperCase();
-  };
-
-  async function review(filters = {}) {
     const page = integer(filters.page, 1);
-    const limit = integer(filters.limit, 30, 200);
-    const filter = filters.result === undefined || filters.result === "" ? "decision" : filters.result;
-    if (!RESULTS.includes(filter)) fail("Filtro de conciliación no válido.");
-    const { statements, coverage, reconciled, deposits } = await state();
-    const verified = bucket(reconciled.data, "VERIFIED");
-    const unconfirmed = bucket(reconciled.data, "UNCONFIRMED");
-    const unverified = bucket(reconciled.data, "UNVERIFIED");
-    const uncovered = bucket(reconciled.data, "UNCOVERED");
-    const selected = [...reconciled.data]
-      .filter((row) => matches(row, filter))
-      .sort((left, right) => (left.date === right.date ? 0 : left.date < right.date ? 1 : -1));
+    const limit = integer(filters.limit, 20, 100);
+    const count = await db("dmmarket_conciliation_runs").count("* as count").first();
+    const rows = await db("dmmarket_conciliation_runs")
+      .orderBy("Id", "desc")
+      .limit(limit)
+      .offset((page - 1) * limit);
+    const ids = rows.map((row) => row.Id);
+    const approved = ids.length
+      ? await db("dmmarket_conciliation_approvals")
+          .whereIn("IdRun", ids)
+          .groupBy("IdRun")
+          .select("IdRun")
+          .count("* as total")
+          .sum("Aplicado as applied")
+      : [];
     return {
-      coverage: [...coverage].map(([moneda, ranges]) => ({ moneda, ranges })),
-      statements: statements
-        .slice(-6)
-        .reverse()
-        .map((statement) => ({
-          archivo: statement.Archivo,
-          banco: statement.Banco,
-          moneda: statement.Moneda,
-          desde: dateOnly(statement.Desde),
-          hasta: dateOnly(statement.Hasta),
-        })),
-      summary: {
-        verified: verified.length,
-        unconfirmed: unconfirmed.length,
-        unverified: unverified.length,
-        uncovered: uncovered.length,
-        unsupported: reconciled.data.filter((row) => row.approval === "APPROVED" && row.result === "UNVERIFIED").length,
-        oldest: { unconfirmed: oldest(unconfirmed), unverified: oldest(unverified) },
-        verifiedTotals: totals(verified),
-      },
-      data: selected.slice((page - 1) * limit, page * limit),
-      total: selected.length,
+      data: rows.map((row) => {
+        const resumen = row.Resumen ? JSON.parse(row.Resumen) : null;
+        const count = approved.find((item) => Number(item.IdRun) === row.Id);
+        return {
+          id: row.Id,
+          date: stamp(row.FechaRegistro),
+          files: row.Archivos,
+          duplicates: row.Duplicados,
+          lines: row.Lineas,
+          from: row.Desde ? dateOnly(row.Desde) : null,
+          to: row.Hasta ? dateOnly(row.Hasta) : null,
+          verified: resumen ? resumen.verified : null,
+          exceptions: resumen ? resumen.unconfirmed + resumen.unverified : null,
+          approved: Number(count?.total || 0),
+          applied: count?.applied ? fixed(count.applied) : null,
+        };
+      }),
+      total: Number(count.count),
       page,
       limit,
+    };
+  }
+
+  async function run(id) {
+    await available();
+    const value = integer(id, null, 2147483647);
+    const row = await db("dmmarket_conciliation_runs").where("Id", value).first();
+    if (!row) fail("La conciliación no existe.", 404);
+    const statements = await db("dmmarket_bank_statements")
+      .where("IdRun", value)
+      .orderBy("Id")
+      .select("Id", "Archivo", "Banco", "Moneda", "Desde", "Hasta");
+    const from = row.Desde ? dateOnly(row.Desde) : null;
+    const to = row.Hasta ? dateOnly(row.Hasta) : null;
+    const abonos = from
+      ? await abonosQuery()
+          .whereIn("s.Estado", ["PENDING", "APPROVED"])
+          .where("s.FechaPago", ">=", from)
+          .where("s.FechaPago", "<=", to)
+          .orderBy("s.FechaPago")
+          .orderBy("s.Id")
+      : [];
+    const lines = from
+      ? await linesOf(
+          statements.map((statement) => statement.Id),
+          from,
+          to,
+        )
+      : [];
+    const reconciled = reconcile(abonos, lines, coverageOf(statements));
+    const verified = reconciled.data.filter((item) => item.result === "VERIFIED");
+    const summary = {
+      verified: verified.length,
+      unconfirmed: reconciled.data.filter((item) => item.result === "UNCONFIRMED").length,
+      unverified: reconciled.data.filter((item) => item.result === "UNVERIFIED").length,
+      uncovered: reconciled.data.filter((item) => item.result === "UNCOVERED").length,
+      deposits: reconciled.unused.length,
+    };
+    if (!row.Resumen)
+      await db("dmmarket_conciliation_runs")
+        .where("Id", value)
+        .update({ Resumen: JSON.stringify(summary) });
+    const approvals = await db("dmmarket_conciliation_approvals as a")
+      .leftJoin("dmmarket_payment_submissions as s", "s.OperacionId", "a.OperacionId")
+      .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
+      .where("a.IdRun", value)
+      .orderBy("a.Id")
+      .select(
+        "a.OperacionId as id",
+        "a.Moneda as currency",
+        "a.Aplicado as applied",
+        "a.Excedente as excess",
+        "a.FechaRegistro as date",
+        "s.MontoPago as amount",
+        "c.Empresa as clientName",
+      );
+    return {
+      run: {
+        id: row.Id,
+        date: stamp(row.FechaRegistro),
+        files: row.Archivos,
+        duplicates: row.Duplicados,
+        lines: row.Lineas,
+        from,
+        to,
+      },
+      statements: statements.map((statement) => ({
+        id: statement.Id,
+        file: statement.Archivo,
+        bank: statement.Banco,
+        currency: statement.Moneda,
+        from: dateOnly(statement.Desde),
+        to: dateOnly(statement.Hasta),
+      })),
+      summary,
+      verified,
+      exceptions: reconciled.data
+        .filter((item) => item.result === "UNCONFIRMED" || item.result === "UNVERIFIED")
+        .slice(0, 50),
       deposits: {
-        count: deposits.length,
-        data: deposits.slice(0, 30).map((line) => ({
+        count: reconciled.unused.length,
+        data: reconciled.unused.slice(0, 20).map((line) => ({
           date: dateOnly(line.Fecha),
           reference: line.Referencia || null,
           description: line.Descripcion || null,
@@ -343,15 +415,57 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
           currency: line.Moneda,
         })),
       },
+      approvals: approvals.map((item) => ({
+        ...item,
+        date: stamp(item.date),
+        applied: item.applied ? fixed(item.applied) : null,
+        excess: item.excess ? fixed(item.excess) : null,
+        amount: item.amount ? fixed(item.amount) : null,
+      })),
     };
   }
 
   async function outcomes() {
-    const { reconciled } = await state();
-    return new Map(reconciled.data.map((row) => [row.id, row]));
+    await available();
+    const statements = await db("dmmarket_bank_statements").select("Moneda", "Desde", "Hasta", "Id");
+    const coverage = coverageOf(statements);
+    const periods = [...coverage.values()].flat();
+    const starts = periods.map((range) => range.from).sort();
+    const ends = periods.map((range) => range.to).sort();
+    const first = starts[0] || null;
+    const last = ends.length ? ends[ends.length - 1] : null;
+    const abonos = await abonosQuery().where("s.Estado", "PENDING");
+    if (last)
+      abonos.push(
+        ...(await abonosQuery()
+          .where("s.Estado", "APPROVED")
+          .where("s.FechaPago", ">=", first)
+          .where("s.FechaPago", "<=", last)),
+      );
+    const lines = last
+      ? await linesOf(
+          statements.map((statement) => statement.Id),
+          first,
+          last,
+        )
+      : [];
+    const reconciled = reconcile(abonos, lines, coverage);
+    return new Map(reconciled.data.map((item) => [item.id, item]));
   }
 
-  return { available, importStatement, review, outcomes };
+  async function recordApproval(runId, item) {
+    await db("dmmarket_conciliation_approvals").insert({
+      IdRun: integer(runId, null, 2147483647),
+      OperacionId: item.id,
+      Moneda: item.currency || null,
+      Aplicado: item.applied || null,
+      Excedente: item.excess || null,
+      ActorId: typeof actorId === "string" ? actorId : null,
+      FechaRegistro: stampNow(),
+    });
+  }
+
+  return { available, importStatement, runs, run, outcomes, recordApproval };
 }
 
 module.exports = { createConciliation };

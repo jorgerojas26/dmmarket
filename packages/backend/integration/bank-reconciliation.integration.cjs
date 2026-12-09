@@ -20,16 +20,19 @@ const HEADER = [
   "Saldo Promedio",
 ];
 
-const TOTAL_CREDIT = "3.850,00";
-const TOTAL_DEBIT = "-501,20";
-
 const bs = (value) => {
   const [whole, decimals] = Math.abs(value).toFixed(2).split(".");
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `${value < 0 ? "-" : ""}${grouped},${decimals}`;
 };
 
-function statement(totalCredito = TOTAL_CREDIT) {
+function workbook(rows) {
+  const sheet = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(sheet, XLSX.utils.aoa_to_sheet(rows), "data");
+  return XLSX.write(sheet, { type: "buffer", bookType: "xlsx" });
+}
+
+function statement(totalCredito = "3.850,00") {
   const row = (date, reference, description, type, credit, debit, balance) => [
     date.slice(0, 2),
     reference,
@@ -42,10 +45,10 @@ function statement(totalCredito = TOTAL_CREDIT) {
     "1,20",
     "3.350,00",
     totalCredito,
-    TOTAL_DEBIT,
+    "-501,20",
     "0,00",
   ];
-  const rows = [
+  return workbook([
     HEADER,
     row("10/02/2026", "", "SALDO INICIAL", "SI", "0,00", "0,00", "1,20"),
     row("10/02/2026", "000123", "TRANSFERENCIA RECIBIDA", "NC", bs(500), "0,00", bs(501.2)),
@@ -55,10 +58,30 @@ function statement(totalCredito = TOTAL_CREDIT) {
     row("12/02/2026", "000900", "TRANSFERENCIA RECIBIDA", "NC", bs(900), "0,00", bs(3401.2)),
     row("12/02/2026", "000450", "TRANSFERENCIA RECIBIDA", "NC", bs(450), "0,00", bs(3851.2)),
     row("12/02/2026", "000126", "COMISION", "ND", "0,00", bs(-501.2), bs(3350)),
+  ]);
+}
+
+function march() {
+  const row = (date, reference, description, type, credit, debit, balance) => [
+    date.slice(0, 2),
+    reference,
+    description,
+    date,
+    type,
+    credit,
+    debit,
+    balance,
+    "0,00",
+    "1.000,00",
+    "1.000,00",
+    "0,00",
+    "0,00",
   ];
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "data");
-  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+  return workbook([
+    HEADER,
+    row("01/03/2026", "", "SALDO INICIAL", "SI", "0,00", "0,00", "0,00"),
+    row("02/03/2026", "000999", "TRANSFERENCIA RECIBIDA", "NC", bs(1000), "0,00", bs(1000)),
+  ]);
 }
 
 const abono = (overrides = {}) => ({
@@ -71,7 +94,7 @@ const abono = (overrides = {}) => ({
   MontoPago: 500,
   MontoBase: 500,
   FormaPago: "TRANSFERENCIA",
-  Referencia: "123",
+  Referencia: "0123",
   Banco: "Banco sintético",
   Huella: randomUUID().replace(/-/g, "").repeat(2),
   Datos: JSON.stringify({ methodName: "Transferencia" }),
@@ -98,8 +121,8 @@ async function login(permissions) {
   return { user: account, client };
 }
 
-const upload = (who, buffer, filename = "extracto.xlsx") =>
-  who.client.request(`/api/receivables/conciliation/statements?filename=${filename}`, {
+const upload = (who, buffer, { filename = "extracto.xlsx", run } = {}) =>
+  who.client.request(`/api/receivables/conciliation/statements?filename=${filename}${run ? `&run=${run}` : ""}`, {
     method: "POST",
     headers: { "content-type": "application/octet-stream" },
     body: buffer,
@@ -121,8 +144,10 @@ afterAll(async () => {
 
 beforeEach(async () => {
   for (const table of [
+    "dmmarket_conciliation_approvals",
     "dmmarket_bank_statement_lines",
     "dmmarket_bank_statements",
+    "dmmarket_conciliation_runs",
     "dmmarket_payment_submissions",
     "cxc_cierres",
     "cxc_cruces",
@@ -136,27 +161,37 @@ beforeEach(async () => {
     .update({ SaldoActual: environment.db.raw("MontoOriginal"), Estatus: "PENDIENTE" });
 });
 
-test("importa el extracto y no lo duplica al reintentar", async () => {
+test("cada subida crea una conciliación y se puede consultar aparte", async () => {
   const first = await upload(reconciliation, statement());
   expect(first.status).toBe(200);
-  expect(first.body).toMatchObject({
-    archivo: "extracto.xlsx",
-    estado: "importado",
-    banco: "BANCO DE VENEZUELA",
-    moneda: "BsS",
-    desde: "2026-02-10",
-    hasta: "2026-02-12",
-    lineas: 6,
-    repetidas: 0,
-  });
-  const repeated = await upload(reconciliation, statement());
-  expect(repeated.status).toBe(200);
-  expect(repeated.body.estado).toBe("duplicado");
-  expect(await environment.db("dmmarket_bank_statements")).toHaveLength(1);
-  expect(await environment.db("dmmarket_bank_statement_lines")).toHaveLength(6);
+  expect(first.body).toMatchObject({ estado: "importado", lineas: 6, repetidas: 0 });
+  const run = first.body.run;
+  expect(Number.isSafeInteger(run)).toBe(true);
+
+  const detail = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(detail.status).toBe(200);
+  expect(detail.body.run).toMatchObject({ id: run, files: 1, lines: 6, from: "2026-02-10", to: "2026-02-12" });
+  expect(detail.body.statements).toHaveLength(1);
+
+  const repeated = await upload(reconciliation, statement(), { run });
+  expect(repeated.body).toMatchObject({ estado: "duplicado", run });
+  const listed = await reconciliation.client.request("/api/receivables/conciliation/runs");
+  expect(listed.status).toBe(200);
+  expect(listed.body.data).toHaveLength(1);
+  expect(listed.body.data[0]).toMatchObject({ id: run, files: 1, duplicates: 1, lines: 6 });
 });
 
-test("verifica por referencia y trata la coincidencia de importe como débil", async () => {
+test("varias subidas en la misma conciliación acumulan archivos y período", async () => {
+  const first = await upload(reconciliation, statement());
+  const run = first.body.run;
+  const second = await upload(reconciliation, march(), { run, filename: "marzo.xlsx" });
+  expect(second.body).toMatchObject({ estado: "importado", lineas: 1, run });
+  const detail = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(detail.body.run).toMatchObject({ files: 2, lines: 7, from: "2026-02-10", to: "2026-03-02" });
+  expect(detail.body.statements.map((item) => item.file)).toEqual(["extracto.xlsx", "marzo.xlsx"]);
+});
+
+test("el detalle clasifica los abonos del período de esa conciliación", async () => {
   await environment
     .db("dmmarket_payment_submissions")
     .insert([
@@ -170,61 +205,41 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
       abono({ Referencia: "0123", FormaPago: "EFECTIVO" }),
       abono({ Referencia: "0123", Estado: "REJECTED" }),
     ]);
-  await upload(reconciliation, statement());
-  const { status, body } = await reconciliation.client.request("/api/receivables/conciliation?result=all&limit=200");
-  expect(status).toBe(200);
-  expect(body.summary).toMatchObject({
-    verified: 2,
-    unconfirmed: 2,
-    unverified: 2,
-    uncovered: 1,
-    unsupported: 0,
-    oldest: { unconfirmed: "2026-02-12", unverified: "2026-02-11" },
-    verifiedTotals: [{ currency: "BsS", amount: "1500.0000" }],
-  });
-  const seen = (reference) => body.data.find((row) => row.reference === reference);
-  const amount = (value) => body.data.find((row) => row.amount === value);
-  expect(seen("0123")).toMatchObject({
-    result: "VERIFIED",
-    referenceMatch: "MATCH",
-    approval: "PENDING",
-    amount: "500.0000",
-    currency: "BsS",
-    methodName: "Transferencia",
-  });
-  expect(seen("0123").evidence).toMatchObject({ date: "2026-02-10", reference: "000123" });
-  expect(amount("1000.0000")).toMatchObject({ result: "VERIFIED", referenceMatch: "MATCH" });
-  expect(amount("1000.0000").evidence.reference).toBe("000124");
-  expect(seen("5555")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "MISMATCH" });
-  expect(seen("5555").evidence.reference).toBe("000125");
-  expect(amount("700.0000")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
-  expect(seen("000900")).toMatchObject({ result: "UNVERIFIED", referenceMatch: null });
-  const hint = amount("800.0000");
-  expect(hint).toMatchObject({ result: "UNVERIFIED", referenceMatch: null });
-  expect(hint.referenceFound).toEqual({ date: "2026-02-12", reference: "000900", amount: "900.0000", currency: "BsS" });
-  expect(seen("9999")).toMatchObject({ result: "UNVERIFIED", referenceMatch: null, referenceFound: null });
-  expect(seen("8888")).toMatchObject({ result: "UNCOVERED", referenceMatch: null });
-  expect(body.coverage).toEqual([{ moneda: "BsS", ranges: [{ from: "2026-02-10", to: "2026-02-12" }] }]);
-  expect(body.deposits.count).toBe(2);
-  expect(body.deposits.data.map((row) => row.amount).sort()).toEqual(["450.0000", "900.0000"]);
+  const run = (await upload(reconciliation, statement())).body.run;
+  const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(body.summary).toMatchObject({ verified: 2, unconfirmed: 2, unverified: 2, uncovered: 0, deposits: 2 });
+  const verified = body.verified.map((row) => [row.reference, row.referenceMatch]);
+  expect(verified).toEqual([
+    ["0123", "MATCH"],
+    ["000124", "MATCH"],
+  ]);
+  const exceptions = body.exceptions
+    .map((row) => [row.amount, row.result, row.referenceMatch])
+    .sort((left, right) => left[0].localeCompare(right[0]));
+  expect(exceptions).toEqual([
+    ["250.0000", "UNVERIFIED", null],
+    ["300.0000", "UNCONFIRMED", "MISMATCH"],
+    ["700.0000", "UNCONFIRMED", "ABSENT"],
+    ["800.0000", "UNVERIFIED", null],
+  ]);
+  const hint = body.exceptions.find((row) => row.amount === "800.0000");
+  expect(hint.referenceFound).toMatchObject({ reference: "000900", amount: "900.0000" });
 });
 
-test("aprueba en masa solo lo que el banco respalda por referencia", async () => {
+test("aprueba en masa solo lo verificado y lo registra en la conciliación", async () => {
   const verified = abono({ Referencia: "0123" });
   const unconfirmed = abono({ Referencia: "5555", MontoPago: 300, MontoBase: 300, FechaPago: "2026-02-12" });
   const decided = abono({ Referencia: "000700", MontoPago: 700, MontoBase: 700, FechaPago: "2026-02-12" });
   await environment
     .db("dmmarket_payment_submissions")
     .insert([verified, unconfirmed, { ...decided, Estado: "APPROVED" }]);
-  await upload(reconciliation, statement());
-
-  const approve = (who, ids) =>
-    who.client.request("/api/receivables/conciliation/approve", { method: "POST", body: { ids } });
+  const run = (await upload(reconciliation, statement())).body.run;
   const ids = [verified.OperacionId, unconfirmed.OperacionId, decided.OperacionId];
+  const approve = (who, body) => who.client.request("/api/receivables/conciliation/approve", { method: "POST", body });
 
-  expect((await approve(reconciliation, ids)).status).toBe(403);
+  expect((await approve(reconciliation, { ids, run })).status).toBe(403);
 
-  const { status, body } = await approve(reviewer, ids);
+  const { status, body } = await approve(reviewer, { ids, run });
   expect(status).toBe(200);
   expect(body.approved).toEqual([
     { id: verified.OperacionId, currency: "BsS", applied: "300.0000", excess: "200.0000" },
@@ -239,18 +254,26 @@ test("aprueba en masa solo lo que el banco respalda por referencia", async () =>
     .where("OperacionId", verified.OperacionId)
     .first();
   expect(stored.Estado).toBe("APPROVED");
-  expect(stored.MovimientoId).toBeGreaterThan(0);
   expect(await environment.db("cxc_movimientos")).toHaveLength(1);
-  expect(
-    await environment.db("dmmarket_payment_submissions").where("OperacionId", unconfirmed.OperacionId).first(),
-  ).toMatchObject({ Estado: "PENDING" });
+  expect(await environment.db("dmmarket_conciliation_approvals").where("IdRun", run).first()).toMatchObject({
+    OperacionId: verified.OperacionId,
+    Aplicado: "300.0000",
+    Excedente: "200.0000",
+  });
   expect(await environment.db("dmmarket_auth_events").where("action", "receivables.approved").first()).toMatchObject({
     actor_id: reviewer.user.id,
     reason: verified.OperacionId,
   });
+
+  const detail = await reviewer.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(detail.body.approvals).toEqual([
+    expect.objectContaining({ id: verified.OperacionId, amount: "500.0000", applied: "300.0000" }),
+  ]);
+  const listed = await reviewer.client.request("/api/receivables/conciliation/runs");
+  expect(listed.body.data[0]).toMatchObject({ id: run, approved: 1, applied: "300.0000" });
 });
 
-test("rechaza un extracto descuadrado y exige el permiso de conciliación", async () => {
+test("rechaza un extracto descuadrado y exige permiso para conciliar", async () => {
   const broken = await upload(reconciliation, statement("1.700,00"));
   expect(broken.status).toBe(200);
   expect(broken.body.estado).toBe("invalido");
@@ -258,6 +281,5 @@ test("rechaza un extracto descuadrado y exige el permiso de conciliación", asyn
   expect(await environment.db("dmmarket_bank_statements")).toHaveLength(0);
 
   expect((await upload(outsider, statement())).status).toBe(403);
-  expect(await environment.db("dmmarket_bank_statements")).toHaveLength(0);
-  expect((await outsider.client.request("/api/receivables/conciliation")).status).toBe(200);
+  expect((await outsider.client.request("/api/receivables/conciliation/runs")).status).toBe(200);
 });
