@@ -259,11 +259,13 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
         setUploads([]);
         const collected = [];
         let created = null;
+        let existing = null;
         for (const [index, file] of files.entries()) {
             setProgress({ current: index + 1, total: files.length, name: file.name });
             try {
                 const result = await uploadBankStatement(file, created);
-                created = created || result.run || null;
+                if (result.estado === 'importado' && !created) created = result.run || null;
+                if (!created && result.estado === 'duplicado') existing = existing ?? result.run ?? null;
                 collected.push({ ...result, key: `${file.name}-${index}` });
             } catch (failure) {
                 collected.push({
@@ -277,7 +279,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
         }
         setProgress(null);
         onChanged();
-        if (created) setRun(created);
+        if (created || existing) setRun(created || existing);
         setStep('view');
     };
 
