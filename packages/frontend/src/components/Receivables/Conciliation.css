@@ -123,11 +123,16 @@
     min-width: 0;
     max-height: 560px;
 }
-.cxc-conciliation-runs .data-table {
+.cxc-conciliation-runs .data-table,
+.cxc-conciliation-rows .data-table {
     height: auto;
 }
 .cxc-conciliation-runs .data-table tbody tr.table-row-clickable {
     cursor: pointer;
+}
+.cxc-conciliation-rows {
+    min-width: 0;
+    height: min(48vh, 380px);
 }
 .cxc-conciliation-filters {
     display: flex;

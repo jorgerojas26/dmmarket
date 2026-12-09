@@ -111,10 +111,10 @@ function RunBody({ run, selected, onToggle }) {
                 ))}
             </div>
 
-            {items.length === 0 ? (
-                <p className="cxc-empty">No hay abonos en los estados seleccionados.</p>
-            ) : (
-                <div className="table-container cxc-conciliation-runs">
+            <div className="table-container cxc-conciliation-rows">
+                {items.length === 0 ? (
+                    <p className="cxc-empty">No hay abonos en los estados seleccionados.</p>
+                ) : (
                     <table className="data-table">
                         <thead>
                             <tr>
@@ -175,8 +175,8 @@ function RunBody({ run, selected, onToggle }) {
                             )}
                         </tbody>
                     </table>
-                </div>
-            )}
+                )}
+            </div>
         </>
     );
 }
