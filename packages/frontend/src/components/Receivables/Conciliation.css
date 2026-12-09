@@ -93,7 +93,24 @@
 .cxc-conciliation-when {
     white-space: nowrap;
 }
-.cxc-conciliation-note,
+.cxc-conciliation-mark {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: middle;
+}
+.cxc-conciliation-mark-verified {
+    color: #20c997;
+}
+.cxc-conciliation-mark-warning {
+    color: #ffc107;
+}
+.cxc-conciliation-mark-uncovered {
+    color: #6c757d;
+}
 .cxc-conciliation-reference-found {
     display: block;
     font-size: 0.73rem;

@@ -10,16 +10,11 @@ import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
 function statusOf(row) {
-    if (row.result === 'VERIFIED') return { label: 'Verificado', tone: 'verified', reason: null };
+    if (row.result === 'VERIFIED') return { label: 'Verificado', tone: 'verified' };
     if (row.result === 'UNCONFIRMED')
-        return {
-            label: 'No verificado',
-            tone: 'warning',
-            reason: row.referenceMatch === 'ABSENT' ? 'El abono no tiene referencia' : 'La referencia no coincide',
-        };
-    if (row.result === 'UNVERIFIED')
-        return { label: 'No verificado', tone: 'warning', reason: 'No aparece en el extracto' };
-    return { label: 'No verificado', tone: 'warning', reason: 'El extracto no cubre esa fecha' };
+        return { label: row.referenceMatch === 'ABSENT' ? 'Sin referencia' : 'Otra referencia', tone: 'warning' };
+    if (row.result === 'UNVERIFIED') return { label: 'No está en el extracto', tone: 'warning' };
+    return { label: 'Falta el extracto', tone: 'uncovered' };
 }
 
 const uploadLabels = {
@@ -168,28 +163,31 @@ function RunBody({ run, tab, onTab }) {
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
                                         <td>
-                                            <span className="cxc-badge cxc-badge-uncovered">Sin registrar</span>
+                                            <span
+                                                className="cxc-conciliation-mark cxc-conciliation-mark-uncovered"
+                                                aria-hidden="true"
+                                            />
+                                            Sin registrar
                                         </td>
                                         <td>{item.reference || '—'}</td>
                                     </tr>
                                 ) : (
                                     <tr key={item.id}>
                                         <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
-                                        <td className="cxc-conciliation-client">{item.client.name}</td>
+                                        <td>
+                                            <span className="cxc-conciliation-client">{item.client.name}</span>
+                                        </td>
                                         {amounts && (
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
                                         <td>
-                                            <span className={`cxc-badge cxc-badge-${statusOf(item).tone}`}>
-                                                {statusOf(item).label}
-                                            </span>
+                                            <span
+                                                className={`cxc-conciliation-mark cxc-conciliation-mark-${statusOf(item).tone}`}
+                                                aria-hidden="true"
+                                            />
+                                            {statusOf(item).label}
                                             {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
-                                                <small className="cxc-muted"> aprobado</small>
-                                            )}
-                                            {statusOf(item).reason && (
-                                                <small className="cxc-muted cxc-conciliation-note">
-                                                    {statusOf(item).reason}
-                                                </small>
+                                                <span className="cxc-muted"> · aprobado</span>
                                             )}
                                         </td>
                                         <td>
