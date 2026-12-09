@@ -9,14 +9,18 @@ import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, dateTimeLabel, money } from './format';
 import './Conciliation.css';
 
-const outcomeLabels = {
-    VERIFIED: { label: 'Verificado', tone: 'verified' },
-    UNCONFIRMED: { label: 'Solo importe', tone: 'warning' },
-    UNVERIFIED: { label: 'Sin respaldo', tone: 'unverified' },
-    UNCOVERED: { label: 'Sin extracto', tone: 'uncovered' },
-};
-
-const referenceNotes = { ABSENT: 'sin referencia', MISMATCH: 'otra referencia' };
+function statusOf(row) {
+    if (row.result === 'VERIFIED') return { label: 'Verificado', tone: 'verified', reason: null };
+    if (row.result === 'UNCONFIRMED')
+        return {
+            label: 'No verificado',
+            tone: 'warning',
+            reason: row.referenceMatch === 'ABSENT' ? 'El abono no tiene referencia' : 'La referencia no coincide',
+        };
+    if (row.result === 'UNVERIFIED')
+        return { label: 'No verificado', tone: 'warning', reason: 'No aparece en el extracto' };
+    return { label: 'No verificado', tone: 'warning', reason: 'El extracto no cubre esa fecha' };
+}
 
 const uploadLabels = {
     importado: { label: 'Importado', tone: 'verified' },
@@ -79,17 +83,25 @@ function RunBody({ run, selected, onToggle }) {
     const { statements, summary, data, deposits } = run;
     const amounts = can('amounts');
     const filters = [
-        { value: 'VERIFIED', label: 'Verificados', count: summary.verified },
-        { value: 'UNCONFIRMED', label: 'Solo importe', count: summary.unconfirmed },
-        { value: 'UNVERIFIED', label: 'Sin respaldo', count: summary.unverified },
-        ...(summary.uncovered ? [{ value: 'UNCOVERED', label: 'Sin extracto', count: summary.uncovered }] : []),
-        { value: 'DEPOSITS', label: 'Depósitos', count: summary.deposits },
+        { value: 'verified', label: 'Verificados', count: summary.verified },
+        {
+            value: 'unverified',
+            label: 'No verificados',
+            count: summary.unconfirmed + summary.unverified + summary.uncovered,
+        },
+        { value: 'deposits', label: 'Cobros sin registrar', count: summary.deposits },
     ];
     const items = [
-        ...(selected.has('DEPOSITS') ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit })) : []),
-        ...data.filter((row) => selected.has(row.result)).map((row) => ({ kind: 'abono', ...row })),
+        ...(selected.has('deposits') ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit })) : []),
+        ...data
+            .filter(
+                (row) =>
+                    (selected.has('verified') && row.result === 'VERIFIED') ||
+                    (selected.has('unverified') && row.result !== 'VERIFIED'),
+            )
+            .map((row) => ({ kind: 'abono', ...row })),
     ].sort((left, right) => (left.date === right.date ? 0 : left.date < right.date ? -1 : 1));
-    const mixed = selected.has('DEPOSITS') && selected.size > 1;
+    const mixed = selected.has('deposits') && selected.size > 1;
 
     return (
         <>
@@ -113,7 +125,7 @@ function RunBody({ run, selected, onToggle }) {
 
             <div className="table-container cxc-conciliation-rows">
                 {items.length === 0 ? (
-                    <p className="cxc-empty">No hay abonos en los estados seleccionados.</p>
+                    <p className="cxc-empty">No hay nada que mostrar con esta selección.</p>
                 ) : (
                     <table className="data-table">
                         <thead>
@@ -135,7 +147,7 @@ function RunBody({ run, selected, onToggle }) {
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
                                         <td>
-                                            <span className="cxc-badge cxc-badge-warning">Sin abono</span>
+                                            <span className="cxc-badge cxc-badge-uncovered">Sin registrar</span>
                                         </td>
                                         <td>{item.reference || '—'}</td>
                                     </tr>
@@ -147,20 +159,20 @@ function RunBody({ run, selected, onToggle }) {
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
                                         <td>
-                                            <span className={`cxc-badge cxc-badge-${outcomeLabels[item.result].tone}`}>
-                                                {outcomeLabels[item.result].label}
+                                            <span className={`cxc-badge cxc-badge-${statusOf(item).tone}`}>
+                                                {statusOf(item).label}
                                             </span>
                                             {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
                                                 <small className="cxc-muted"> aprobado</small>
                                             )}
+                                            {statusOf(item).reason && (
+                                                <small className="cxc-muted cxc-conciliation-note">
+                                                    {statusOf(item).reason}
+                                                </small>
+                                            )}
                                         </td>
                                         <td>
                                             {item.evidence?.reference || '—'}
-                                            {item.referenceMatch && (
-                                                <small className="cxc-muted cxc-conciliation-note">
-                                                    {referenceNotes[item.referenceMatch]}
-                                                </small>
-                                            )}
                                             {item.referenceFound && (
                                                 <small className="cxc-conciliation-reference-found">
                                                     La referencia está en el extracto
@@ -189,7 +201,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
-    const [selected, setSelected] = useState(() => new Set(['VERIFIED']));
+    const [selected, setSelected] = useState(() => new Set(['verified']));
     const [approving, setApproving] = useState(false);
     const [outcome, setOutcome] = useState(null);
     const [error, setError] = useState('');
