@@ -400,6 +400,7 @@ export default function Conciliation({ filter = 'decision', page = 1, onPage = (
     const canReconcile = can('receivables.reconcile') && !missingSchema;
     const canApprove = can('receivables.review');
     const last = data?.statements?.[0];
+    const empty = Boolean(data) && filter === 'decision' && rows.length === 0 && !data.deposits?.count && !report.error;
     return (
         <div
             className="cxc-conciliation"
@@ -407,43 +408,76 @@ export default function Conciliation({ filter = 'decision', page = 1, onPage = (
             id="cxc-conciliation-panel"
             aria-labelledby="cxc-view-conciliation"
         >
-            <div className="cxc-conciliation-toolbar">
-                <Button
-                    variant="primary"
-                    className="cxc-conciliation-cta"
-                    disabled={!canReconcile}
-                    title={canReconcile ? undefined : 'Tu cuenta no puede importar extractos'}
-                    onClick={() => setModal('upload')}
-                >
-                    <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
+            {empty ? (
+                <div className="cxc-conciliation-empty">
+                    <div className="cxc-conciliation-empty-icon" aria-hidden="true">
+                        <svg
+                            width="44"
+                            height="44"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <title>Conciliar extracto bancario</title>
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <path d="M14 2v6h6" />
+                            <path d="M12 18v-6" />
+                            <path d="m9.5 14.5 2.5-2.5 2.5 2.5" />
+                        </svg>
+                    </div>
+                    <Button
+                        variant="primary"
+                        className="cxc-conciliation-cta"
+                        disabled={!canReconcile}
+                        title={canReconcile ? undefined : 'Tu cuenta no puede importar extractos'}
+                        onClick={() => setModal('upload')}
                     >
-                        <path d="M12 16V4" />
-                        <path d="m7 9 5-5 5 5" />
-                        <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                    </svg>
-                    Conciliar extracto
-                </Button>
-                {last && (
-                    <p className="cxc-muted cxc-conciliation-last">
-                        Último extracto: {dateLabel(last.desde)} a {dateLabel(last.hasta)} · {last.banco}
-                    </p>
-                )}
-                {last && (
-                    <p className="cxc-muted cxc-conciliation-last">
-                        Cobertura: {coverageLabel(data)}
-                        {summary?.oldest?.unverified && ` · sin respaldo desde ${ageLabel(summary.oldest.unverified)}`}
-                    </p>
-                )}
-            </div>
+                        Conciliar extracto
+                    </Button>
+                </div>
+            ) : (
+                <div className="cxc-conciliation-toolbar">
+                    <Button
+                        variant="primary"
+                        className="cxc-conciliation-cta"
+                        disabled={!canReconcile}
+                        title={canReconcile ? undefined : 'Tu cuenta no puede importar extractos'}
+                        onClick={() => setModal('upload')}
+                    >
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 16V4" />
+                            <path d="m7 9 5-5 5 5" />
+                            <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                        </svg>
+                        Conciliar extracto
+                    </Button>
+                    {last && (
+                        <p className="cxc-muted cxc-conciliation-last">
+                            Último extracto: {dateLabel(last.desde)} a {dateLabel(last.hasta)} · {last.banco}
+                        </p>
+                    )}
+                    {last && (
+                        <p className="cxc-muted cxc-conciliation-last">
+                            Cobertura: {coverageLabel(data)}
+                            {summary?.oldest?.unverified &&
+                                ` · sin respaldo desde ${ageLabel(summary.oldest.unverified)}`}
+                        </p>
+                    )}
+                </div>
+            )}
 
             {report.error && (
                 <Alert variant="danger" role="alert">

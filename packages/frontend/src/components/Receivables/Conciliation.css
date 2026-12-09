@@ -4,6 +4,26 @@
     gap: 0.9rem;
     min-width: 0;
 }
+.cxc-conciliation-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    min-height: clamp(320px, calc(100dvh - 430px), 560px);
+    padding: 2rem 1rem;
+}
+.cxc-conciliation-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 104px;
+    height: 104px;
+    border: 1px solid #35404d;
+    border-radius: 26px;
+    background: linear-gradient(180deg, #212932, #171d24);
+    box-shadow: inset 0 1px 0 #ffffff0d;
+    color: var(--brand-accent-light, #9ec5fe);
+}
 .cxc-conciliation-toolbar {
     display: flex;
     flex-direction: column;
