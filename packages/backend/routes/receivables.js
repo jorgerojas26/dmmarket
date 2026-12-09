@@ -148,7 +148,7 @@ function createReceivablesRoutes({ sessions, security }) {
     "/receivables/conciliation",
     handle(
       (_service, _req, query, transaction) => createConciliation({ db: transaction }).review(query),
-      ["from", "to", "result", "page", "limit"],
+      ["result", "page", "limit"],
     ),
   );
   router.get(

@@ -1,6 +1,5 @@
 import { uploadBankStatement } from 'api/receivables';
 import { useAuth } from 'auth/context';
-import DateRangePicker from 'components/DateRangePicker';
 import { darkSelectStyles } from 'components/selectStyles';
 import { useConciliation } from 'hooks/useReceivables';
 import { useRef, useState } from 'react';
@@ -68,14 +67,12 @@ const coverageLabel = (data) => {
 
 export default function Conciliation() {
     const { can } = useAuth();
-    const [range, setRange] = useState({ from: '', to: '' });
-    const [rangeKey, setRangeKey] = useState(0);
     const [result, setResult] = useState('all');
     const [page, setPage] = useState(1);
     const [uploads, setUploads] = useState([]);
     const [busy, setBusy] = useState(false);
     const picker = useRef(null);
-    const report = useConciliation({ from: range.from, to: range.to, result, page, limit: 30 });
+    const report = useConciliation({ result, page, limit: 30 });
     const data = report.data;
     const rows = data?.data || [];
     const summary = data?.summary;
@@ -211,18 +208,6 @@ export default function Conciliation() {
             </dl>
 
             <div className="cxc-conciliation-filters">
-                <DateRangePicker
-                    key={rangeKey}
-                    align="left"
-                    placeholder="Todo el período importado"
-                    initialActive={Boolean(range.from || range.to)}
-                    initialFrom={range.from || data?.from}
-                    initialTo={range.to || data?.to}
-                    onChange={(next) => {
-                        setRange(next);
-                        setPage(1);
-                    }}
-                />
                 <Form.Group className="cxc-filter">
                     <Select
                         inputId="cxc-conciliation-result"
@@ -240,15 +225,13 @@ export default function Conciliation() {
                         menuPlacement="auto"
                     />
                 </Form.Group>
-                {(range.from || range.to || result !== 'all') && (
+                {result !== 'all' && (
                     <Button
                         variant="link"
                         className="cxc-reset-filters"
                         onClick={() => {
-                            setRange({ from: '', to: '' });
                             setResult('all');
                             setPage(1);
-                            setRangeKey((value) => value + 1);
                         }}
                     >
                         Restablecer filtros

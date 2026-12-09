@@ -16,17 +16,6 @@ function integer(value, fallback, max = 10000) {
   return result;
 }
 
-function dateInput(value, fallback) {
-  if (value === undefined || value === null || value === "") return fallback;
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-    !Number.isFinite(Date.parse(`${value}T00:00:00Z`))
-  )
-    fail("Indica una fecha válida.");
-  return value;
-}
-
 function shift(date, days) {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
@@ -224,9 +213,8 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     const today = localDate(now());
     const starts = periods.map((range) => range.from).sort();
     const ends = periods.map((range) => range.to).sort();
-    const from = dateInput(filters.from, starts.length ? starts[0] : shift(today, -MARGIN_DAYS));
-    const to = dateInput(filters.to, ends.length && ends.at(-1) > today ? ends.at(-1) : today);
-    if (from > to) fail("El rango de fechas no es válido.");
+    const from = starts.length ? starts[0] : shift(today, -MARGIN_DAYS);
+    const to = ends.length && ends.at(-1) > today ? ends.at(-1) : today;
     const abonos = await db("dmmarket_payment_submissions as s")
       .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
       .whereIn("s.Estado", STATES)
@@ -265,8 +253,6 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     const selected = result === "all" ? sorted : sorted.filter((row) => row.result === result.toUpperCase());
     const deposits = reconciled.unused.filter((line) => dateOnly(line.Fecha) >= from && dateOnly(line.Fecha) <= to);
     return {
-      from,
-      to,
       coverage: [...coverage].map(([moneda, ranges]) => ({ moneda, ranges })),
       statements: statements
         .slice(-6)
