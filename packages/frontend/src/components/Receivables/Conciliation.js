@@ -474,27 +474,11 @@ export default function Conciliation() {
                     <div className="cxc-conciliation-toolbar">
                         <Button
                             variant="primary"
-                            className="cxc-conciliation-cta"
                             disabled={!canReconcile}
                             title={canReconcile ? undefined : 'Tu cuenta no puede importar extractos'}
                             onClick={() => setModal({ initialRun: null })}
                         >
-                            <svg
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                aria-hidden="true"
-                            >
-                                <path d="M12 16V4" />
-                                <path d="m7 9 5-5 5 5" />
-                                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-                            </svg>
-                            Conciliar extracto
+                            + Conciliación
                         </Button>
                     </div>
 

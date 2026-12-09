@@ -26,11 +26,9 @@
 }
 .cxc-conciliation-toolbar {
     display: flex;
-    flex-direction: column;
+    justify-content: flex-end;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.5rem 0 0.2rem;
-    text-align: center;
+    margin-top: 0.9rem;
 }
 .cxc-conciliation-cta {
     display: inline-flex;
