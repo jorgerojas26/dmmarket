@@ -19,6 +19,9 @@ export const shortDate = (value) => (value ? DateTime.fromISO(String(value).slic
 
 export const dateLabel = (value) =>
     value ? DateTime.fromISO(String(value).slice(0, 10)).toFormat('dd MMM yyyy', { locale: 'es' }) : '—';
+
+export const monthDay = (value) =>
+    value ? DateTime.fromISO(String(value).slice(0, 10)).toFormat('dd MMM', { locale: 'es' }) : '—';
 export const today = () => DateTime.now().setZone('America/Caracas').toISODate();
 
 export function requestId() {

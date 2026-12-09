@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Spinner from 'react-bootstrap/Spinner';
-import { dateLabel, dateTimeLabel, money } from './format';
+import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
 function statusOf(row) {
@@ -100,10 +100,18 @@ function RunBody({ run, tab, onTab }) {
 
     return (
         <>
-            <p className="cxc-conciliation-files">
-                {statements.map((statement) => statement.file).join(' · ')}
-                <span className="cxc-muted"> · {statements[0]?.bank}</span>
-            </p>
+            <ul className="cxc-conciliation-files">
+                {statements.map((statement) => (
+                    <li key={statement.id} title={statement.file}>
+                        <span className="cxc-conciliation-bank">{statement.bank}</span>
+                        <span>
+                            {statement.from === statement.to
+                                ? dateLabel(statement.from)
+                                : `${monthDay(statement.from)} – ${dateLabel(statement.to)}`}
+                        </span>
+                    </li>
+                ))}
+            </ul>
 
             <div className="report-tab-nav cxc-conciliation-tabs" role="tablist" aria-label="Estado de la conciliación">
                 {filters.map((filter) => (
@@ -298,7 +306,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
             : step === 'processing'
               ? 'Conciliando…'
               : data
-                ? `Conciliación · ${rangeLabel(data.run.from, data.run.to)}`
+                ? `Conciliación · ${data.run.files} ${data.run.files === 1 ? 'archivo' : 'archivos'}`
                 : 'Conciliación';
 
     return (

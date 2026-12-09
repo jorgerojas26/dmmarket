@@ -150,10 +150,27 @@
     color: var(--brand-accent);
 }
 .cxc-conciliation-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
     margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.cxc-conciliation-files li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid #35404d;
+    border-radius: 999px;
+    background: #1b2128;
     color: #ced4da;
-    font-size: 0.8rem;
-    overflow-wrap: anywhere;
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+.cxc-conciliation-bank {
+    color: #868e96;
 }
 .cxc-conciliation-approved ul,
 .cxc-conciliation-approved li,
