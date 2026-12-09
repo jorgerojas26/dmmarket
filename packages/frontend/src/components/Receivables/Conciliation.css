@@ -1,3 +1,9 @@
+.cxc-conciliation .cxc-stats-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.cxc-conciliation .cxc-stat-danger dd {
+    color: #dc3545;
+}
 .cxc-conciliation {
     display: flex;
     flex-direction: column;
@@ -120,7 +126,15 @@
     margin: 0 0 0.6rem;
     font-size: 0.8rem;
 }
+@media (max-width: 1400px) {
+    .cxc-conciliation .cxc-stats-five {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
 @media (max-width: 767px) {
+    .cxc-conciliation .cxc-stats-five {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .cxc-conciliation-client {
         max-width: 140px;
     }

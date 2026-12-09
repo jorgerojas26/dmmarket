@@ -5,7 +5,7 @@ const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
 const STATES = ["PENDING", "APPROVED"];
-const RESULTS = ["all", "verified", "unverified", "uncovered"];
+const RESULTS = ["all", "verified", "unconfirmed", "unverified", "uncovered"];
 const MARGIN_DAYS = 7;
 
 function integer(value, fallback, max = 10000) {
@@ -39,7 +39,12 @@ const reference = (value) =>
   String(value ?? "")
     .trim()
     .toUpperCase()
-    .replace(/^0+/, "");
+    .replace(/[^0-9A-Z]/g, "");
+
+function sameReference(target, found) {
+  if (target.length < 4 || !found) return false;
+  return target.length === 4 ? found.endsWith(target) : found === target;
+}
 
 const compare = (left, right) => {
   for (let index = 0; index < left.length; index++) if (left[index] !== right[index]) return left[index] - right[index];
@@ -79,10 +84,11 @@ const covered = (coverage, currency, date) =>
 
 function pick(abono, candidates) {
   const target = reference(abono.Referencia);
-  const score = (line) => {
-    const found = reference(line.Referencia);
-    return [found && found === target ? 0 : 1, apart(dateOnly(line.Fecha), dateOnly(abono.FechaPago)), line.Id];
-  };
+  const score = (line) => [
+    sameReference(target, reference(line.Referencia)) ? 0 : 1,
+    apart(dateOnly(line.Fecha), dateOnly(abono.FechaPago)),
+    line.Id,
+  ];
   return [...candidates].sort((left, right) => compare(score(left), score(right)))[0] || null;
 }
 
@@ -101,6 +107,8 @@ function reconcile(abonos, lines, coverage) {
     const line = pick(abono, candidates);
     if (line) used.add(line.Id);
     const date = dateOnly(abono.FechaPago);
+    const target = reference(abono.Referencia);
+    const matched = line ? sameReference(target, reference(line.Referencia)) : false;
     return {
       id: abono.OperacionId,
       client: { id: abono.IdCliente, name: abono.clientName || abono.IdCliente },
@@ -112,7 +120,14 @@ function reconcile(abonos, lines, coverage) {
       approval: abono.Estado,
       amount: fixed(abono.MontoPago),
       currency: abono.MonedaPago,
-      result: line ? "VERIFIED" : covered(coverage, abono.MonedaPago, date) ? "UNVERIFIED" : "UNCOVERED",
+      result: line
+        ? matched
+          ? "VERIFIED"
+          : "UNCONFIRMED"
+        : covered(coverage, abono.MonedaPago, date)
+          ? "UNVERIFIED"
+          : "UNCOVERED",
+      referenceMatch: line ? (matched ? "MATCH" : target.length < 4 ? "ABSENT" : "MISMATCH") : null,
       evidence: line
         ? { date: dateOnly(line.Fecha), reference: line.Referencia || null, description: line.Descripcion || null }
         : null,
@@ -242,9 +257,8 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
       .orderBy("l.Id")
       .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
     const reconciled = reconcile(abonos, lines, coverage);
-    const summary = { abonos: reconciled.data.length, verified: 0, unverified: 0, uncovered: 0 };
-    for (const row of reconciled.data)
-      summary[row.result === "VERIFIED" ? "verified" : row.result === "UNVERIFIED" ? "unverified" : "uncovered"] += 1;
+    const summary = { abonos: reconciled.data.length, verified: 0, unconfirmed: 0, unverified: 0, uncovered: 0 };
+    for (const row of reconciled.data) summary[row.result.toLowerCase()] += 1;
     const sorted = [...reconciled.data].sort((left, right) =>
       left.date === right.date ? 0 : left.date < right.date ? 1 : -1,
     );

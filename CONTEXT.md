@@ -105,8 +105,12 @@ Rango de fechas que los extractos importados permiten afirmar. Se acumula por mo
 _Avoid_: Período contable, cierre
 
 **Abono verificado (Verified Payment)**:
-Abono cuyo importe exacto aparece como crédito del extracto, en la misma moneda y dentro de la cobertura. No se guarda: se recalcula al consultar.
+Abono cuyo importe exacto aparece como crédito del extracto, en la misma moneda, y cuya referencia coincide con la del banco: los cuatro últimos caracteres si la referencia tiene cuatro, íntegra si tiene más. No se guarda: se recalcula al consultar.
 _Avoid_: Abono conciliado (implica una decisión que el sistema no toma), abono aprobado (ese es el estado de la revisión)
+
+**Coincidencia por importe (Amount-only Match)**:
+Crédito del extracto con el importe exacto de un abono cuya referencia no coincide o no existe. No verifica el abono, porque con el mismo importe dos clientes son indistinguibles; queda para revisión humana.
+_Avoid_: Abono verificado, abono conciliado
 
 **Abono sin respaldo (Unbacked Payment)**:
 Abono cuya fecha cae dentro de la cobertura importada y cuyo importe no aparece en ningún crédito del extracto.

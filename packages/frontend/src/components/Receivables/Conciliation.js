@@ -14,15 +14,22 @@ import './Conciliation.css';
 
 const resultOptions = [
     { value: 'all', label: 'Todos los abonos' },
-    { value: 'verified', label: 'Cayeron en el banco' },
+    { value: 'verified', label: 'Verificados por referencia' },
+    { value: 'unconfirmed', label: 'Solo coincide el importe' },
     { value: 'unverified', label: 'Sin respaldo' },
     { value: 'uncovered', label: 'Sin verificar' },
 ];
 
 const outcomeLabels = {
     VERIFIED: { label: 'Cayó en el banco', tone: 'verified' },
+    UNCONFIRMED: { label: 'Coincide el importe', tone: 'warning' },
     UNVERIFIED: { label: 'Sin respaldo', tone: 'unverified' },
     UNCOVERED: { label: 'Sin verificar', tone: 'uncovered' },
+};
+
+const referenceNotes = {
+    ABSENT: 'El abono no tiene referencia',
+    MISMATCH: 'La referencia no coincide',
 };
 
 const approvalLabels = { PENDING: 'Pendiente', APPROVED: 'Aprobado' };
@@ -109,9 +116,15 @@ export default function Conciliation() {
             note: 'El importe coincide con un crédito del extracto',
         },
         {
+            label: 'Solo coincide el importe',
+            value: summary ? summary.unconfirmed : '—',
+            tone: 'warning',
+            note: 'Hay un depósito con ese importe, pero no la referencia',
+        },
+        {
             label: 'Sin respaldo',
             value: summary ? summary.unverified : '—',
-            tone: 'warning',
+            tone: 'danger',
             note: 'El período está importado y no aparece el dinero',
         },
         {
@@ -187,7 +200,7 @@ export default function Conciliation() {
                 </Alert>
             )}
 
-            <dl className="cxc-stats cxc-stats-four" aria-busy={!data && !report.error}>
+            <dl className="cxc-stats cxc-stats-five" aria-busy={!data && !report.error}>
                 {totals.map((card) => (
                     <div key={card.label} className={`cxc-stat cxc-stat-${card.tone || 'neutral'}`}>
                         <dt>{card.label}</dt>
@@ -292,6 +305,11 @@ export default function Conciliation() {
                                             <span className={`cxc-badge cxc-badge-${outcome.tone}`}>
                                                 {outcome.label}
                                             </span>
+                                            {referenceNotes[row.referenceMatch] && (
+                                                <small className="cxc-muted">
+                                                    {referenceNotes[row.referenceMatch]}
+                                                </small>
+                                            )}
                                         </td>
                                         <td className="cxc-conciliation-evidence">
                                             {row.evidence ? (
