@@ -207,7 +207,8 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
     ]);
   const run = (await upload(reconciliation, statement())).body.run;
   const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
-  expect(body.summary).toMatchObject({ verified: 2, unconfirmed: 2, unverified: 2, uncovered: 0, deposits: 2 });
+  expect(body.deposits).toBeUndefined();
+  expect(body.summary).toBeUndefined();
   const verified = body.data
     .filter((row) => row.result === "VERIFIED")
     .map((row) => [row.reference, row.referenceMatch]);

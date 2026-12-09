@@ -90,45 +90,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.cxc-conciliation-th {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-}
 .cxc-conciliation-when,
-.cxc-conciliation-status {
-    white-space: nowrap;
-}
-.cxc-conciliation-mark {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 0.45rem;
-    border-radius: 50%;
-    background: currentColor;
-    vertical-align: middle;
-}
-.cxc-conciliation-label {
-    font-weight: 600;
-}
-.cxc-conciliation-label-verified {
-    color: #20c997;
-}
-.cxc-conciliation-label-warning {
-    color: #ffc107;
-}
-.cxc-conciliation-label-uncovered {
-    color: #adb5bd;
-}
-.cxc-conciliation-mark-verified {
-    color: #20c997;
-}
-.cxc-conciliation-mark-warning {
-    color: #ffc107;
-}
-.cxc-conciliation-mark-uncovered {
-    color: #6c757d;
-}
 .cxc-conciliation-reference-found {
     display: block;
     font-size: 0.73rem;
@@ -168,6 +130,14 @@
 .cxc-conciliation-rows {
     min-width: 0;
     height: min(48vh, 380px);
+}
+.cxc-conciliation-head {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+}
+.cxc-conciliation-head .report-tab-nav {
+    flex: 1 1 auto;
 }
 .cxc-conciliation-tabs {
     margin-top: 0.1rem;

@@ -318,7 +318,6 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
           from: row.Desde ? dateOnly(row.Desde) : null,
           to: row.Hasta ? dateOnly(row.Hasta) : null,
           verified: resumen ? resumen.verified : null,
-          exceptions: resumen ? resumen.unconfirmed + resumen.unverified : null,
           approved: Number(count?.total || 0),
           applied: count?.applied ? fixed(count.applied) : null,
         };
@@ -399,18 +398,7 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         from: dateOnly(statement.Desde),
         to: dateOnly(statement.Hasta),
       })),
-      summary,
       data: reconciled.data,
-      deposits: {
-        count: reconciled.unused.length,
-        data: reconciled.unused.slice(0, 100).map((line) => ({
-          date: dateOnly(line.Fecha),
-          reference: line.Referencia || null,
-          description: line.Descripcion || null,
-          amount: fixed(line.Monto),
-          currency: line.Moneda,
-        })),
-      },
       approvals: approvals.map((item) => ({
         ...item,
         date: stamp(item.date),

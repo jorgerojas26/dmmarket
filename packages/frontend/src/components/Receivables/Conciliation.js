@@ -11,14 +11,6 @@ import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
-function statusOf(row) {
-    if (row.result === 'VERIFIED') return { label: 'Verificado', tone: 'verified' };
-    if (row.result === 'UNCONFIRMED')
-        return { label: row.referenceMatch === 'ABSENT' ? 'Sin referencia' : 'Otra referencia', tone: 'warning' };
-    if (row.result === 'UNVERIFIED') return { label: 'No está en el extracto', tone: 'warning' };
-    return { label: 'Falta el extracto', tone: 'uncovered' };
-}
-
 const uploadLabels = {
     importado: { label: 'Importado', tone: 'verified' },
     duplicado: { label: 'Ya estaba importado', tone: 'uncovered' },
@@ -76,38 +68,27 @@ function Uploads({ results }) {
 }
 
 const states = [
-    { label: 'Verificado', text: 'el banco confirma el pago con la referencia del abono.' },
-    { label: 'Sin referencia', text: 'coincide el importe, pero el abono no tiene referencia.' },
-    { label: 'Otra referencia', text: 'coincide el importe, pero la referencia es distinta.' },
-    { label: 'No está en el extracto', text: 'el período sí se importó y ese importe no aparece.' },
-    { label: 'Falta el extracto', text: 'no se importó el extracto de ese período.' },
-    { label: 'Sin abono', text: 'el banco lo cobró y no hay abono registrado.' },
+    {
+        label: 'Verificado',
+        text: 'el extracto trae un crédito con el mismo importe y la misma referencia del abono.',
+    },
+    {
+        label: 'No verificado',
+        text: 'el extracto no lo respalda: importe o referencia distintos, o el período sin importar.',
+    },
 ];
 
 function RunBody({ run, tab, onTab }) {
     const { can } = useAuth();
-    const { statements, summary, data, deposits } = run;
+    const { statements, data } = run;
     const amounts = can('amounts');
+    const verified = data.filter((row) => row.result === 'VERIFIED');
+    const unverified = data.filter((row) => row.result !== 'VERIFIED');
     const filters = [
-        { value: 'verified', label: 'Verificados', count: summary.verified },
-        {
-            value: 'unverified',
-            label: 'No verificados',
-            count: summary.unconfirmed + summary.unverified + summary.uncovered,
-        },
-        {
-            value: 'deposits',
-            label: 'Sin abono',
-            count: summary.deposits,
-            title: 'Créditos del banco que no coinciden con ningún abono registrado',
-        },
+        { value: 'verified', label: 'Verificados', count: verified.length },
+        { value: 'unverified', label: 'No verificados', count: unverified.length },
     ];
-    const items =
-        tab === 'deposits'
-            ? deposits.data.map((deposit) => ({ kind: 'deposit', ...deposit }))
-            : data
-                  .filter((row) => (tab === 'verified' ? row.result === 'VERIFIED' : row.result !== 'VERIFIED'))
-                  .map((row) => ({ kind: 'abono', ...row }));
+    const items = tab === 'verified' ? verified : unverified;
 
     return (
         <>
@@ -124,142 +105,107 @@ function RunBody({ run, tab, onTab }) {
                 ))}
             </ul>
 
-            <div className="report-tab-nav cxc-conciliation-tabs" role="tablist" aria-label="Estado de la conciliación">
-                {filters.map((filter) => (
+            <div className="cxc-conciliation-head">
+                <div
+                    className="report-tab-nav cxc-conciliation-tabs"
+                    role="tablist"
+                    aria-label="Resultado de los abonos"
+                >
+                    {filters.map((filter) => (
+                        <button
+                            key={filter.value}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === filter.value}
+                            tabIndex={tab === filter.value ? 0 : -1}
+                            title={filter.title}
+                            className={`report-tab-button${tab === filter.value ? ' active' : ''}`}
+                            onClick={() => onTab(filter.value)}
+                            onKeyDown={(event) => {
+                                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                                event.preventDefault();
+                                const index = filters.findIndex((item) => item.value === tab);
+                                const next =
+                                    event.key === 'Home'
+                                        ? 0
+                                        : event.key === 'End'
+                                          ? filters.length - 1
+                                          : event.key === 'ArrowRight'
+                                            ? (index + 1) % filters.length
+                                            : (index - 1 + filters.length) % filters.length;
+                                onTab(filters[next].value);
+                            }}
+                        >
+                            {filter.label}
+                            <span className="cxc-conciliation-count">{filter.count}</span>
+                        </button>
+                    ))}
+                </div>
+                <OverlayTrigger
+                    trigger="click"
+                    rootClose
+                    placement="bottom"
+                    overlay={
+                        <Popover id="cxc-conciliation-ayuda" className="kpi-help-popover">
+                            <Popover.Body>
+                                {states.map((state) => (
+                                    <div key={state.label} className="kpi-help-line">
+                                        <span className="kpi-help-k">{state.label}: </span>
+                                        {state.text}
+                                    </div>
+                                ))}
+                            </Popover.Body>
+                        </Popover>
+                    }
+                >
                     <button
-                        key={filter.value}
                         type="button"
-                        role="tab"
-                        aria-selected={tab === filter.value}
-                        tabIndex={tab === filter.value ? 0 : -1}
-                        title={filter.title}
-                        className={`report-tab-button${tab === filter.value ? ' active' : ''}`}
-                        onClick={() => onTab(filter.value)}
-                        onKeyDown={(event) => {
-                            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                            event.preventDefault();
-                            const index = filters.findIndex((item) => item.value === tab);
-                            const next =
-                                event.key === 'Home'
-                                    ? 0
-                                    : event.key === 'End'
-                                      ? filters.length - 1
-                                      : event.key === 'ArrowRight'
-                                        ? (index + 1) % filters.length
-                                        : (index - 1 + filters.length) % filters.length;
-                            onTab(filters[next].value);
-                        }}
+                        className="panel-help-btn"
+                        aria-label="Qué significa cada resultado"
+                        title="Qué significa cada resultado"
                     >
-                        {filter.label}
-                        <span className="cxc-conciliation-count">{filter.count}</span>
+                        ?
                     </button>
-                ))}
+                </OverlayTrigger>
             </div>
 
             <div className="table-container cxc-conciliation-rows">
                 {items.length === 0 ? (
-                    <p className="cxc-empty">No hay nada que mostrar con esta selección.</p>
+                    <p className="cxc-empty">No hay abonos en esta pestaña.</p>
                 ) : (
                     <table className="data-table">
                         <thead>
                             <tr>
                                 <th>Fecha</th>
-                                <th>{tab === 'deposits' ? 'Descripción del banco' : 'Cliente'}</th>
+                                <th>Cliente</th>
                                 {amounts && <th>Importe</th>}
-                                <th>
-                                    <span className="cxc-conciliation-th">
-                                        Estado
-                                        <OverlayTrigger
-                                            trigger="click"
-                                            rootClose
-                                            placement="bottom"
-                                            overlay={
-                                                <Popover
-                                                    id="cxc-conciliation-estado-ayuda"
-                                                    className="kpi-help-popover"
-                                                >
-                                                    <Popover.Body>
-                                                        {states.map((state) => (
-                                                            <div key={state.label} className="kpi-help-line">
-                                                                <span className="kpi-help-k">{state.label}: </span>
-                                                                {state.text}
-                                                            </div>
-                                                        ))}
-                                                    </Popover.Body>
-                                                </Popover>
-                                            }
-                                        >
-                                            <button
-                                                type="button"
-                                                className="panel-help-btn"
-                                                aria-label="Ayuda sobre el estado"
-                                                title="Ayuda sobre el estado"
-                                            >
-                                                ?
-                                            </button>
-                                        </OverlayTrigger>
-                                    </span>
-                                </th>
                                 <th>Respaldo del banco</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {items.map((item) =>
-                                item.kind === 'deposit' ? (
-                                    <tr key={`d-${item.date}-${item.reference}-${item.amount}`}>
-                                        <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
-                                        <td>{item.description || '—'}</td>
-                                        {amounts && (
-                                            <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
+                            {items.map((item) => (
+                                <tr key={item.id}>
+                                    <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
+                                    <td>
+                                        <span className="cxc-conciliation-client">{item.client.name}</span>
+                                    </td>
+                                    {amounts && <td className="cxc-numeric">{money(item.amount, item.currency)}</td>}
+                                    <td>
+                                        {item.evidence?.reference || '—'}
+                                        {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
+                                            <small className="cxc-muted"> · aprobado</small>
                                         )}
-                                        <td className="cxc-conciliation-status">
-                                            <span
-                                                className="cxc-conciliation-mark cxc-conciliation-mark-uncovered"
-                                                aria-hidden="true"
-                                            />
-                                            <span className="cxc-conciliation-label cxc-conciliation-label-uncovered">
-                                                Sin abono
-                                            </span>
-                                        </td>
-                                        <td>{item.reference || '—'}</td>
-                                    </tr>
-                                ) : (
-                                    <tr key={item.id}>
-                                        <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
-                                        <td>
-                                            <span className="cxc-conciliation-client">{item.client.name}</span>
-                                        </td>
-                                        {amounts && (
-                                            <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
+                                        {item.referenceFound && (
+                                            <small className="cxc-conciliation-reference-found">
+                                                La referencia está en el extracto
+                                                {amounts
+                                                    ? ` por ${money(item.referenceFound.amount, item.referenceFound.currency)}`
+                                                    : ' con otro importe'}
+                                            </small>
                                         )}
-                                        <td className="cxc-conciliation-status">
-                                            <span
-                                                className={`cxc-conciliation-mark cxc-conciliation-mark-${statusOf(item).tone}`}
-                                                aria-hidden="true"
-                                            />
-                                            <span
-                                                className={`cxc-conciliation-label cxc-conciliation-label-${statusOf(item).tone}`}
-                                            >
-                                                {statusOf(item).label}
-                                            </span>
-                                            {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
-                                                <span className="cxc-muted"> · aprobado</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            {item.evidence?.reference || '—'}
-                                            {item.referenceFound && (
-                                                <small className="cxc-conciliation-reference-found">
-                                                    La referencia está en el extracto
-                                                    {amounts
-                                                        ? ` por ${money(item.referenceFound.amount, item.referenceFound.currency)}`
-                                                        : ' con otro importe'}
-                                                </small>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ),
-                            )}
+                                    </td>
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 )}
