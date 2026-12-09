@@ -168,7 +168,7 @@ function RunBody({ run, tab, onTab }) {
                                         {amounts && (
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
-                                        <td>
+                                        <td className="cxc-conciliation-status">
                                             <span
                                                 className="cxc-conciliation-mark cxc-conciliation-mark-uncovered"
                                                 aria-hidden="true"
@@ -186,7 +186,7 @@ function RunBody({ run, tab, onTab }) {
                                         {amounts && (
                                             <td className="cxc-numeric">{money(item.amount, item.currency)}</td>
                                         )}
-                                        <td>
+                                        <td className="cxc-conciliation-status">
                                             <span
                                                 className={`cxc-conciliation-mark cxc-conciliation-mark-${statusOf(item).tone}`}
                                                 aria-hidden="true"

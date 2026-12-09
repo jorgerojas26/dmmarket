@@ -90,7 +90,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.cxc-conciliation-when {
+.cxc-conciliation-when,
+.cxc-conciliation-status {
     white-space: nowrap;
 }
 .cxc-conciliation-mark {
