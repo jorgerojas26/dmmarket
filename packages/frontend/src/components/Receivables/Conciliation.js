@@ -84,7 +84,12 @@ function RunBody({ run, tab, onTab }) {
             label: 'No verificados',
             count: summary.unconfirmed + summary.unverified + summary.uncovered,
         },
-        { value: 'deposits', label: 'Cobros sin registrar', count: summary.deposits },
+        {
+            value: 'deposits',
+            label: 'Sin abono',
+            count: summary.deposits,
+            title: 'Créditos del banco que no coinciden con ningún abono registrado',
+        },
     ];
     const items =
         tab === 'deposits'
@@ -116,6 +121,7 @@ function RunBody({ run, tab, onTab }) {
                         role="tab"
                         aria-selected={tab === filter.value}
                         tabIndex={tab === filter.value ? 0 : -1}
+                        title={filter.title}
                         className={`report-tab-button${tab === filter.value ? ' active' : ''}`}
                         onClick={() => onTab(filter.value)}
                         onKeyDown={(event) => {
@@ -167,7 +173,7 @@ function RunBody({ run, tab, onTab }) {
                                                 className="cxc-conciliation-mark cxc-conciliation-mark-uncovered"
                                                 aria-hidden="true"
                                             />
-                                            Sin registrar
+                                            Sin abono
                                         </td>
                                         <td>{item.reference || '—'}</td>
                                     </tr>
