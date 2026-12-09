@@ -83,10 +83,15 @@ function pick(abono, candidates) {
 
 function reconcile(abonos, lines, coverage) {
   const index = new Map();
+  const byReference = new Map();
   for (const line of lines) {
     const key = `${line.Moneda}|${fixed(line.Monto)}`;
     if (!index.has(key)) index.set(key, []);
     index.get(key).push(line);
+    const target = reference(line.Referencia);
+    if (target.length < 5) continue;
+    if (!byReference.has(target)) byReference.set(target, []);
+    byReference.get(target).push(line);
   }
   const used = new Set();
   const data = abonos.map((abono) => {
@@ -98,6 +103,20 @@ function reconcile(abonos, lines, coverage) {
     const date = dateOnly(abono.FechaPago);
     const target = reference(abono.Referencia);
     const matched = line ? sameReference(target, reference(line.Referencia)) : false;
+    const result = line
+      ? matched
+        ? "VERIFIED"
+        : "UNCONFIRMED"
+      : covered(coverage, abono.MonedaPago, date)
+        ? "UNVERIFIED"
+        : "UNCOVERED";
+    const found =
+      !line && result === "UNVERIFIED" && target.length > 4
+        ? pick(
+            abono,
+            (byReference.get(target) || []).filter((candidate) => !used.has(candidate.Id)),
+          )
+        : null;
     return {
       id: abono.OperacionId,
       client: { id: abono.IdCliente, name: abono.clientName || abono.IdCliente },
@@ -109,16 +128,18 @@ function reconcile(abonos, lines, coverage) {
       approval: abono.Estado,
       amount: fixed(abono.MontoPago),
       currency: abono.MonedaPago,
-      result: line
-        ? matched
-          ? "VERIFIED"
-          : "UNCONFIRMED"
-        : covered(coverage, abono.MonedaPago, date)
-          ? "UNVERIFIED"
-          : "UNCOVERED",
+      result,
       referenceMatch: line ? (matched ? "MATCH" : target.length < 4 ? "ABSENT" : "MISMATCH") : null,
       evidence: line
         ? { date: dateOnly(line.Fecha), reference: line.Referencia || null, description: line.Descripcion || null }
+        : null,
+      referenceFound: found
+        ? {
+            date: dateOnly(found.Fecha),
+            reference: found.Referencia || null,
+            amount: fixed(found.Monto),
+            currency: found.Moneda,
+          }
         : null,
     };
   });

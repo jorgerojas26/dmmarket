@@ -308,6 +308,14 @@ export default function Conciliation() {
                                             ) : (
                                                 '—'
                                             )}
+                                            {row.referenceFound && (
+                                                <small className="cxc-conciliation-reference-found">
+                                                    La referencia está en el extracto
+                                                    {amounts
+                                                        ? ` por ${money(row.referenceFound.amount, row.referenceFound.currency)}`
+                                                        : ' con otro importe'}
+                                                </small>
+                                            )}
                                         </td>
                                     </tr>
                                 );

@@ -90,6 +90,11 @@
     font-size: 0.73rem;
     overflow-wrap: anywhere;
 }
+.cxc-conciliation-reference-found {
+    margin-top: 0.35rem;
+    color: #f28b93;
+    font-size: 0.73rem;
+}
 .cxc-badge-verified {
     border-color: #20c997;
     color: #20c997;

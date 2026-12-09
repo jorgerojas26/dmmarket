@@ -113,7 +113,7 @@ Crédito del extracto con el importe exacto de un abono cuya referencia no coinc
 _Avoid_: Abono verificado, abono conciliado
 
 **Abono sin respaldo (Unbacked Payment)**:
-Abono cuya fecha cae dentro de la cobertura importada y cuyo importe no aparece en ningún crédito del extracto.
+Abono cuya fecha cae dentro de la cobertura importada y cuyo importe no aparece en ningún crédito del extracto. Si existe un crédito con la misma referencia completa y otro importe, se señala en la fila para corregir el importe del abono; el crédito no se consume.
 _Avoid_: Abono perdido, abono rechazado
 
 **Abono sin verificar (Unverified Payment)**:

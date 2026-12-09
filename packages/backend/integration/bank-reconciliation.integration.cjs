@@ -20,7 +20,7 @@ const HEADER = [
   "Saldo Promedio",
 ];
 
-const TOTAL_CREDIT = "2.950,00";
+const TOTAL_CREDIT = "3.850,00";
 const TOTAL_DEBIT = "-501,20";
 
 const bs = (value) => {
@@ -40,7 +40,7 @@ function statement(totalCredito = TOTAL_CREDIT) {
     debit,
     balance,
     "1,20",
-    "2.450,00",
+    "3.350,00",
     totalCredito,
     TOTAL_DEBIT,
     "0,00",
@@ -52,8 +52,9 @@ function statement(totalCredito = TOTAL_CREDIT) {
     row("11/02/2026", "000124", "TRANSFERENCIA RECIBIDA", "NC", bs(1000), "0,00", bs(1501.2)),
     row("12/02/2026", "000125", "TRANSFERENCIA RECIBIDA", "NC", bs(300), "0,00", bs(1801.2)),
     row("12/02/2026", "000700", "TRANSFERENCIA RECIBIDA", "NC", bs(700), "0,00", bs(2501.2)),
-    row("12/02/2026", "000450", "TRANSFERENCIA RECIBIDA", "NC", bs(450), "0,00", bs(2951.2)),
-    row("12/02/2026", "000126", "COMISION", "ND", "0,00", bs(-501.2), bs(2450)),
+    row("12/02/2026", "000900", "TRANSFERENCIA RECIBIDA", "NC", bs(900), "0,00", bs(3401.2)),
+    row("12/02/2026", "000450", "TRANSFERENCIA RECIBIDA", "NC", bs(450), "0,00", bs(3851.2)),
+    row("12/02/2026", "000126", "COMISION", "ND", "0,00", bs(-501.2), bs(3350)),
   ];
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), "data");
@@ -132,14 +133,14 @@ test("importa el extracto y no lo duplica al reintentar", async () => {
     moneda: "BsS",
     desde: "2026-02-10",
     hasta: "2026-02-12",
-    lineas: 5,
+    lineas: 6,
     repetidas: 0,
   });
   const repeated = await upload(reconciliation, statement());
   expect(repeated.status).toBe(200);
   expect(repeated.body.estado).toBe("duplicado");
   expect(await environment.db("dmmarket_bank_statements")).toHaveLength(1);
-  expect(await environment.db("dmmarket_bank_statement_lines")).toHaveLength(5);
+  expect(await environment.db("dmmarket_bank_statement_lines")).toHaveLength(6);
 });
 
 test("verifica por referencia y trata la coincidencia de importe como débil", async () => {
@@ -150,15 +151,16 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
       abono({ Referencia: "000124", MontoPago: 1000, MontoBase: 1000, FechaPago: "2026-02-11" }),
       abono({ Referencia: "5555", MontoPago: 300, MontoBase: 300, FechaPago: "2026-02-12" }),
       abono({ Referencia: null, MontoPago: 700, MontoBase: 700, FechaPago: "2026-02-12" }),
+      abono({ Referencia: "000900", MontoPago: 800, MontoBase: 800, FechaPago: "2026-02-12" }),
       abono({ Referencia: "9999", MontoPago: 250, MontoBase: 250, FechaPago: "2026-02-11" }),
-      abono({ Referencia: "8888", MontoPago: 900, MontoBase: 900, FechaPago: "2026-03-15" }),
+      abono({ Referencia: "8888", MontoPago: 950, MontoBase: 950, FechaPago: "2026-03-15" }),
       abono({ Referencia: "0123", FormaPago: "EFECTIVO" }),
       abono({ Referencia: "0123", Estado: "REJECTED" }),
     ]);
   await upload(reconciliation, statement());
   const { status, body } = await reconciliation.client.request("/api/receivables/conciliation");
   expect(status).toBe(200);
-  expect(body.summary).toEqual({ abonos: 6, verified: 2, unconfirmed: 2, unverified: 1, uncovered: 1 });
+  expect(body.summary).toEqual({ abonos: 7, verified: 2, unconfirmed: 2, unverified: 2, uncovered: 1 });
   const seen = (reference) => body.data.find((row) => row.reference === reference);
   const amount = (value) => body.data.find((row) => row.amount === value);
   expect(seen("0123")).toMatchObject({
@@ -175,11 +177,15 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
   expect(seen("5555")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "MISMATCH" });
   expect(seen("5555").evidence.reference).toBe("000125");
   expect(amount("700.0000")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
-  expect(seen("9999")).toMatchObject({ result: "UNVERIFIED", referenceMatch: null });
+  expect(seen("000900")).toMatchObject({ result: "UNVERIFIED", referenceMatch: null });
+  const hint = amount("800.0000");
+  expect(hint).toMatchObject({ result: "UNVERIFIED", referenceMatch: null });
+  expect(hint.referenceFound).toEqual({ date: "2026-02-12", reference: "000900", amount: "900.0000", currency: "BsS" });
+  expect(seen("9999")).toMatchObject({ result: "UNVERIFIED", referenceMatch: null, referenceFound: null });
   expect(seen("8888")).toMatchObject({ result: "UNCOVERED", referenceMatch: null });
   expect(body.coverage).toEqual([{ moneda: "BsS", ranges: [{ from: "2026-02-10", to: "2026-02-12" }] }]);
-  expect(body.deposits.count).toBe(1);
-  expect(body.deposits.data[0]).toMatchObject({ amount: "450.0000", reference: "000450" });
+  expect(body.deposits.count).toBe(2);
+  expect(body.deposits.data.map((row) => row.amount).sort()).toEqual(["450.0000", "900.0000"]);
 });
 
 test("rechaza un extracto descuadrado y exige el permiso de conciliación", async () => {
