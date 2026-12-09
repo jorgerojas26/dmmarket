@@ -20,6 +20,113 @@
 .cxc-conciliation-file {
     display: none;
 }
+.cxc-conciliation-last {
+    margin: 0;
+    font-size: 0.78rem;
+    text-align: right;
+}
+.cxc-conciliation-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+.cxc-conciliation-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid #20c99755;
+    border-radius: 10px;
+    background: #0f2a24;
+}
+.cxc-conciliation-action strong {
+    color: #e9ecef;
+    font-size: 1rem;
+}
+.cxc-conciliation-action p {
+    margin: 0.2rem 0 0;
+    font-size: 0.82rem;
+}
+.cxc-conciliation-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.cxc-conciliation-block,
+.cxc-conciliation-alert {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid #343a40;
+    border-radius: 8px;
+    background: #1a1d21;
+    color: #ced4da;
+    font-size: 0.85rem;
+    text-align: left;
+}
+.cxc-conciliation-block:hover,
+.cxc-conciliation-block:focus-visible {
+    border-color: #6c757d;
+    background: #202529;
+}
+.cxc-conciliation-block .cxc-muted {
+    margin-left: auto;
+    font-size: 0.76rem;
+}
+.cxc-conciliation-alert {
+    border-color: #dc354555;
+    background: #2a1416;
+    color: #f28b93;
+}
+.cxc-conciliation-alert:hover,
+.cxc-conciliation-alert:focus-visible {
+    border-color: #dc3545;
+    background: #351a1d;
+}
+.cxc-conciliation-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 1.6rem 1rem;
+    border: 1px dashed #495057;
+    border-radius: 10px;
+    color: #ced4da;
+    text-align: center;
+}
+.cxc-conciliation-drop p {
+    margin: 0;
+    font-size: 0.85rem;
+}
+.cxc-conciliation-modal .modal-body {
+    gap: 0.9rem;
+}
+.cxc-conciliation-summary {
+    max-height: 280px;
+    border: 1px solid #343a40;
+    border-radius: 8px;
+}
+.cxc-conciliation-summary .data-table {
+    height: auto;
+}
+.cxc-conciliation-failures {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: #f28b93;
+    font-size: 0.84rem;
+}
+.cxc-conciliation-failures li + li {
+    margin-top: 0.35rem;
+}
 .cxc-conciliation-hint {
     margin: 0.4rem 0 0;
     color: #adb5bd;

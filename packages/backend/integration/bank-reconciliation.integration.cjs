@@ -72,7 +72,7 @@ const abono = (overrides = {}) => ({
   MontoBase: 500,
   FormaPago: "TRANSFERENCIA",
   Referencia: "123",
-  Banco: "BANCO DE VENEZUELA",
+  Banco: "Banco sintético",
   Huella: randomUUID().replace(/-/g, "").repeat(2),
   Datos: JSON.stringify({ methodName: "Transferencia" }),
   FechaRegistro: "2026-02-10 10:00:00",
@@ -83,6 +83,7 @@ const grant = (capability) => ({ capability, scope: "global" });
 
 let environment;
 let reconciliation;
+let reviewer;
 let outsider;
 
 async function login(permissions) {
@@ -110,6 +111,7 @@ beforeAll(async () => {
   await seedReceivables(environment.db);
   await prepareReceivablesWrites(environment.db);
   reconciliation = await login([grant("receivables.read"), grant("receivables.reconcile")]);
+  reviewer = await login([grant("receivables.read"), grant("receivables.reconcile"), grant("receivables.review")]);
   outsider = await login([grant("receivables.read")]);
 });
 
@@ -118,9 +120,20 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await environment.db("dmmarket_bank_statement_lines").del();
-  await environment.db("dmmarket_bank_statements").del();
-  await environment.db("dmmarket_payment_submissions").del();
+  for (const table of [
+    "dmmarket_bank_statement_lines",
+    "dmmarket_bank_statements",
+    "dmmarket_payment_submissions",
+    "cxc_cierres",
+    "cxc_cruces",
+    "cxc_operaciones",
+    "cxc_movimientos",
+    "dmmarket_receivables_locks",
+  ])
+    await environment.db(table).del();
+  await environment
+    .db("cxc_documentos")
+    .update({ SaldoActual: environment.db.raw("MontoOriginal"), Estatus: "PENDIENTE" });
 });
 
 test("importa el extracto y no lo duplica al reintentar", async () => {
@@ -160,7 +173,15 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
   await upload(reconciliation, statement());
   const { status, body } = await reconciliation.client.request("/api/receivables/conciliation");
   expect(status).toBe(200);
-  expect(body.summary).toEqual({ abonos: 7, verified: 2, unconfirmed: 2, unverified: 2, uncovered: 1 });
+  expect(body.summary).toMatchObject({
+    verified: 2,
+    unconfirmed: 2,
+    unverified: 2,
+    uncovered: 1,
+    unsupported: 0,
+    oldest: { unconfirmed: "2026-02-12", unverified: "2026-02-11" },
+    verifiedTotals: [{ currency: "BsS", amount: "1500.0000" }],
+  });
   const seen = (reference) => body.data.find((row) => row.reference === reference);
   const amount = (value) => body.data.find((row) => row.amount === value);
   expect(seen("0123")).toMatchObject({
@@ -186,6 +207,47 @@ test("verifica por referencia y trata la coincidencia de importe como débil", a
   expect(body.coverage).toEqual([{ moneda: "BsS", ranges: [{ from: "2026-02-10", to: "2026-02-12" }] }]);
   expect(body.deposits.count).toBe(2);
   expect(body.deposits.data.map((row) => row.amount).sort()).toEqual(["450.0000", "900.0000"]);
+});
+
+test("aprueba en masa solo lo que el banco respalda por referencia", async () => {
+  const verified = abono({ Referencia: "0123" });
+  const unconfirmed = abono({ Referencia: "5555", MontoPago: 300, MontoBase: 300, FechaPago: "2026-02-12" });
+  const decided = abono({ Referencia: "000700", MontoPago: 700, MontoBase: 700, FechaPago: "2026-02-12" });
+  await environment
+    .db("dmmarket_payment_submissions")
+    .insert([verified, unconfirmed, { ...decided, Estado: "APPROVED" }]);
+  await upload(reconciliation, statement());
+
+  const approve = (who, ids) =>
+    who.client.request("/api/receivables/conciliation/approve", { method: "POST", body: { ids } });
+  const ids = [verified.OperacionId, unconfirmed.OperacionId, decided.OperacionId];
+
+  expect((await approve(reconciliation, ids)).status).toBe(403);
+
+  const { status, body } = await approve(reviewer, ids);
+  expect(status).toBe(200);
+  expect(body.approved).toEqual([
+    { id: verified.OperacionId, currency: "BsS", applied: "300.0000", excess: "200.0000" },
+  ]);
+  expect(body.failed).toEqual([
+    { id: unconfirmed.OperacionId, client: "Cliente sintético", message: "El banco no respalda este abono." },
+  ]);
+  expect(body.skipped).toEqual([{ id: decided.OperacionId, message: "El abono ya estaba decidido." }]);
+
+  const stored = await environment
+    .db("dmmarket_payment_submissions")
+    .where("OperacionId", verified.OperacionId)
+    .first();
+  expect(stored.Estado).toBe("APPROVED");
+  expect(stored.MovimientoId).toBeGreaterThan(0);
+  expect(await environment.db("cxc_movimientos")).toHaveLength(1);
+  expect(
+    await environment.db("dmmarket_payment_submissions").where("OperacionId", unconfirmed.OperacionId).first(),
+  ).toMatchObject({ Estado: "PENDING" });
+  expect(await environment.db("dmmarket_auth_events").where("action", "receivables.approved").first()).toMatchObject({
+    actor_id: reviewer.user.id,
+    reason: verified.OperacionId,
+  });
 });
 
 test("rechaza un extracto descuadrado y exige el permiso de conciliación", async () => {

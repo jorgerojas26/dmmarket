@@ -1,11 +1,11 @@
 const { createHash } = require("node:crypto");
 const { localDate, dateOnly, timestamp } = require("./receivables");
-const { fail, fixed } = require("./utils/receivables-money");
+const { Money, fail, fixed } = require("./utils/receivables-money");
 const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
 const STATES = ["PENDING", "APPROVED"];
-const RESULTS = ["all", "verified", "unconfirmed", "unverified", "uncovered"];
+const RESULTS = ["all", "decision", "verified", "unconfirmed", "unverified", "uncovered", "unsupported"];
 const MARGIN_DAYS = 7;
 
 function integer(value, fallback, max = 10000) {
@@ -220,12 +220,8 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     }
   }
 
-  async function review(filters = {}) {
+  async function state() {
     await available();
-    const page = integer(filters.page, 1);
-    const limit = integer(filters.limit, 30, 100);
-    const result = filters.result === undefined || filters.result === "" ? "all" : filters.result;
-    if (!RESULTS.includes(result)) fail("Filtro de conciliación no válido.");
     const statements = await db("dmmarket_bank_statements")
       .select("Archivo", "Banco", "Moneda", "Desde", "Hasta")
       .orderBy("Id");
@@ -266,13 +262,41 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
       .orderBy("l.Id")
       .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
     const reconciled = reconcile(abonos, lines, coverage);
-    const summary = { abonos: reconciled.data.length, verified: 0, unconfirmed: 0, unverified: 0, uncovered: 0 };
-    for (const row of reconciled.data) summary[row.result.toLowerCase()] += 1;
-    const sorted = [...reconciled.data].sort((left, right) =>
-      left.date === right.date ? 0 : left.date < right.date ? 1 : -1,
-    );
-    const selected = result === "all" ? sorted : sorted.filter((row) => row.result === result.toUpperCase());
     const deposits = reconciled.unused.filter((line) => dateOnly(line.Fecha) >= from && dateOnly(line.Fecha) <= to);
+    return { statements, coverage, reconciled, deposits };
+  }
+
+  const pending = (rows) => rows.filter((row) => row.approval === "PENDING");
+  const bucket = (rows, result) => pending(rows).filter((row) => row.result === result);
+  const oldest = (rows) => rows.reduce((value, row) => (!value || row.date < value ? row.date : value), null);
+
+  function totals(rows) {
+    const byCurrency = new Map();
+    for (const row of rows)
+      byCurrency.set(row.currency, (byCurrency.get(row.currency) || new Money(0)).plus(row.amount));
+    return [...byCurrency].map(([currency, amount]) => ({ currency, amount: fixed(amount) }));
+  }
+
+  const matches = (row, filter) => {
+    if (filter === "all") return true;
+    if (filter === "decision") return row.approval === "PENDING";
+    if (filter === "unsupported") return row.approval === "APPROVED" && row.result === "UNVERIFIED";
+    return row.approval === "PENDING" && row.result === filter.toUpperCase();
+  };
+
+  async function review(filters = {}) {
+    const page = integer(filters.page, 1);
+    const limit = integer(filters.limit, 30, 200);
+    const filter = filters.result === undefined || filters.result === "" ? "decision" : filters.result;
+    if (!RESULTS.includes(filter)) fail("Filtro de conciliación no válido.");
+    const { statements, coverage, reconciled, deposits } = await state();
+    const verified = bucket(reconciled.data, "VERIFIED");
+    const unconfirmed = bucket(reconciled.data, "UNCONFIRMED");
+    const unverified = bucket(reconciled.data, "UNVERIFIED");
+    const uncovered = bucket(reconciled.data, "UNCOVERED");
+    const selected = [...reconciled.data]
+      .filter((row) => matches(row, filter))
+      .sort((left, right) => (left.date === right.date ? 0 : left.date < right.date ? 1 : -1));
     return {
       coverage: [...coverage].map(([moneda, ranges]) => ({ moneda, ranges })),
       statements: statements
@@ -285,7 +309,15 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
           desde: dateOnly(statement.Desde),
           hasta: dateOnly(statement.Hasta),
         })),
-      summary,
+      summary: {
+        verified: verified.length,
+        unconfirmed: unconfirmed.length,
+        unverified: unverified.length,
+        uncovered: uncovered.length,
+        unsupported: reconciled.data.filter((row) => row.approval === "APPROVED" && row.result === "UNVERIFIED").length,
+        oldest: { unconfirmed: oldest(unconfirmed), unverified: oldest(unverified) },
+        verifiedTotals: totals(verified),
+      },
       data: selected.slice((page - 1) * limit, page * limit),
       total: selected.length,
       page,
@@ -303,7 +335,12 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     };
   }
 
-  return { available, importStatement, review };
+  async function outcomes() {
+    const { reconciled } = await state();
+    return new Map(reconciled.data.map((row) => [row.id, row]));
+  }
+
+  return { available, importStatement, review, outcomes };
 }
 
 module.exports = { createConciliation };

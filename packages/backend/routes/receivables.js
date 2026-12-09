@@ -35,6 +35,15 @@ function clientId(value) {
   return value;
 }
 
+function batch(value) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 200)
+    throw Object.assign(new Error("Selecciona entre 1 y 200 abonos verificados."), { status: 400 });
+  const ids = [...new Set(value)];
+  if (ids.some((id) => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)))
+    throw Object.assign(new Error("La selección de abonos no es válida."), { status: 400 });
+  return ids;
+}
+
 function statementName(value) {
   const text = typeof value === "string" ? value.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim() : "";
   return (text || "extracto").slice(0, 180);
@@ -189,6 +198,64 @@ function createReceivablesRoutes({ sessions, security }) {
     }, []),
   );
   router.use("/receivables", security.csrfProtection);
+  router.post("/receivables/conciliation/approve", async (req, res, next) => {
+    try {
+      if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
+      res.json(
+        await requestSession(sessions, req, { recent: RECENT_AUTH_MONEY_MS }, async ({ transaction, access, user }) => {
+          requireReceivablesReconcile(access);
+          requireReceivablesReview(access);
+          await assertWritableReceivables(transaction);
+          if (!req.body || Array.isArray(req.body) || Object.keys(req.body).some((key) => key !== "ids"))
+            throw Object.assign(new Error("La aprobación masiva no es válida."), { status: 400 });
+          const ids = batch(req.body.ids);
+          const outcomes = await createConciliation({ db: transaction }).outcomes();
+          const approvals = reviews(transaction, access, user.id);
+          const approved = [];
+          const skipped = [];
+          const failed = [];
+          for (const id of ids) {
+            const outcome = outcomes.get(id);
+            if (!outcome) {
+              failed.push({ id, message: "El abono queda fuera del período conciliado." });
+              continue;
+            }
+            if (outcome.approval !== "PENDING") {
+              skipped.push({ id, message: "El abono ya estaba decidido." });
+              continue;
+            }
+            if (outcome.result !== "VERIFIED") {
+              failed.push({ id, client: outcome.client.name, message: "El banco no respalda este abono." });
+              continue;
+            }
+            try {
+              const detail = await approvals.detail(id);
+              if (!detail.proposal?.snapshot)
+                throw new Error(detail.proposalError || "No se pudo calcular la aplicación del abono.");
+              const { result } = await approvals.approve(id, { snapshot: detail.proposal.snapshot });
+              approved.push({
+                id,
+                currency: outcome.currency,
+                applied: result?.applied || null,
+                excess: result?.excess || null,
+              });
+              await appendEvent(transaction, {
+                actorId: user.id,
+                action: "receivables.approved",
+                reason: id,
+                occurredMs: Date.now(),
+              });
+            } catch (error) {
+              failed.push({ id, client: outcome.client.name, message: error.message || "No se pudo aprobar." });
+            }
+          }
+          return { approved, skipped, failed };
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
   router.post(
     "/receivables/conciliation/statements",
     express.raw({ type: "application/octet-stream", limit: "2mb" }),

@@ -55,6 +55,12 @@ export const rejectPaymentSubmission = (id, body) =>
     });
 export const fetchReceivableClient = (id, filters) => request(`/${encodeURIComponent(id)}?${params(filters)}`);
 export const fetchConciliation = (filters) => request(`/conciliation?${params(filters)}`);
+export const approveVerifiedPayments = (ids) =>
+    request('/conciliation/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+    });
 export const uploadBankStatement = (file) =>
     request(`/conciliation/statements?${params({ filename: file.name })}`, {
         method: 'POST',
