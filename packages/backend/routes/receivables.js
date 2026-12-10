@@ -219,9 +219,9 @@ function createReceivablesRoutes({ sessions, security }) {
           const ids = batch(req.body.ids);
           const conciliation = createConciliation({ db: transaction });
           const run = req.body.run === undefined || req.body.run === null ? null : Number(req.body.run);
-          if (run !== null && (!Number.isSafeInteger(run) || run < 1))
-            throw Object.assign(new Error("La conciliación seleccionada no es válida."), { status: 400 });
-          const outcomes = await conciliation.outcomes();
+          if (run === null || !Number.isSafeInteger(run) || run < 1)
+            throw Object.assign(new Error("Indica la conciliación que respalda los abonos."), { status: 400 });
+          const outcomes = await conciliation.outcomes(run);
           const approvals = reviews(transaction, access, user.id);
           const approved = [];
           const skipped = [];
@@ -229,7 +229,7 @@ function createReceivablesRoutes({ sessions, security }) {
           for (const id of ids) {
             const outcome = outcomes.get(id);
             if (!outcome) {
-              failed.push({ id, message: "El abono queda fuera del período conciliado." });
+              skipped.push({ id, message: "El abono ya no está pendiente." });
               continue;
             }
             if (outcome.approval !== "PENDING") {

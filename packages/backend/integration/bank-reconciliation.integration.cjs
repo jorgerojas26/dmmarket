@@ -217,17 +217,29 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
     ["000124", "MATCH"],
   ]);
   const exceptions = body.data
-    .filter((row) => row.result === "UNCONFIRMED" || row.result === "UNVERIFIED")
-    .map((row) => [row.amount, row.result, row.referenceMatch])
-    .sort((left, right) => left[0].localeCompare(right[0]));
+    .filter((row) => row.result !== "VERIFIED")
+    .map((row) => `${row.amount} ${row.result}`)
+    .sort();
   expect(exceptions).toEqual([
-    ["250.0000", "UNVERIFIED", null],
-    ["300.0000", "UNCONFIRMED", "MISMATCH"],
-    ["700.0000", "UNCONFIRMED", "ABSENT"],
-    ["800.0000", "UNVERIFIED", null],
+    "250.0000 UNVERIFIED",
+    "300.0000 UNCONFIRMED",
+    "700.0000 UNCONFIRMED",
+    "800.0000 UNVERIFIED",
+    "950.0000 UNVERIFIED",
   ]);
   const hint = body.data.find((row) => row.amount === "800.0000");
   expect(hint.referenceFound).toMatchObject({ reference: "000900", amount: "900.0000" });
+});
+
+test("verifica abonos fuera del período del extracto si el crédito está", async () => {
+  const viejo = abono({ Referencia: "0123", FechaPago: "2025-11-20" });
+  await environment.db("dmmarket_payment_submissions").insert(viejo);
+  const run = (await upload(reconciliation, statement())).body.run;
+  const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(body.data.find((row) => row.id === viejo.OperacionId)).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+  });
 });
 
 test("aprueba en masa solo lo verificado y lo registra en la conciliación", async () => {
@@ -251,7 +263,7 @@ test("aprueba en masa solo lo verificado y lo registra en la conciliación", asy
   expect(body.failed).toEqual([
     { id: unconfirmed.OperacionId, client: "Cliente sintético", message: "El banco no respalda este abono." },
   ]);
-  expect(body.skipped).toEqual([{ id: decided.OperacionId, message: "El abono ya estaba decidido." }]);
+  expect(body.skipped).toEqual([{ id: decided.OperacionId, message: "El abono ya no está pendiente." }]);
 
   const stored = await environment
     .db("dmmarket_payment_submissions")

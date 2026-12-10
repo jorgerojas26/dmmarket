@@ -83,7 +83,9 @@ function RunBody({ run, tab, onTab }) {
     const { statements, data } = run;
     const amounts = can('amounts');
     const verified = data.filter((row) => row.result === 'VERIFIED');
-    const unverified = data.filter((row) => row.result !== 'VERIFIED');
+    const unverified = data.filter(
+        (row) => row.result !== 'VERIFIED' && row.date >= run.run.from && row.date <= run.run.to,
+    );
     const filters = [
         { value: 'verified', label: 'Verificados', count: verified.length },
         { value: 'unverified', label: 'No verificados', count: unverified.length },

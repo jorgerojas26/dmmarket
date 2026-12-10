@@ -4,7 +4,6 @@ const { fail, fixed } = require("./utils/receivables-money");
 const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
-const MARGIN_DAYS = 7;
 const TABLES = [
   "dmmarket_bank_statements",
   "dmmarket_bank_statement_lines",
@@ -18,12 +17,6 @@ function integer(value, fallback, max = 1000000) {
   const result = Number(value);
   if (!Number.isSafeInteger(result) || result < 1 || result > max) fail("Número de registro o página no válido.");
   return result;
-}
-
-function shift(date, days) {
-  const value = new Date(`${date}T00:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
 }
 
 const stamp = (value) =>
@@ -59,29 +52,6 @@ function methodName(data) {
   }
 }
 
-function coverageOf(statements) {
-  const byCurrency = new Map();
-  for (const statement of statements) {
-    const ranges = byCurrency.get(statement.Moneda) || [];
-    ranges.push({ from: dateOnly(statement.Desde), to: dateOnly(statement.Hasta) });
-    byCurrency.set(statement.Moneda, ranges);
-  }
-  for (const [currency, ranges] of byCurrency) {
-    const sorted = [...ranges].sort((left, right) => (left.from < right.from ? -1 : left.from > right.from ? 1 : 0));
-    const merged = [];
-    for (const range of sorted) {
-      const last = merged[merged.length - 1];
-      if (last && range.from <= shift(last.to, 1)) last.to = range.to > last.to ? range.to : last.to;
-      else merged.push({ ...range });
-    }
-    byCurrency.set(currency, merged);
-  }
-  return byCurrency;
-}
-
-const covered = (coverage, currency, date) =>
-  (coverage.get(currency) || []).some((range) => date >= range.from && date <= range.to);
-
 function pick(abono, candidates) {
   const target = reference(abono.Referencia);
   const score = (line) => [
@@ -92,7 +62,7 @@ function pick(abono, candidates) {
   return [...candidates].sort((left, right) => compare(score(left), score(right)))[0] || null;
 }
 
-function reconcile(abonos, lines, coverage) {
+function reconcile(abonos, lines) {
   const index = new Map();
   const byReference = new Map();
   for (const line of lines) {
@@ -114,13 +84,7 @@ function reconcile(abonos, lines, coverage) {
     const date = dateOnly(abono.FechaPago);
     const target = reference(abono.Referencia);
     const matched = line ? sameReference(target, reference(line.Referencia)) : false;
-    const result = line
-      ? matched
-        ? "VERIFIED"
-        : "UNCONFIRMED"
-      : covered(coverage, abono.MonedaPago, date)
-        ? "UNVERIFIED"
-        : "UNCOVERED";
+    const result = line ? (matched ? "VERIFIED" : "UNCONFIRMED") : "UNVERIFIED";
     const found =
       !line && result === "UNVERIFIED" && target.length > 4
         ? pick(
@@ -187,13 +151,11 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         "c.Empresa as clientName",
       );
 
-  async function linesOf(statementIds, from, to) {
+  async function linesOf(statementIds) {
     if (!statementIds.length) return [];
     return db("dmmarket_bank_statement_lines as l")
       .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
       .whereIn("l.IdStatement", statementIds)
-      .where("l.Fecha", ">=", shift(from, -MARGIN_DAYS))
-      .where("l.Fecha", "<=", shift(to, MARGIN_DAYS))
       .orderBy("l.Fecha")
       .orderBy("l.Id")
       .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
@@ -339,28 +301,17 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
       .select("Id", "Archivo", "Banco", "Moneda", "Desde", "Hasta");
     const from = row.Desde ? dateOnly(row.Desde) : null;
     const to = row.Hasta ? dateOnly(row.Hasta) : null;
-    const abonos = from
-      ? await abonosQuery()
-          .whereIn("s.Estado", ["PENDING", "APPROVED"])
-          .where("s.FechaPago", ">=", from)
-          .where("s.FechaPago", "<=", to)
-          .orderBy("s.FechaPago")
-          .orderBy("s.Id")
-      : [];
-    const lines = from
-      ? await linesOf(
-          statements.map((statement) => statement.Id),
-          from,
-          to,
-        )
-      : [];
-    const reconciled = reconcile(abonos, lines, coverageOf(statements));
+    const approvedIds = await db("dmmarket_conciliation_approvals").where("IdRun", value).pluck("OperacionId");
+    const abonos = await abonosQuery().where("s.Estado", "PENDING").orderBy("s.FechaPago").orderBy("s.Id");
+    if (approvedIds.length)
+      abonos.push(
+        ...(await abonosQuery().whereIn("s.OperacionId", approvedIds).orderBy("s.FechaPago").orderBy("s.Id")),
+      );
+    const lines = await linesOf(statements.map((statement) => statement.Id));
+    const reconciled = reconcile(abonos, lines);
     const summary = {
       verified: reconciled.data.filter((item) => item.result === "VERIFIED").length,
-      unconfirmed: reconciled.data.filter((item) => item.result === "UNCONFIRMED").length,
-      unverified: reconciled.data.filter((item) => item.result === "UNVERIFIED").length,
-      uncovered: reconciled.data.filter((item) => item.result === "UNCOVERED").length,
-      deposits: reconciled.unused.length,
+      unverified: reconciled.data.filter((item) => item.result !== "VERIFIED").length,
     };
     if (!row.Resumen)
       await db("dmmarket_conciliation_runs")
@@ -409,31 +360,15 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     };
   }
 
-  async function outcomes() {
+  async function outcomes(runId) {
     await available();
-    const statements = await db("dmmarket_bank_statements").select("Moneda", "Desde", "Hasta", "Id");
-    const coverage = coverageOf(statements);
-    const periods = [...coverage.values()].flat();
-    const starts = periods.map((range) => range.from).sort();
-    const ends = periods.map((range) => range.to).sort();
-    const first = starts[0] || null;
-    const last = ends.length ? ends[ends.length - 1] : null;
+    const statements = await db("dmmarket_bank_statements")
+      .where("IdRun", integer(runId, null, 2147483647))
+      .pluck("Id");
+    if (!statements.length) fail("La conciliación no tiene archivos.", 404);
     const abonos = await abonosQuery().where("s.Estado", "PENDING");
-    if (last)
-      abonos.push(
-        ...(await abonosQuery()
-          .where("s.Estado", "APPROVED")
-          .where("s.FechaPago", ">=", first)
-          .where("s.FechaPago", "<=", last)),
-      );
-    const lines = last
-      ? await linesOf(
-          statements.map((statement) => statement.Id),
-          first,
-          last,
-        )
-      : [];
-    const reconciled = reconcile(abonos, lines, coverage);
+    const lines = await linesOf(statements);
+    const reconciled = reconcile(abonos, lines);
     return new Map(reconciled.data.map((item) => [item.id, item]));
   }
 

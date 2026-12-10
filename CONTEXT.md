@@ -100,26 +100,18 @@ _Avoid_: Estado de cuenta (usado por el banco para el PDF que no se importa), ar
 Movimiento del extracto en el que entra dinero a la cuenta. Es la única línea que se conserva y la que puede respaldar un abono.
 _Avoid_: Abono (el abono es el registro del sistema; el crédito es el hecho del banco), depósito
 
-**Cobertura del extracto (Statement Coverage)**:
-Rango de fechas que los extractos importados permiten afirmar. Se acumula por moneda como unión de los períodos de cada archivo; fuera de ella un abono no está ni verificado ni sin respaldo.
-_Avoid_: Período contable, cierre
-
 **Abono verificado (Verified Payment)**:
-Abono cuyo importe exacto aparece como crédito del extracto, en la misma moneda, y cuya referencia coincide con la del banco: los cuatro últimos caracteres si la referencia tiene cuatro, íntegra si tiene más. No se guarda: se recalcula al consultar.
+Abono pendiente cuyo importe exacto aparece como crédito de los extractos de la conciliación, en la misma moneda, y cuya referencia coincide con la del banco: los cuatro últimos caracteres si la referencia tiene cuatro, íntegra si tiene más. La fecha del abono no interviene. No se guarda: se recalcula al consultar.
 _Avoid_: Abono conciliado (implica una decisión que el sistema no toma), abono aprobado (ese es el estado de la revisión)
 
 **Coincidencia por importe (Amount-only Match)**:
-Crédito del extracto con el importe exacto de un abono cuya referencia no coincide o no existe. No verifica el abono, porque con el mismo importe dos clientes son indistinguibles; queda para revisión humana.
+Crédito del extracto con el importe exacto de un abono cuya referencia no coincide o no existe. No verifica el abono, porque con el mismo importe dos clientes son indistinguibles; la pantalla lo muestra junto al resto de no verificados, sin explicar el motivo por fila.
 _Avoid_: Abono verificado, abono conciliado
 
-**Abono sin respaldo (Unbacked Payment)**:
-Abono cuya fecha cae dentro de la cobertura importada y cuyo importe no aparece en ningún crédito del extracto. Si existe un crédito con la misma referencia completa y otro importe, se señala en la fila para corregir el importe del abono; el crédito no se consume.
-_Avoid_: Abono perdido, abono rechazado
+**Abono no verificado (Unverified Payment)**:
+Abono pendiente que los extractos de la conciliación no respaldan, sea porque el dinero no aparece, porque la referencia no coincide o porque el período no se importó. El detalle de la conciliación sólo lo lista cuando su fecha cae dentro del período de esa conciliación.
+_Avoid_: Abono sin respaldo (implicaba distinguir "el banco no lo tiene" de "falta el extracto")
 
-**Abono sin verificar (Unverified Payment)**:
-Abono cuya fecha queda fuera de la cobertura importada, porque falta el extracto de ese período. No afirma nada sobre el dinero.
-_Avoid_: Abono sin respaldo
-
-**Depósito sin abono (Unmatched Deposit)**:
-Crédito del extracto que no coincide con ningún abono registrado. Se informa para que cobranza lo revise; no crea deuda ni abono.
-_Avoid_: Saldo a favor, ingreso
+**Conciliación (Conciliation Attempt)**:
+Subida de uno o más extractos que se guarda como un intento fechado: sus archivos, el período que cubren, los abonos que respaldó, los que quedaron sin respaldo y los abonos que se aprobaron desde ella. Los conteos se congelan la primera vez que se abre.
+_Avoid_: Sesión, lote de archivos
