@@ -70,11 +70,11 @@ function Uploads({ results }) {
 const states = [
     {
         label: 'Verificado',
-        text: 'el banco registró este pago: coinciden el importe exacto y la referencia.',
+        text: 'el banco registró este pago con el importe exacto y la referencia.',
     },
     {
         label: 'No verificado',
-        text: 'en los archivos que subiste no aparece un pago con ese importe y esa referencia.',
+        text: 'abonos pendientes de este período que no aparecen en los archivos que subiste. No quiere decir que no se pagaron: la referencia puede estar mal escrita, o el pago puede estar en otro extracto.',
     },
 ];
 
