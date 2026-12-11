@@ -2,8 +2,6 @@ import { reportHeader } from 'branding/report';
 import { bankOf, conciliationRows } from './conciliation-rows';
 import { dateLabel, money } from './format';
 
-const rangeLabel = (from, to) => (from === to ? dateLabel(from) : `${dateLabel(from)} – ${dateLabel(to)}`);
-
 export default function conciliationPdf(run, scope, { amounts }) {
     const rows = conciliationRows(run).filter((row) =>
         scope === 'unverified' ? row.result !== 'VERIFIED' : row.result === 'VERIFIED',
@@ -54,22 +52,18 @@ export default function conciliationPdf(run, scope, { amounts }) {
                         [
                             {
                                 text: `${scope === 'unverified' ? 'SIN RESPALDO' : 'CONFIRMADOS'} · ${rows.length} ${rows.length === 1 ? 'ABONO' : 'ABONOS'}`,
-                                style: scope === 'unverified' ? 'bandBad' : 'bandGood',
+                                style: 'band',
                             },
                         ],
                     ],
                 },
                 layout: {
-                    hLineWidth: () => 0,
+                    hLineWidth: () => 1.2,
+                    hLineColor: () => '#111111',
                     vLineWidth: () => 0,
-                    fillColor: () => (scope === 'unverified' ? '#fbe9eb' : '#e6f6f0'),
                 },
             },
             { text: `Conciliada el ${dateLabel(run.run.date)}`, style: 'meta' },
-            ...run.statements.map((statement) => ({
-                text: `${statement.bank} · ${rangeLabel(statement.from, statement.to)}`,
-                style: 'file',
-            })),
             {
                 style: 'table',
                 margin: [0, 10, 0, 0],
@@ -84,22 +78,14 @@ export default function conciliationPdf(run, scope, { amounts }) {
         styles: {
             header: { alignment: 'center', fontSize: 9 },
             title: { alignment: 'center', fontSize: 14, bold: true, margin: [0, 5, 0, 3] },
-            bandGood: {
+            band: {
                 alignment: 'center',
                 bold: true,
                 fontSize: 12,
-                color: '#0b7a5a',
-                margin: [0, 6, 0, 6],
-            },
-            bandBad: {
-                alignment: 'center',
-                bold: true,
-                fontSize: 12,
-                color: '#b02a37',
-                margin: [0, 6, 0, 6],
+                color: '#111111',
+                margin: [0, 7, 0, 7],
             },
             meta: { alignment: 'center', fontSize: 8, margin: [0, 0, 0, 2] },
-            file: { alignment: 'center', fontSize: 8, color: '#555555' },
             table: { fontSize: 8 },
         },
         pageMargins: 30,
