@@ -47,14 +47,14 @@ export default function conciliationPdf(run, scope, { amounts }) {
             {
                 text: [
                     { text: scope === 'unverified' ? 'Sin respaldo' : 'Confirmados', bold: true },
-                    { text: ` · ${rows.length} ${rows.length === 1 ? 'abono' : 'abonos'}` },
+                    {
+                        text: ` · ${rows.length} ${rows.length === 1 ? 'abono' : 'abonos'} · ${dateLabel(run.run.date)}`,
+                    },
                 ],
-                style: 'result',
+                style: 'meta',
             },
-            { text: `Conciliada el ${dateLabel(run.run.date)}`, style: 'meta' },
             {
                 style: 'table',
-                margin: [0, 10, 0, 0],
                 table: {
                     headerRows: 2,
                     widths: [58, '*', 'auto', ...(amounts ? ['auto'] : []), 58, 'auto', ...(amounts ? ['auto'] : [])],
@@ -65,9 +65,8 @@ export default function conciliationPdf(run, scope, { amounts }) {
         ],
         styles: {
             header: { alignment: 'center', fontSize: 9 },
-            title: { alignment: 'center', fontSize: 14, bold: true, margin: [0, 5, 0, 3] },
-            result: { alignment: 'center', fontSize: 11, margin: [0, 3, 0, 4] },
-            meta: { alignment: 'center', fontSize: 8, color: '#555555', margin: [0, 0, 0, 6] },
+            title: { alignment: 'center', fontSize: 14, bold: true, margin: [0, 8, 0, 4] },
+            meta: { alignment: 'center', fontSize: 9.5, color: '#444444', margin: [0, 0, 0, 12] },
             table: { fontSize: 8 },
         },
         pageMargins: 30,
