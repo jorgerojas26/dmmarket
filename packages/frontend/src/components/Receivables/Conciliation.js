@@ -14,7 +14,7 @@ import Button from 'react-bootstrap/Button';
 import Dropdown from 'react-bootstrap/Dropdown';
 import Spinner from 'react-bootstrap/Spinner';
 import conciliationPdf from './conciliation-pdf';
-import { bankOf, conciliationRows } from './conciliation-rows';
+import { bankOf, comparisonOf, conciliationRows, referenceOf } from './conciliation-rows';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
@@ -93,6 +93,18 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
         </>
     );
     const amount = (value, code) => (currency ? money(value, code).replace(/^[^\d-]*/, '') : money(value, code));
+    const marked = (value, tone, tail = 0) => {
+        if (!value) return '—';
+        if (!tone) return value;
+        if (tail > 0 && value.length > tail)
+            return (
+                <>
+                    {value.slice(0, -tail)}
+                    <span className={`cxc-hl cxc-hl-${tone}`}>{value.slice(-tail)}</span>
+                </>
+            );
+        return <span className={`cxc-hl cxc-hl-${tone}`}>{value}</span>;
+    };
 
     return (
         <>
@@ -177,6 +189,9 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
                             {rows.map((row) => {
                                 const bank = bankOf(row);
                                 const confirmed = row.result === 'VERIFIED';
+                                const compare = comparisonOf(row, bank);
+                                const refTone = confirmed ? 'same' : compare.referenceDiffers ? 'diff' : null;
+                                const amountTone = !confirmed && compare.amountDiffers ? 'diff' : null;
                                 return (
                                     <tr
                                         key={row.id}
@@ -190,17 +205,21 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
                                         </td>
                                         <td className="cxc-conciliation-date">{dateLabel(row.date)}</td>
                                         <td>{row.client.name}</td>
-                                        <td className="cxc-conciliation-ref">{row.reference || '—'}</td>
+                                        <td className="cxc-conciliation-ref">{marked(row.reference, refTone)}</td>
                                         {amounts && <td className="cxc-numeric">{amount(row.amount, row.currency)}</td>}
                                         <td className="cxc-conciliation-date cxc-conciliation-split cxc-conciliation-bankcol">
                                             {bank ? dateLabel(bank.date) : '—'}
                                         </td>
                                         <td className="cxc-conciliation-ref cxc-conciliation-bankcol">
-                                            {bank?.reference || '—'}
+                                            {marked(
+                                                bank?.reference,
+                                                refTone,
+                                                confirmed && compare.partial ? referenceOf(row.reference).length : 0,
+                                            )}
                                         </td>
                                         {amounts && (
                                             <td className="cxc-numeric cxc-conciliation-bankcol">
-                                                {bank ? amount(bank.amount, bank.currency) : '—'}
+                                                {bank ? marked(amount(bank.amount, bank.currency), amountTone) : '—'}
                                             </td>
                                         )}
                                         {canReview && (
@@ -252,26 +271,39 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
         ? sumByCurrency(outcome.approved.map((item) => ({ currency: item.currency, amount: item.applied })))
         : [];
     const notice = outcome
-        ? [
+        ? `✓ ${[
               `${outcome.approved.length} ${outcome.approved.length === 1 ? 'abono aprobado' : 'abonos aprobados'}`,
               applied.length ? `${amountText(applied)} aplicados` : null,
               outcome.failed.length ? `${outcome.failed.length} sin aprobar` : null,
           ]
               .filter(Boolean)
-              .join(' · ')
+              .join(' · ')}`
         : '';
     const status = error ? { tone: 'danger', text: error } : notice ? { tone: 'success', text: notice } : null;
 
     const approveRow = async (row) => {
         setApprovingRow(row.id);
         setError('');
+        setOutcome(null);
         try {
             const account = await fetchPaymentSubmission(row.id);
             if (!account.proposal?.snapshot)
                 throw new Error(account.proposalError || 'No se pudo calcular la aplicación del abono.');
-            await runPrivileged(() =>
+            const response = await runPrivileged(() =>
                 approvePaymentSubmission(row.id, { snapshot: account.proposal.snapshot, run: data.run.id }),
             );
+            setOutcome({
+                approved: [
+                    {
+                        id: row.id,
+                        currency: row.currency,
+                        applied: response?.result?.applied || null,
+                        excess: response?.result?.excess || null,
+                    },
+                ],
+                failed: [],
+                skipped: [],
+            });
             await detail.mutate();
             onChanged();
         } catch (failure) {
@@ -286,6 +318,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const approve = async () => {
         setApproving(true);
         setError('');
+        setOutcome(null);
         try {
             const response = await runPrivileged(() =>
                 approveVerifiedPayments(

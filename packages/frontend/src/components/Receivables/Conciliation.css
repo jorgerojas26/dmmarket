@@ -210,6 +210,19 @@
     font-size: 0.76rem;
     letter-spacing: 0.2px;
 }
+.cxc-hl {
+    display: inline-block;
+    padding: 0 0.3rem;
+    border-radius: 4px;
+}
+.cxc-hl-same {
+    background: rgba(32, 201, 151, 0.2);
+    color: #6be8c2;
+}
+.cxc-hl-diff {
+    background: rgba(242, 139, 147, 0.24);
+    color: #ffc9cd;
+}
 .cxc-conciliation-currency {
     letter-spacing: 0;
     text-transform: none;
