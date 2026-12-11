@@ -5,6 +5,7 @@ import { useConciliationRun, useConciliationRuns } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
+import Dropdown from 'react-bootstrap/Dropdown';
 import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
@@ -65,21 +66,15 @@ function Uploads({ results }) {
     );
 }
 
-function RunBody({ run }) {
+function RunBody({ run, onPrint, printScope }) {
     const { can } = useAuth();
-    const { statements, data, summary } = run;
+    const { statements, data } = run;
     const amounts = can('amounts');
     const rows = data
         .filter((row) => row.result === 'VERIFIED' || (row.date >= run.run.from && row.date <= run.run.to))
         .sort((left, right) => Number(right.result === 'VERIFIED') - Number(left.result === 'VERIFIED'));
-    const found = summary
-        ? [
-              summary.verified ? `${summary.verified} ${summary.verified === 1 ? 'confirmado' : 'confirmados'}` : null,
-              summary.unverified ? `${summary.unverified} sin respaldo` : null,
-          ]
-              .filter(Boolean)
-              .join(' · ')
-        : '';
+    const confirmed = rows.filter((row) => row.result === 'VERIFIED').length;
+    const unconfirmed = rows.length - confirmed;
     const bankOf = (row) =>
         row.evidence ||
         (row.referenceFound
@@ -106,10 +101,42 @@ function RunBody({ run }) {
                 ))}
             </ul>
 
-            <p className="cxc-conciliation-acta">
-                Conciliada el {dateLabel(run.run.date)}
-                {found ? ` · ${found}` : ''}
-            </p>
+            <div className="cxc-conciliation-summary">
+                <span className="cxc-conciliation-pill cxc-conciliation-pill-good">
+                    ✓ {confirmed} {confirmed === 1 ? 'confirmado' : 'confirmados'}
+                </span>
+                {unconfirmed > 0 && (
+                    <span className="cxc-conciliation-pill cxc-conciliation-pill-bad">
+                        ✗ {unconfirmed} sin respaldo
+                    </span>
+                )}
+                <Dropdown align="end" className="cxc-conciliation-print">
+                    <Dropdown.Toggle variant="outline-secondary" size="sm" id="cxc-conciliation-print">
+                        Imprimir
+                    </Dropdown.Toggle>
+                    <Dropdown.Menu variant="dark">
+                        {confirmed > 0 && (
+                            <Dropdown.Item onClick={() => onPrint('verified')}>Confirmados · {confirmed}</Dropdown.Item>
+                        )}
+                        {unconfirmed > 0 && (
+                            <Dropdown.Item onClick={() => onPrint('unverified')}>
+                                Sin respaldo · {unconfirmed}
+                            </Dropdown.Item>
+                        )}
+                    </Dropdown.Menu>
+                </Dropdown>
+            </div>
+
+            <div className="cxc-conciliation-print-head">
+                <h2>Conciliación bancaria</h2>
+                <p>{printScope === 'unverified' ? `Sin respaldo · ${unconfirmed}` : `Confirmados · ${confirmed}`}</p>
+                <p>
+                    Conciliación del {dateLabel(run.run.date)} ·{' '}
+                    {statements
+                        .map((statement) => `${statement.bank} ${rangeLabel(statement.from, statement.to)}`)
+                        .join(' · ')}
+                </p>
+            </div>
 
             <div className="table-container cxc-conciliation-rows">
                 {rows.length === 0 ? (
@@ -133,10 +160,10 @@ function RunBody({ run }) {
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 <th>Referencia</th>
-                                {amounts && <th className="cxc-numeric">Importe</th>}
+                                {amounts && <th>Importe</th>}
                                 <th className="cxc-conciliation-split cxc-conciliation-bankcol">Fecha</th>
                                 <th className="cxc-conciliation-bankcol">Referencia</th>
-                                {amounts && <th className="cxc-numeric cxc-conciliation-bankcol">Importe</th>}
+                                {amounts && <th className="cxc-conciliation-bankcol">Importe</th>}
                             </tr>
                         </thead>
                         <tbody>
@@ -186,6 +213,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const zone = useRef(null);
     const [run, setRun] = useState(initialRun);
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
+    const [printScope, setPrintScope] = useState(null);
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
     const [approving, setApproving] = useState(false);
@@ -252,6 +280,17 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     sendRef.current = send;
 
     useEffect(() => {
+        if (!printScope) return undefined;
+        const reset = () => setPrintScope(null);
+        window.addEventListener('afterprint', reset);
+        const timer = window.setTimeout(() => window.print(), 80);
+        return () => {
+            window.removeEventListener('afterprint', reset);
+            window.clearTimeout(timer);
+        };
+    }, [printScope]);
+
+    useEffect(() => {
         const node = zone.current;
         if (!node) return undefined;
         const over = (event) => event.preventDefault();
@@ -277,7 +316,12 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                 : 'Conciliación';
 
     return (
-        <Modal show onHide={busy ? undefined : onClose} centered className="cxc-modal cxc-conciliation-modal">
+        <Modal
+            show
+            onHide={busy ? undefined : onClose}
+            centered
+            className={`cxc-modal cxc-conciliation-modal${printScope ? ` cxc-print-${printScope}` : ''}`}
+        >
             <Modal.Header closeButton={!busy} closeLabel="Cerrar conciliación">
                 <Modal.Title>{title}</Modal.Title>
             </Modal.Header>
@@ -342,7 +386,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody run={data} />
+                        <RunBody run={data} onPrint={setPrintScope} printScope={printScope} />
                     ))}
             </Modal.Body>
             <Modal.Footer>
