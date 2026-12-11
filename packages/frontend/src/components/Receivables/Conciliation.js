@@ -84,7 +84,14 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
     const unconfirmed = rows.length - confirmed;
     const currencies = new Set(rows.flatMap((row) => [row.currency, bankOf(row)?.currency]).filter(Boolean));
     const currency = currencies.size === 1 ? [...currencies][0] : null;
-    const amountLabel = currency ? `Importe (${currency === 'BsS' ? 'Bs' : currency})` : 'Importe';
+    const amountHead = (
+        <>
+            Importe
+            {currency ? (
+                <span className="cxc-conciliation-currency"> ({currency === 'BsS' ? 'Bs' : currency})</span>
+            ) : null}
+        </>
+    );
     const amount = (value, code) => (currency ? money(value, code).replace(/^[^\d-]*/, '') : money(value, code));
 
     return (
@@ -155,10 +162,10 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 <th>Referencia</th>
-                                {amounts && <th>{amountLabel}</th>}
+                                {amounts && <th>{amountHead}</th>}
                                 <th className="cxc-conciliation-split cxc-conciliation-bankcol">Fecha</th>
                                 <th className="cxc-conciliation-bankcol">Referencia</th>
-                                {amounts && <th className="cxc-conciliation-bankcol">{amountLabel}</th>}
+                                {amounts && <th className="cxc-conciliation-bankcol">{amountHead}</th>}
                                 {canReview && (
                                     <th>
                                         <span className="visually-hidden">Aprobación</span>

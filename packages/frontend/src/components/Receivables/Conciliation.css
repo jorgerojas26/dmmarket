@@ -210,6 +210,10 @@
     font-size: 0.76rem;
     letter-spacing: 0.2px;
 }
+.cxc-conciliation-currency {
+    letter-spacing: 0;
+    text-transform: none;
+}
 .cxc-conciliation-mark {
     width: 26px;
     font-weight: 700;
