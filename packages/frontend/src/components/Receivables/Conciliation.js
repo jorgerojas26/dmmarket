@@ -70,11 +70,11 @@ function Uploads({ results }) {
 const states = [
     {
         label: 'Verificado',
-        text: 'el extracto trae un crédito con el mismo importe y la misma referencia del abono.',
+        text: 'el banco registró este pago: coinciden el importe exacto y la referencia.',
     },
     {
         label: 'No verificado',
-        text: 'el extracto no lo respalda: importe o referencia distintos, o el período sin importar.',
+        text: 'en los archivos que subiste no aparece un pago con ese importe y esa referencia.',
     },
 ];
 
