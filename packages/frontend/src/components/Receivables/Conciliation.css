@@ -97,6 +97,10 @@
     margin-top: 0.25rem;
     color: #f28b93;
 }
+.cxc-conciliation-ref {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
 .cxc-badge-verified {
     border-color: #20c997;
     color: #20c997;

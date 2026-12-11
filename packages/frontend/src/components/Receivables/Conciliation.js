@@ -181,6 +181,7 @@ function RunBody({ run, tab, onTab }) {
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 {amounts && <th>Importe</th>}
+                                <th>Referencia del abono</th>
                                 <th>Referencia del banco</th>
                             </tr>
                         </thead>
@@ -192,6 +193,7 @@ function RunBody({ run, tab, onTab }) {
                                         <span className="cxc-conciliation-client">{item.client.name}</span>
                                     </td>
                                     {amounts && <td className="cxc-numeric">{money(item.amount, item.currency)}</td>}
+                                    <td className="cxc-conciliation-ref">{item.reference || '—'}</td>
                                     <td>
                                         {item.evidence?.reference || '—'}
                                         {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
