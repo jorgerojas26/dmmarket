@@ -231,6 +231,28 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
   expect(hint.referenceFound).toMatchObject({ reference: "000900", amount: "900.0000" });
 });
 
+test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", async () => {
+  const suelto = abono({ Referencia: "7777", MontoPago: 150, MontoBase: 150, FechaPago: "2026-02-12" });
+  await environment.db("dmmarket_payment_submissions").insert(suelto);
+  const run = (await upload(reconciliation, statement())).body.run;
+  const detail = await reviewer.client.request(`/api/receivables/payments/${suelto.OperacionId}`);
+  expect(detail.body.proposal?.snapshot).toBeTruthy();
+  const { status } = await reviewer.client.request(
+    `/api/receivables/payments/${suelto.OperacionId}/approve`,
+    { method: "POST", body: { snapshot: detail.body.proposal.snapshot, run } },
+  );
+
+  expect(status).toBe(200);
+  expect(
+    await environment.db("dmmarket_conciliation_approvals").where({ IdRun: run, OperacionId: suelto.OperacionId }).first(),
+  ).toMatchObject({ OperacionId: suelto.OperacionId });
+  const after = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(after.body.data.find((row) => row.id === suelto.OperacionId)).toMatchObject({
+    result: "UNVERIFIED",
+    approval: "APPROVED",
+  });
+});
+
 test("verifica abonos fuera del período del extracto si el crédito está", async () => {
   const viejo = abono({ Referencia: "0123", FechaPago: "2025-11-20" });
   await environment.db("dmmarket_payment_submissions").insert(viejo);

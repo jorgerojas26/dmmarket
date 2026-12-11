@@ -1,4 +1,9 @@
-import { approveVerifiedPayments, uploadBankStatement } from 'api/receivables';
+import {
+    approvePaymentSubmission,
+    approveVerifiedPayments,
+    fetchPaymentSubmission,
+    uploadBankStatement,
+} from 'api/receivables';
 import { useAuth } from 'auth/context';
 import { reportPdf } from 'branding/report';
 import Modal from 'components/Modal';
@@ -69,13 +74,18 @@ function Uploads({ results }) {
     );
 }
 
-function RunBody({ run, onPrint }) {
+function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
     const { can } = useAuth();
     const { statements } = run;
     const amounts = can('amounts');
+    const canReview = can('receivables.review');
     const rows = conciliationRows(run);
     const confirmed = rows.filter((row) => row.result === 'VERIFIED').length;
     const unconfirmed = rows.length - confirmed;
+    const currencies = new Set(rows.flatMap((row) => [row.currency, bankOf(row)?.currency]).filter(Boolean));
+    const currency = currencies.size === 1 ? [...currencies][0] : null;
+    const amountLabel = currency ? `Importe (${currency === 'BsS' ? 'Bs' : currency})` : 'Importe';
+    const amount = (value, code) => (currency ? money(value, code).replace(/^[^\d-]*/, '') : money(value, code));
 
     return (
         <>
@@ -132,6 +142,11 @@ function RunBody({ run, onPrint }) {
                                 <th className="cxc-conciliation-split" colSpan={amounts ? 3 : 2}>
                                     En el extracto
                                 </th>
+                                {canReview && (
+                                    <th>
+                                        <span className="visually-hidden">Aprobación</span>
+                                    </th>
+                                )}
                             </tr>
                             <tr>
                                 <th>
@@ -140,10 +155,15 @@ function RunBody({ run, onPrint }) {
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 <th>Referencia</th>
-                                {amounts && <th>Importe</th>}
+                                {amounts && <th>{amountLabel}</th>}
                                 <th className="cxc-conciliation-split cxc-conciliation-bankcol">Fecha</th>
                                 <th className="cxc-conciliation-bankcol">Referencia</th>
-                                {amounts && <th className="cxc-conciliation-bankcol">Importe</th>}
+                                {amounts && <th className="cxc-conciliation-bankcol">{amountLabel}</th>}
+                                {canReview && (
+                                    <th>
+                                        <span className="visually-hidden">Aprobación</span>
+                                    </th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>
@@ -164,7 +184,7 @@ function RunBody({ run, onPrint }) {
                                         <td className="cxc-conciliation-date">{dateLabel(row.date)}</td>
                                         <td>{row.client.name}</td>
                                         <td className="cxc-conciliation-ref">{row.reference || '—'}</td>
-                                        {amounts && <td className="cxc-numeric">{money(row.amount, row.currency)}</td>}
+                                        {amounts && <td className="cxc-numeric">{amount(row.amount, row.currency)}</td>}
                                         <td className="cxc-conciliation-date cxc-conciliation-split cxc-conciliation-bankcol">
                                             {bank ? dateLabel(bank.date) : '—'}
                                         </td>
@@ -173,7 +193,25 @@ function RunBody({ run, onPrint }) {
                                         </td>
                                         {amounts && (
                                             <td className="cxc-numeric cxc-conciliation-bankcol">
-                                                {bank ? money(bank.amount, bank.currency) : '—'}
+                                                {bank ? amount(bank.amount, bank.currency) : '—'}
+                                            </td>
+                                        )}
+                                        {canReview && (
+                                            <td className="cxc-conciliation-action">
+                                                {row.approval === 'PENDING' ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="primary"
+                                                        className="cxc-conciliation-approve"
+                                                        disabled={Boolean(approvingRow)}
+                                                        title="Aprobar este abono"
+                                                        onClick={() => onApproveRow(row)}
+                                                    >
+                                                        {approvingRow === row.id ? '…' : 'Aprobar'}
+                                                    </Button>
+                                                ) : (
+                                                    <span className="cxc-muted">aprobado</span>
+                                                )}
                                             </td>
                                         )}
                                     </tr>
@@ -196,6 +234,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
     const [approving, setApproving] = useState(false);
+    const [approvingRow, setApprovingRow] = useState(null);
     const [outcome, setOutcome] = useState(null);
     const [error, setError] = useState('');
     const detail = useConciliationRun(run);
@@ -205,7 +244,35 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const applied = outcome
         ? sumByCurrency(outcome.approved.map((item) => ({ currency: item.currency, amount: item.applied })))
         : [];
+    const notice = outcome
+        ? [
+              `${outcome.approved.length} ${outcome.approved.length === 1 ? 'abono aprobado' : 'abonos aprobados'}`,
+              applied.length ? `${amountText(applied)} aplicados` : null,
+              outcome.failed.length ? `${outcome.failed.length} sin aprobar` : null,
+          ]
+              .filter(Boolean)
+              .join(' · ')
+        : '';
+    const status = error ? { tone: 'danger', text: error } : notice ? { tone: 'success', text: notice } : null;
 
+    const approveRow = async (row) => {
+        setApprovingRow(row.id);
+        setError('');
+        try {
+            const account = await fetchPaymentSubmission(row.id);
+            if (!account.proposal?.snapshot)
+                throw new Error(account.proposalError || 'No se pudo calcular la aplicación del abono.');
+            await runPrivileged(() =>
+                approvePaymentSubmission(row.id, { snapshot: account.proposal.snapshot, run: data.run.id }),
+            );
+            await detail.mutate();
+            onChanged();
+        } catch (failure) {
+            setError(failure.message);
+        } finally {
+            setApprovingRow(null);
+        }
+    };
     const print = (scope) => {
         if (data) reportPdf(conciliationPdf(data, scope, { amounts: can('amounts') })).open();
     };
@@ -318,20 +385,6 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
 
                 {step !== 'drop' && step !== 'processing' && <Uploads results={uploads} />}
 
-                {outcome && (
-                    <Alert variant="success" role="status" className="cxc-conciliation-notice">
-                        {outcome.approved.length}{' '}
-                        {outcome.approved.length === 1 ? 'abono aprobado' : 'abonos aprobados'}
-                        {applied.length ? ` · ${amountText(applied)} aplicados` : ''}
-                        {outcome.failed.length ? ` · ${outcome.failed.length} sin aprobar` : ''}
-                    </Alert>
-                )}
-                {error && (
-                    <Alert variant="danger" role="alert">
-                        {error}
-                    </Alert>
-                )}
-
                 {step === 'view' && !run && (
                     <p className="cxc-conciliation-verdict">
                         {uploads?.length && uploads.every((item) => item.estado === 'duplicado')
@@ -352,10 +405,19 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody run={data} onPrint={print} />
+                        <RunBody run={data} onPrint={print} onApproveRow={approveRow} approvingRow={approvingRow} />
                     ))}
             </Modal.Body>
             <Modal.Footer>
+                {status && (
+                    <span
+                        className={`cxc-conciliation-status is-${status.tone}`}
+                        role={status.tone === 'danger' ? 'alert' : 'status'}
+                        title={status.text}
+                    >
+                        {status.text}
+                    </span>
+                )}
                 <input
                     ref={picker}
                     type="file"

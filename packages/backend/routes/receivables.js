@@ -319,7 +319,10 @@ function createReceivablesRoutes({ sessions, security }) {
             async ({ transaction, access, user }) => {
               requireReceivablesReview(access);
               await assertWritableReceivables(transaction);
-              const body = endpoint === "approve" ? { snapshot: req.body?.snapshot } : { reason: req.body?.reason };
+              const body =
+                endpoint === "approve"
+                  ? { snapshot: req.body?.snapshot, run: req.body?.run }
+                  : { reason: req.body?.reason };
               if (
                 !req.body ||
                 Array.isArray(req.body) ||
@@ -327,7 +330,25 @@ function createReceivablesRoutes({ sessions, security }) {
                 Object.keys(req.query).length
               )
                 throw Object.assign(new Error("Decisión del abono no válida."), { status: 400 });
-              const result = await reviews(transaction, access, user.id)[endpoint](req.params.id, body);
+              const run = endpoint === "approve" && req.body.run ? Number(req.body.run) : null;
+              if (run !== null && (!Number.isSafeInteger(run) || run < 1))
+                throw Object.assign(new Error("La conciliación indicada no es válida."), { status: 400 });
+              if (run !== null) requireReceivablesReconcile(access);
+              const result = await reviews(transaction, access, user.id)[endpoint](
+                req.params.id,
+                endpoint === "approve" ? { snapshot: body.snapshot } : { reason: body.reason },
+              );
+              if (run !== null) {
+                const submission = await transaction("dmmarket_payment_submissions")
+                  .where("OperacionId", req.params.id)
+                  .first("MonedaPago");
+                await createConciliation({ db: transaction }).recordApproval(run, {
+                  id: req.params.id,
+                  currency: submission?.MonedaPago || null,
+                  applied: result?.applied || null,
+                  excess: result?.excess || null,
+                });
+              }
               await appendEvent(transaction, {
                 actorId: user.id,
                 action: audit,

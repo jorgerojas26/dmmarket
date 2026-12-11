@@ -82,6 +82,22 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+.cxc-conciliation-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cxc-conciliation-status.is-danger {
+    color: #f28b93;
+}
+.cxc-conciliation-status.is-success {
+    color: #2fd0a0;
+}
 .cxc-badge-verified {
     border-color: #20c997;
     color: #20c997;
@@ -173,6 +189,9 @@
     text-align: center;
     background: #252830;
 }
+.cxc-conciliation-compare thead tr:first-child th.cxc-conciliation-split {
+    padding-left: 8px;
+}
 .cxc-conciliation-compare thead tr:last-child th {
     top: 30px;
 }
@@ -180,9 +199,27 @@
     white-space: nowrap;
     font-size: 0.82rem;
 }
+.cxc-conciliation-compare th,
+.cxc-conciliation-compare td,
+.cxc-conciliation-compare tbody td:first-child,
+.cxc-conciliation-compare .cxc-numeric {
+    text-align: center;
+}
+.cxc-conciliation-compare thead tr:last-child th {
+    white-space: nowrap;
+    font-size: 0.76rem;
+    letter-spacing: 0.2px;
+}
 .cxc-conciliation-mark {
     width: 26px;
     font-weight: 700;
+}
+.cxc-conciliation-action {
+    white-space: nowrap;
+}
+.cxc-conciliation-approve {
+    padding: 0.12rem 0.6rem;
+    font-size: 0.74rem;
 }
 .cxc-conciliation-compare .cxc-conciliation-split {
     border-left: 1px solid rgba(148, 163, 184, 0.22);
