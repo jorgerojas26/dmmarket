@@ -4,6 +4,7 @@ const { fail, fixed } = require("./utils/receivables-money");
 const { read: readStatement } = require("./bank-statements");
 
 const CASH_METHODS = ["EFECTIVO", "TARJETA", "OTRO"];
+const ACTA_VERSION = 2;
 const TABLES = [
   "dmmarket_bank_statements",
   "dmmarket_bank_statement_lines",
@@ -106,7 +107,13 @@ function reconcile(abonos, lines) {
       result,
       referenceMatch: line ? (matched ? "MATCH" : target.length < 4 ? "ABSENT" : "MISMATCH") : null,
       evidence: line
-        ? { date: dateOnly(line.Fecha), reference: line.Referencia || null, description: line.Descripcion || null }
+        ? {
+            date: dateOnly(line.Fecha),
+            reference: line.Referencia || null,
+            amount: fixed(line.Monto),
+            currency: line.Moneda,
+            description: line.Descripcion || null,
+          }
         : null,
       referenceFound: found
         ? {
@@ -313,10 +320,12 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
       verified: reconciled.data.filter((item) => item.result === "VERIFIED").length,
       unverified: reconciled.data.filter((item) => item.result !== "VERIFIED").length,
     };
-    if (!row.Resumen)
+    const frozen = row.Resumen ? JSON.parse(row.Resumen) : null;
+    const stored = frozen?.v === ACTA_VERSION ? frozen : { v: ACTA_VERSION, ...summary };
+    if (frozen?.v !== ACTA_VERSION)
       await db("dmmarket_conciliation_runs")
         .where("Id", value)
-        .update({ Resumen: JSON.stringify(summary) });
+        .update({ Resumen: JSON.stringify(stored) });
     const approvals = await db("dmmarket_conciliation_approvals as a")
       .leftJoin("dmmarket_payment_submissions as s", "s.OperacionId", "a.OperacionId")
       .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
@@ -341,6 +350,7 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         from,
         to,
       },
+      summary: { verified: stored.verified, unverified: stored.unverified },
       statements: statements.map((statement) => ({
         id: statement.Id,
         file: statement.Archivo,

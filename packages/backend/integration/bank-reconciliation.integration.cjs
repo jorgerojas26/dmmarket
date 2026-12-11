@@ -208,7 +208,7 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
   const run = (await upload(reconciliation, statement())).body.run;
   const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
   expect(body.deposits).toBeUndefined();
-  expect(body.summary).toBeUndefined();
+  expect(body.summary).toEqual({ verified: 2, unverified: 5 });
   const verified = body.data
     .filter((row) => row.result === "VERIFIED")
     .map((row) => [row.reference, row.referenceMatch]);
@@ -251,6 +251,8 @@ test("aprueba en masa solo lo verificado y lo registra en la conciliación", asy
     .insert([verified, unconfirmed, { ...decided, Estado: "APPROVED" }]);
   const run = (await upload(reconciliation, statement())).body.run;
   const ids = [verified.OperacionId, unconfirmed.OperacionId, decided.OperacionId];
+  const acta = (await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`)).body.summary;
+  expect(acta).toEqual({ verified: 1, unverified: 1 });
   const approve = (who, body) => who.client.request("/api/receivables/conciliation/approve", { method: "POST", body });
 
   expect((await approve(reconciliation, { ids, run })).status).toBe(403);
@@ -264,6 +266,9 @@ test("aprueba en masa solo lo verificado y lo registra en la conciliación", asy
     { id: unconfirmed.OperacionId, client: "Cliente sintético", message: "El banco no respalda este abono." },
   ]);
   expect(body.skipped).toEqual([{ id: decided.OperacionId, message: "El abono ya no está pendiente." }]);
+
+  const after = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(after.body.summary).toEqual(acta);
 
   const stored = await environment
     .db("dmmarket_payment_submissions")

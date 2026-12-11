@@ -5,8 +5,6 @@ import { useConciliationRun, useConciliationRuns } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
-import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
-import Popover from 'react-bootstrap/Popover';
 import Spinner from 'react-bootstrap/Spinner';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
@@ -67,30 +65,31 @@ function Uploads({ results }) {
     );
 }
 
-const states = [
-    {
-        label: 'Verificado',
-        text: 'el banco registró este pago con el importe exacto y la referencia.',
-    },
-    {
-        label: 'Sin respaldo',
-        text: 'abonos pendientes de este período que el banco no confirma. No quiere decir que no se pagaron: la referencia puede estar mal escrita, o el pago puede estar en otro extracto.',
-    },
-];
-
-function RunBody({ run, tab, onTab }) {
+function RunBody({ run }) {
     const { can } = useAuth();
-    const { statements, data } = run;
+    const { statements, data, summary } = run;
     const amounts = can('amounts');
-    const verified = data.filter((row) => row.result === 'VERIFIED');
-    const unverified = data.filter(
-        (row) => row.result !== 'VERIFIED' && row.date >= run.run.from && row.date <= run.run.to,
-    );
-    const filters = [
-        { value: 'verified', label: 'Verificados', count: verified.length },
-        { value: 'unverified', label: 'Sin respaldo', count: unverified.length },
-    ];
-    const items = tab === 'verified' ? verified : unverified;
+    const rows = data
+        .filter((row) => row.result === 'VERIFIED' || (row.date >= run.run.from && row.date <= run.run.to))
+        .sort((left, right) => Number(right.result === 'VERIFIED') - Number(left.result === 'VERIFIED'));
+    const found = summary
+        ? [
+              summary.verified ? `${summary.verified} ${summary.verified === 1 ? 'confirmado' : 'confirmados'}` : null,
+              summary.unverified ? `${summary.unverified} sin respaldo` : null,
+          ]
+              .filter(Boolean)
+              .join(' · ')
+        : '';
+    const bankOf = (row) =>
+        row.evidence ||
+        (row.referenceFound
+            ? {
+                  date: row.referenceFound.date,
+                  reference: row.referenceFound.reference,
+                  amount: row.referenceFound.amount,
+                  currency: row.referenceFound.currency,
+              }
+            : null);
 
     return (
         <>
@@ -107,109 +106,72 @@ function RunBody({ run, tab, onTab }) {
                 ))}
             </ul>
 
-            <div className="cxc-conciliation-head">
-                <div
-                    className="report-tab-nav cxc-conciliation-tabs"
-                    role="tablist"
-                    aria-label="Resultado de los abonos"
-                >
-                    {filters.map((filter) => (
-                        <button
-                            key={filter.value}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === filter.value}
-                            tabIndex={tab === filter.value ? 0 : -1}
-                            title={filter.title}
-                            className={`report-tab-button${tab === filter.value ? ' active' : ''}`}
-                            onClick={() => onTab(filter.value)}
-                            onKeyDown={(event) => {
-                                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                                event.preventDefault();
-                                const index = filters.findIndex((item) => item.value === tab);
-                                const next =
-                                    event.key === 'Home'
-                                        ? 0
-                                        : event.key === 'End'
-                                          ? filters.length - 1
-                                          : event.key === 'ArrowRight'
-                                            ? (index + 1) % filters.length
-                                            : (index - 1 + filters.length) % filters.length;
-                                onTab(filters[next].value);
-                            }}
-                        >
-                            {filter.label}
-                            <span className="cxc-conciliation-count">{filter.count}</span>
-                        </button>
-                    ))}
-                </div>
-                <OverlayTrigger
-                    trigger="click"
-                    rootClose
-                    placement="bottom"
-                    overlay={
-                        <Popover id="cxc-conciliation-ayuda" className="kpi-help-popover">
-                            <Popover.Body>
-                                {states.map((state) => (
-                                    <div key={state.label} className="kpi-help-line">
-                                        <span className="kpi-help-k">{state.label}: </span>
-                                        {state.text}
-                                    </div>
-                                ))}
-                            </Popover.Body>
-                        </Popover>
-                    }
-                >
-                    <button
-                        type="button"
-                        className="panel-help-btn"
-                        aria-label="Qué significa cada resultado"
-                        title="Qué significa cada resultado"
-                    >
-                        ?
-                    </button>
-                </OverlayTrigger>
-            </div>
+            <p className="cxc-conciliation-acta">
+                Conciliada el {dateLabel(run.run.date)}
+                {found ? ` · ${found}` : ''}
+            </p>
 
             <div className="table-container cxc-conciliation-rows">
-                {items.length === 0 ? (
-                    <p className="cxc-empty">No hay abonos en esta pestaña.</p>
+                {rows.length === 0 ? (
+                    <p className="cxc-empty">No hay abonos pendientes con fecha en este período.</p>
                 ) : (
-                    <table className="data-table">
+                    <table className="data-table cxc-conciliation-compare">
                         <thead>
+                            <tr className="cxc-conciliation-groups">
+                                <th>
+                                    <span className="visually-hidden">Respaldo</span>
+                                </th>
+                                <th colSpan={amounts ? 4 : 3}>Abono registrado</th>
+                                <th className="cxc-conciliation-split" colSpan={amounts ? 3 : 2}>
+                                    En el extracto
+                                </th>
+                            </tr>
                             <tr>
+                                <th>
+                                    <span className="visually-hidden">Respaldo</span>
+                                </th>
                                 <th>Fecha</th>
                                 <th>Cliente</th>
-                                {amounts && <th>Importe</th>}
-                                <th>Referencia del abono</th>
-                                <th>Referencia del banco</th>
+                                <th>Referencia</th>
+                                {amounts && <th className="cxc-numeric">Importe</th>}
+                                <th className="cxc-conciliation-split cxc-conciliation-bankcol">Fecha</th>
+                                <th className="cxc-conciliation-bankcol">Referencia</th>
+                                {amounts && <th className="cxc-numeric cxc-conciliation-bankcol">Importe</th>}
                             </tr>
                         </thead>
                         <tbody>
-                            {items.map((item) => (
-                                <tr key={item.id}>
-                                    <td className="cxc-conciliation-when">{dateLabel(item.date)}</td>
-                                    <td>
-                                        <span className="cxc-conciliation-client">{item.client.name}</span>
-                                    </td>
-                                    {amounts && <td className="cxc-numeric">{money(item.amount, item.currency)}</td>}
-                                    <td className="cxc-conciliation-ref">{item.reference || '—'}</td>
-                                    <td>
-                                        {item.evidence?.reference || '—'}
-                                        {item.result === 'VERIFIED' && item.approval === 'APPROVED' && (
-                                            <small className="cxc-muted"> · aprobado</small>
+                            {rows.map((row) => {
+                                const bank = bankOf(row);
+                                const confirmed = row.result === 'VERIFIED';
+                                return (
+                                    <tr
+                                        key={row.id}
+                                        className={confirmed ? 'cxc-conciliation-good' : 'cxc-conciliation-bad'}
+                                    >
+                                        <td
+                                            className="cxc-conciliation-mark"
+                                            title={confirmed ? 'El banco lo registró' : 'El banco no lo confirma'}
+                                        >
+                                            {confirmed ? '✓' : '✗'}
+                                        </td>
+                                        <td className="cxc-conciliation-date">{dateLabel(row.date)}</td>
+                                        <td>{row.client.name}</td>
+                                        <td className="cxc-conciliation-ref">{row.reference || '—'}</td>
+                                        {amounts && <td className="cxc-numeric">{money(row.amount, row.currency)}</td>}
+                                        <td className="cxc-conciliation-date cxc-conciliation-split cxc-conciliation-bankcol">
+                                            {bank ? dateLabel(bank.date) : '—'}
+                                        </td>
+                                        <td className="cxc-conciliation-ref cxc-conciliation-bankcol">
+                                            {bank?.reference || '—'}
+                                        </td>
+                                        {amounts && (
+                                            <td className="cxc-numeric cxc-conciliation-bankcol">
+                                                {bank ? money(bank.amount, bank.currency) : '—'}
+                                            </td>
                                         )}
-                                        {item.referenceFound && (
-                                            <small className="cxc-conciliation-reference-found">
-                                                La referencia está en el extracto
-                                                {amounts
-                                                    ? ` por ${money(item.referenceFound.amount, item.referenceFound.currency)}`
-                                                    : ' con otro importe'}
-                                            </small>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
+                                    </tr>
+                                );
+                            })}
                         </tbody>
                     </table>
                 )}
@@ -226,7 +188,6 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
-    const [tab, setTab] = useState('verified');
     const [approving, setApproving] = useState(false);
     const [outcome, setOutcome] = useState(null);
     const [error, setError] = useState('');
@@ -381,7 +342,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody run={data} tab={tab} onTab={setTab} />
+                        <RunBody run={data} />
                     ))}
             </Modal.Body>
             <Modal.Footer>

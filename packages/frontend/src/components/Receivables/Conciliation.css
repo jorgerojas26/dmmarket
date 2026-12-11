@@ -40,11 +40,6 @@
     font-weight: 600;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
-.cxc-conciliation-last {
-    margin: 0;
-    font-size: 0.76rem;
-    text-align: center;
-}
 .cxc-conciliation-file {
     display: none;
 }
@@ -79,23 +74,9 @@
     color: #e9ecef;
     overflow-wrap: anywhere;
 }
-.cxc-conciliation-client {
-    display: block;
-    max-width: 240px;
-    overflow: hidden;
-    color: #e9ecef;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.cxc-conciliation-when,
-.cxc-conciliation-reference-found {
+.cxc-conciliation-when {
     display: block;
     font-size: 0.73rem;
-}
-.cxc-conciliation-reference-found {
-    margin-top: 0.25rem;
-    color: #f28b93;
 }
 .cxc-conciliation-ref {
     font-variant-numeric: tabular-nums;
@@ -132,29 +113,78 @@
 .cxc-conciliation-rows {
     min-width: 0;
     height: min(48vh, 380px);
+    scrollbar-gutter: stable;
 }
-.cxc-conciliation-head {
-    display: flex;
-    align-items: flex-end;
-    gap: 0.5rem;
+.cxc-conciliation-acta {
+    margin: 0.75rem 0 0.55rem;
+    color: #adb5bd;
+    font-size: 0.82rem;
 }
-.cxc-conciliation-head .report-tab-nav {
-    flex: 1 1 auto;
+.cxc-conciliation-compare {
+    height: auto;
 }
-.cxc-conciliation-tabs {
-    margin-top: 0.1rem;
+.cxc-conciliation-compare th,
+.cxc-conciliation-compare td {
+    padding: 9px 6px;
 }
-.cxc-conciliation-tabs .report-tab-button {
-    padding: 0.55rem 0.9rem;
-    font-size: 0.84rem;
+.cxc-conciliation-compare thead tr:first-child th {
+    top: 0;
+    z-index: 3;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #3a4250;
+    color: #8b95a3;
+    text-align: left;
+    background: #252830;
 }
-.cxc-conciliation-count {
-    color: #6c757d;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+.cxc-conciliation-compare thead tr:first-child th.cxc-conciliation-split {
+    padding-left: 14px;
 }
-.cxc-conciliation-tabs .report-tab-button.active .cxc-conciliation-count {
-    color: var(--brand-accent);
+.cxc-conciliation-compare thead tr:last-child th {
+    top: 30px;
+}
+.cxc-conciliation-date {
+    white-space: nowrap;
+    font-size: 0.82rem;
+}
+.cxc-conciliation-mark {
+    width: 26px;
+    font-weight: 700;
+}
+.cxc-conciliation-compare .cxc-conciliation-split {
+    border-left: 2px solid #55616f;
+}
+.cxc-conciliation-compare .cxc-conciliation-bankcol {
+    padding-left: 14px;
+}
+.cxc-conciliation-compare thead .cxc-conciliation-bankcol {
+    background: #2a2f38;
+}
+.cxc-conciliation-compare tbody .cxc-conciliation-bankcol {
+    background: #191d22;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-good .cxc-conciliation-bankcol {
+    background: #18302c;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-bad .cxc-conciliation-bankcol {
+    background: #2b2427;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-good td {
+    background: #1c322f;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-bad td {
+    background: #322a2c;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-good .cxc-conciliation-mark {
+    color: #20c997;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-bad .cxc-conciliation-mark {
+    color: #f28b93;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-good:hover td {
+    background: #203a36;
+}
+.cxc-conciliation-compare tbody tr.cxc-conciliation-bad:hover td {
+    background: #3a3134;
 }
 .cxc-conciliation-files {
     display: flex;
@@ -179,30 +209,9 @@
 .cxc-conciliation-bank {
     color: #868e96;
 }
-.cxc-conciliation-approved ul,
-.cxc-conciliation-approved li,
-.cxc-conciliation-deposits {
-    padding: 0.9rem 1rem;
-}
-.cxc-conciliation-deposits summary {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: #e9ecef;
-    font-size: 0.95rem;
-    font-weight: 600;
-    cursor: pointer;
-}
-.cxc-conciliation-deposits[open] summary {
-    margin-bottom: 0.5rem;
-}
-.cxc-conciliation-deposits p {
-    margin: 0 0 0.6rem;
-    font-size: 0.8rem;
-}
 
 .cxc-conciliation-modal .modal-dialog {
-    max-width: 820px;
+    max-width: 1000px;
 }
 .cxc-conciliation-modal .modal-content {
     background: #191e24;
@@ -286,8 +295,5 @@
     .cxc-conciliation-modal .modal-content {
         border-radius: 0;
         min-height: 100dvh;
-    }
-    .cxc-conciliation-client {
-        max-width: 140px;
     }
 }
