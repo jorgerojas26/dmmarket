@@ -73,8 +73,8 @@ const states = [
         text: 'el banco registró este pago con el importe exacto y la referencia.',
     },
     {
-        label: 'No verificado',
-        text: 'abonos pendientes de este período que no aparecen en los archivos que subiste. No quiere decir que no se pagaron: la referencia puede estar mal escrita, o el pago puede estar en otro extracto.',
+        label: 'Sin respaldo',
+        text: 'abonos pendientes de este período que el banco no confirma. No quiere decir que no se pagaron: la referencia puede estar mal escrita, o el pago puede estar en otro extracto.',
     },
 ];
 
@@ -88,7 +88,7 @@ function RunBody({ run, tab, onTab }) {
     );
     const filters = [
         { value: 'verified', label: 'Verificados', count: verified.length },
-        { value: 'unverified', label: 'No verificados', count: unverified.length },
+        { value: 'unverified', label: 'Sin respaldo', count: unverified.length },
     ];
     const items = tab === 'verified' ? verified : unverified;
 
@@ -181,7 +181,7 @@ function RunBody({ run, tab, onTab }) {
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 {amounts && <th>Importe</th>}
-                                <th>Respaldo del banco</th>
+                                <th>Referencia del banco</th>
                             </tr>
                         </thead>
                         <tbody>

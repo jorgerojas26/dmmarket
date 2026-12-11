@@ -108,9 +108,9 @@ _Avoid_: Abono conciliado (implica una decisión que el sistema no toma), abono 
 Crédito del extracto con el importe exacto de un abono cuya referencia no coincide o no existe. No verifica el abono, porque con el mismo importe dos clientes son indistinguibles; la pantalla lo muestra junto al resto de no verificados, sin explicar el motivo por fila.
 _Avoid_: Abono verificado, abono conciliado
 
-**Abono no verificado (Unverified Payment)**:
-Abono pendiente que los extractos de la conciliación no respaldan, sea porque el dinero no aparece, porque la referencia no coincide o porque el período no se importó. El detalle de la conciliación sólo lo lista cuando su fecha cae dentro del período de esa conciliación.
-_Avoid_: Abono sin respaldo (implicaba distinguir "el banco no lo tiene" de "falta el extracto")
+**Abono sin respaldo (Unbacked Payment)**:
+Abono pendiente que los archivos de la conciliación no confirman, sea porque el importe o la referencia no coinciden o porque ese pago cayó en otro período. El detalle de la conciliación sólo lo lista cuando su fecha cae dentro del período de esa conciliación. No afirma que el cliente no haya pagado.
+_Avoid_: Abono no verificado (no decía contra qué se verifica)
 
 **Conciliación (Conciliation Attempt)**:
 Subida de uno o más extractos que se guarda como un intento fechado: sus archivos, el período que cubren, los abonos que respaldó, los que quedaron sin respaldo y los abonos que se aprobaron desde ella. Los conteos se congelan la primera vez que se abre.
