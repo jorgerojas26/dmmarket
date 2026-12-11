@@ -1,5 +1,6 @@
 import { approveVerifiedPayments, uploadBankStatement } from 'api/receivables';
 import { useAuth } from 'auth/context';
+import { reportPdf } from 'branding/report';
 import Modal from 'components/Modal';
 import { useConciliationRun, useConciliationRuns } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
@@ -7,6 +8,8 @@ import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Dropdown from 'react-bootstrap/Dropdown';
 import Spinner from 'react-bootstrap/Spinner';
+import conciliationPdf from './conciliation-pdf';
+import { bankOf, conciliationRows } from './conciliation-rows';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
@@ -66,25 +69,13 @@ function Uploads({ results }) {
     );
 }
 
-function RunBody({ run, onPrint, printScope }) {
+function RunBody({ run, onPrint }) {
     const { can } = useAuth();
-    const { statements, data } = run;
+    const { statements } = run;
     const amounts = can('amounts');
-    const rows = data
-        .filter((row) => row.result === 'VERIFIED' || (row.date >= run.run.from && row.date <= run.run.to))
-        .sort((left, right) => Number(right.result === 'VERIFIED') - Number(left.result === 'VERIFIED'));
+    const rows = conciliationRows(run);
     const confirmed = rows.filter((row) => row.result === 'VERIFIED').length;
     const unconfirmed = rows.length - confirmed;
-    const bankOf = (row) =>
-        row.evidence ||
-        (row.referenceFound
-            ? {
-                  date: row.referenceFound.date,
-                  reference: row.referenceFound.reference,
-                  amount: row.referenceFound.amount,
-                  currency: row.referenceFound.currency,
-              }
-            : null);
 
     return (
         <>
@@ -125,17 +116,6 @@ function RunBody({ run, onPrint, printScope }) {
                         )}
                     </Dropdown.Menu>
                 </Dropdown>
-            </div>
-
-            <div className="cxc-conciliation-print-head">
-                <h2>Conciliación bancaria</h2>
-                <p>{printScope === 'unverified' ? `Sin respaldo · ${unconfirmed}` : `Confirmados · ${confirmed}`}</p>
-                <p>
-                    Conciliación del {dateLabel(run.run.date)} ·{' '}
-                    {statements
-                        .map((statement) => `${statement.bank} ${rangeLabel(statement.from, statement.to)}`)
-                        .join(' · ')}
-                </p>
             </div>
 
             <div className="table-container cxc-conciliation-rows">
@@ -213,7 +193,6 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const zone = useRef(null);
     const [run, setRun] = useState(initialRun);
     const [step, setStep] = useState(initialRun ? 'view' : 'drop');
-    const [printScope, setPrintScope] = useState(null);
     const [uploads, setUploads] = useState(null);
     const [progress, setProgress] = useState(null);
     const [approving, setApproving] = useState(false);
@@ -227,6 +206,9 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
         ? sumByCurrency(outcome.approved.map((item) => ({ currency: item.currency, amount: item.applied })))
         : [];
 
+    const print = (scope) => {
+        if (data) reportPdf(conciliationPdf(data, scope, { amounts: can('amounts') })).open();
+    };
     const approve = async () => {
         setApproving(true);
         setError('');
@@ -280,17 +262,6 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     sendRef.current = send;
 
     useEffect(() => {
-        if (!printScope) return undefined;
-        const reset = () => setPrintScope(null);
-        window.addEventListener('afterprint', reset);
-        const timer = window.setTimeout(() => window.print(), 80);
-        return () => {
-            window.removeEventListener('afterprint', reset);
-            window.clearTimeout(timer);
-        };
-    }, [printScope]);
-
-    useEffect(() => {
         const node = zone.current;
         if (!node) return undefined;
         const over = (event) => event.preventDefault();
@@ -316,12 +287,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                 : 'Conciliación';
 
     return (
-        <Modal
-            show
-            onHide={busy ? undefined : onClose}
-            centered
-            className={`cxc-modal cxc-conciliation-modal${printScope ? ` cxc-print-${printScope}` : ''}`}
-        >
+        <Modal show onHide={busy ? undefined : onClose} centered className="cxc-modal cxc-conciliation-modal">
             <Modal.Header closeButton={!busy} closeLabel="Cerrar conciliación">
                 <Modal.Title>{title}</Modal.Title>
             </Modal.Header>
@@ -386,7 +352,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody run={data} onPrint={setPrintScope} printScope={printScope} />
+                        <RunBody run={data} onPrint={print} />
                     ))}
             </Modal.Body>
             <Modal.Footer>
