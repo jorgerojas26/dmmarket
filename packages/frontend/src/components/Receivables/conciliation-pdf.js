@@ -45,23 +45,11 @@ export default function conciliationPdf(run, scope, { amounts }) {
             ...reportHeader(),
             { text: 'Conciliación bancaria', style: 'title' },
             {
-                margin: [0, 6, 0, 12],
-                table: {
-                    widths: ['*'],
-                    body: [
-                        [
-                            {
-                                text: `${scope === 'unverified' ? 'SIN RESPALDO' : 'CONFIRMADOS'} · ${rows.length} ${rows.length === 1 ? 'ABONO' : 'ABONOS'}`,
-                                style: 'band',
-                            },
-                        ],
-                    ],
-                },
-                layout: {
-                    hLineWidth: () => 1.2,
-                    hLineColor: () => '#111111',
-                    vLineWidth: () => 0,
-                },
+                text: [
+                    { text: scope === 'unverified' ? 'Sin respaldo' : 'Confirmados', bold: true },
+                    { text: ` · ${rows.length} ${rows.length === 1 ? 'abono' : 'abonos'}` },
+                ],
+                style: 'result',
             },
             { text: `Conciliada el ${dateLabel(run.run.date)}`, style: 'meta' },
             {
@@ -78,14 +66,8 @@ export default function conciliationPdf(run, scope, { amounts }) {
         styles: {
             header: { alignment: 'center', fontSize: 9 },
             title: { alignment: 'center', fontSize: 14, bold: true, margin: [0, 5, 0, 3] },
-            band: {
-                alignment: 'center',
-                bold: true,
-                fontSize: 12,
-                color: '#111111',
-                margin: [0, 7, 0, 7],
-            },
-            meta: { alignment: 'center', fontSize: 8, margin: [0, 0, 0, 2] },
+            result: { alignment: 'center', fontSize: 11, margin: [0, 3, 0, 4] },
+            meta: { alignment: 'center', fontSize: 8, color: '#555555', margin: [0, 0, 0, 6] },
             table: { fontSize: 8 },
         },
         pageMargins: 30,
