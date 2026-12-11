@@ -498,7 +498,7 @@ export default function Conciliation() {
                                         <th>Fecha</th>
                                         <th>Archivos</th>
                                         <th>Período</th>
-                                        <th>Verificados</th>
+                                        <th>Encontrados</th>
                                         <th>Aprobados</th>
                                     </tr>
                                 </thead>
