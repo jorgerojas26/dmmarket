@@ -77,7 +77,15 @@ function Uploads({ results }) {
 function ApprovalConfirm({ target, busy, amounts, onCancel, onConfirm }) {
     if (!target) return null;
     const single = target.kind === 'row';
-    const { row } = target;
+    const row = single ? target.row : null;
+    const bank = single ? bankOf(row) : null;
+    const figure = (value, label) => (
+        <div key={label}>
+            <span className="cxc-confirm-value">{value}</span>
+            <span className="cxc-confirm-label">{label}</span>
+        </div>
+    );
+
     return (
         <Modal show onHide={busy ? undefined : onCancel} centered className="cxc-conciliation-confirm">
             <Modal.Header closeButton={!busy} closeLabel="Cerrar confirmación">
@@ -86,28 +94,30 @@ function ApprovalConfirm({ target, busy, amounts, onCancel, onConfirm }) {
             <Modal.Body>
                 {single ? (
                     <>
-                        <p className="cxc-conciliation-confirm-client">{row.client.name}</p>
-                        <p className="cxc-conciliation-confirm-line">
-                            {amounts ? `${money(row.amount, row.currency)} · ` : ''}
-                            {dateLabel(row.date)}
-                        </p>
-                        <p className="cxc-conciliation-confirm-line">
-                            Referencia del abono {row.reference || '—'}
-                            {bankOf(row)?.reference ? ` · del banco ${bankOf(row).reference}` : ''}
-                        </p>
+                        <p className="cxc-confirm-client">{row.client.name}</p>
+                        <div className="cxc-confirm-figures">
+                            {amounts && figure(money(row.amount, row.currency), 'Importe')}
+                            {figure(dateLabel(row.date), 'Fecha del pago')}
+                        </div>
+                        <dl className="cxc-confirm-refs">
+                            <div>
+                                <dt>Abono</dt>
+                                <dd>{row.reference || '—'}</dd>
+                            </div>
+                            <div>
+                                <dt>Banco</dt>
+                                <dd>{bank?.reference || '—'}</dd>
+                            </div>
+                        </dl>
                         {row.result !== 'VERIFIED' && (
-                            <p className="cxc-conciliation-confirm-warning">El extracto no respalda este abono.</p>
+                            <span className="cxc-confirm-badge">Sin respaldo en el extracto</span>
                         )}
                     </>
                 ) : (
-                    <>
-                        <p className="cxc-conciliation-confirm-line">
-                            Se aprobarán los abonos que el extracto confirma.
-                        </p>
-                        <p className="cxc-conciliation-confirm-total">
-                            {amounts ? amountText(target.total) : `${target.count} abonos`}
-                        </p>
-                    </>
+                    <div className="cxc-confirm-figures">
+                        {figure(target.count, target.count === 1 ? 'Abono' : 'Abonos')}
+                        {amounts && figure(amountText(target.total), 'Total')}
+                    </div>
                 )}
             </Modal.Body>
             <Modal.Footer>

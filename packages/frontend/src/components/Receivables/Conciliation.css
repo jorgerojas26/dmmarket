@@ -402,29 +402,60 @@
 .cxc-conciliation-confirm .btn-close {
     filter: invert(1);
 }
-.cxc-conciliation-confirm-client {
-    margin: 0 0 0.35rem;
+.cxc-confirm-client {
+    margin: 0 0 1rem;
     color: #e9ecef;
     font-size: 1rem;
     font-weight: 600;
 }
-.cxc-conciliation-confirm-line {
-    margin: 0 0 0.25rem;
-    color: #adb5bd;
-    font-size: 0.85rem;
+.cxc-confirm-figures {
+    display: flex;
+    gap: 2.2rem;
 }
-.cxc-conciliation-confirm-total {
-    margin: 0.5rem 0 0;
+.cxc-confirm-value {
+    display: block;
     color: #e9ecef;
-    font-size: 1.1rem;
+    font-size: 1.22rem;
     font-weight: 700;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
-.cxc-conciliation-confirm-warning {
-    margin: 0.7rem 0 0;
-    padding: 0.45rem 0.6rem;
-    border-radius: 6px;
+.cxc-confirm-label {
+    display: block;
+    margin-top: 0.2rem;
+    color: #6c757d;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+.cxc-confirm-refs {
+    display: flex;
+    gap: 2.2rem;
+    margin: 1.1rem 0 0;
+    padding-top: 0.9rem;
+    border-top: 1px solid #2f3338;
+}
+.cxc-confirm-refs dt {
+    color: #6c757d;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+.cxc-confirm-refs dd {
+    margin: 0.22rem 0 0;
+    color: #ced4da;
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+}
+.cxc-confirm-badge {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.16rem 0.6rem;
+    border-radius: 999px;
     background: rgba(242, 139, 147, 0.14);
     color: #f3a7ad;
-    font-size: 0.82rem;
+    font-size: 0.72rem;
+    font-weight: 600;
 }
