@@ -385,3 +385,46 @@
         min-height: 100dvh;
     }
 }
+
+.cxc-conciliation-confirm .modal-content {
+    background: #171c23;
+    border: 1px solid #3a4756;
+    color: #e9ecef;
+}
+.cxc-conciliation-confirm .modal-header,
+.cxc-conciliation-confirm .modal-footer {
+    border-color: #2f3338;
+}
+.cxc-conciliation-confirm .modal-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.cxc-conciliation-confirm .btn-close {
+    filter: invert(1);
+}
+.cxc-conciliation-confirm-client {
+    margin: 0 0 0.35rem;
+    color: #e9ecef;
+    font-size: 1rem;
+    font-weight: 600;
+}
+.cxc-conciliation-confirm-line {
+    margin: 0 0 0.25rem;
+    color: #adb5bd;
+    font-size: 0.85rem;
+}
+.cxc-conciliation-confirm-total {
+    margin: 0.5rem 0 0;
+    color: #e9ecef;
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.cxc-conciliation-confirm-warning {
+    margin: 0.7rem 0 0;
+    padding: 0.45rem 0.6rem;
+    border-radius: 6px;
+    background: rgba(242, 139, 147, 0.14);
+    color: #f3a7ad;
+    font-size: 0.82rem;
+}

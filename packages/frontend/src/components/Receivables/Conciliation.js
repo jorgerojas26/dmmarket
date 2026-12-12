@@ -74,6 +74,54 @@ function Uploads({ results }) {
     );
 }
 
+function ApprovalConfirm({ target, busy, amounts, onCancel, onConfirm }) {
+    if (!target) return null;
+    const single = target.kind === 'row';
+    const { row } = target;
+    return (
+        <Modal show onHide={busy ? undefined : onCancel} centered className="cxc-conciliation-confirm">
+            <Modal.Header closeButton={!busy} closeLabel="Cerrar confirmación">
+                <Modal.Title>{single ? 'Aprobar abono' : `Aprobar ${target.count} abonos`}</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {single ? (
+                    <>
+                        <p className="cxc-conciliation-confirm-client">{row.client.name}</p>
+                        <p className="cxc-conciliation-confirm-line">
+                            {amounts ? `${money(row.amount, row.currency)} · ` : ''}
+                            {dateLabel(row.date)}
+                        </p>
+                        <p className="cxc-conciliation-confirm-line">
+                            Referencia del abono {row.reference || '—'}
+                            {bankOf(row)?.reference ? ` · del banco ${bankOf(row).reference}` : ''}
+                        </p>
+                        {row.result !== 'VERIFIED' && (
+                            <p className="cxc-conciliation-confirm-warning">El extracto no respalda este abono.</p>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        <p className="cxc-conciliation-confirm-line">
+                            Se aprobarán los abonos que el extracto confirma.
+                        </p>
+                        <p className="cxc-conciliation-confirm-total">
+                            {amounts ? amountText(target.total) : `${target.count} abonos`}
+                        </p>
+                    </>
+                )}
+            </Modal.Body>
+            <Modal.Footer>
+                <Button variant="outline-secondary" onClick={onCancel} disabled={busy}>
+                    Cancelar
+                </Button>
+                <Button variant="primary" onClick={onConfirm} disabled={busy}>
+                    {busy ? 'Aprobando…' : single ? 'Aprobar abono' : `Aprobar ${target.count}`}
+                </Button>
+            </Modal.Footer>
+        </Modal>
+    );
+}
+
 function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
     const { can } = useAuth();
     const { statements } = run;
@@ -261,6 +309,7 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const [progress, setProgress] = useState(null);
     const [approving, setApproving] = useState(false);
     const [approvingRow, setApprovingRow] = useState(null);
+    const [confirming, setConfirming] = useState(null);
     const [outcome, setOutcome] = useState(null);
     const [error, setError] = useState('');
     const detail = useConciliationRun(run);
@@ -445,7 +494,12 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                             <p>Calculando el resultado…</p>
                         </div>
                     ) : (
-                        <RunBody run={data} onPrint={print} onApproveRow={approveRow} approvingRow={approvingRow} />
+                        <RunBody
+                            run={data}
+                            onPrint={print}
+                            onApproveRow={(row) => setConfirming({ kind: 'row', row })}
+                            approvingRow={approvingRow}
+                        />
                     ))}
             </Modal.Body>
             <Modal.Footer>
@@ -473,7 +527,19 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                     Cancelar
                 </Button>
                 {step === 'view' && pending.length > 0 && (
-                    <Button variant="primary" onClick={approve} disabled={busy || !can('receivables.review')}>
+                    <Button
+                        variant="primary"
+                        onClick={() =>
+                            setConfirming({
+                                kind: 'all',
+                                count: pending.length,
+                                total: sumByCurrency(
+                                    pending.map((row) => ({ currency: row.currency, amount: row.amount })),
+                                ),
+                            })
+                        }
+                        disabled={busy || !can('receivables.review')}
+                    >
                         {approving ? 'Aprobando…' : `Aprobar ${pending.length}`}
                     </Button>
                 )}
@@ -483,6 +549,19 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
                     </span>
                 )}
             </Modal.Footer>
+            <ApprovalConfirm
+                target={confirming}
+                busy={Boolean(approving) || Boolean(approvingRow)}
+                amounts={can('amounts')}
+                onCancel={() => setConfirming(null)}
+                onConfirm={() => {
+                    const target = confirming;
+                    setConfirming(null);
+                    if (!target) return;
+                    if (target.kind === 'row') approveRow(target.row);
+                    else approve();
+                }}
+            />
         </Modal>
     );
 }
