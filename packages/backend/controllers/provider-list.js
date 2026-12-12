@@ -92,8 +92,7 @@ async function providerList(tx, access, query) {
             }
           : {}),
       })
-      .groupByRaw("BINARY p.Proveedor")
-      .limit(5001);
+      .groupByRaw("BINARY p.Proveedor");
     if (rows.length > 5000) fail(413);
     for (const row of rows) apply(row, false);
   }
@@ -109,8 +108,7 @@ async function providerList(tx, access, query) {
         documents: tx.raw("COUNT(DISTINCT BINARY mc.IdFactura)"),
         ...(costs ? { amount: metrics(tx).amount } : {}),
       })
-      .groupByRaw("BINARY mc.IdProveedor")
-      .limit(5001);
+      .groupByRaw("BINARY mc.IdProveedor");
     if (rows.length > 5000) fail(413);
     for (const row of rows) apply(row, true);
   }
