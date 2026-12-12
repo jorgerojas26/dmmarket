@@ -501,7 +501,7 @@ export default function Receivables() {
                     ))}
                 </div>
                 {isConciliation ? (
-                    <Conciliation />
+                    <Conciliation onChanged={() => Promise.all([mutate(), refreshReview()])} />
                 ) : isReview ? (
                     <PaymentReview
                         from={reviewRange.from}

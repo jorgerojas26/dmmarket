@@ -576,11 +576,12 @@ function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     );
 }
 
-export default function Conciliation() {
+export default function Conciliation({ onChanged }) {
     const { can } = useAuth();
     const [page, setPage] = useState(1);
     const [modal, setModal] = useState(null);
     const runs = useConciliationRuns({ page, limit: 20 });
+    const refresh = () => Promise.all([runs.mutate(), onChanged?.()]);
     const data = runs.data;
     const rows = data?.data || [];
     const pages = Math.ceil((data?.total || 0) / 20);
@@ -732,7 +733,7 @@ export default function Conciliation() {
             {modal && (
                 <ConciliationModal
                     initialRun={modal.initialRun}
-                    onChanged={() => runs.mutate()}
+                    onChanged={refresh}
                     onClose={() => {
                         setModal(null);
                         runs.mutate();
