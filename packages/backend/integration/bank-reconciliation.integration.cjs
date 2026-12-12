@@ -237,20 +237,69 @@ test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", 
   const run = (await upload(reconciliation, statement())).body.run;
   const detail = await reviewer.client.request(`/api/receivables/payments/${suelto.OperacionId}`);
   expect(detail.body.proposal?.snapshot).toBeTruthy();
-  const { status } = await reviewer.client.request(
-    `/api/receivables/payments/${suelto.OperacionId}/approve`,
-    { method: "POST", body: { snapshot: detail.body.proposal.snapshot, run } },
-  );
+  const { status } = await reviewer.client.request(`/api/receivables/payments/${suelto.OperacionId}/approve`, {
+    method: "POST",
+    body: { snapshot: detail.body.proposal.snapshot, run },
+  });
 
   expect(status).toBe(200);
   expect(
-    await environment.db("dmmarket_conciliation_approvals").where({ IdRun: run, OperacionId: suelto.OperacionId }).first(),
+    await environment
+      .db("dmmarket_conciliation_approvals")
+      .where({ IdRun: run, OperacionId: suelto.OperacionId })
+      .first(),
   ).toMatchObject({ OperacionId: suelto.OperacionId });
   const after = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
   expect(after.body.data.find((row) => row.id === suelto.OperacionId)).toMatchObject({
     result: "UNVERIFIED",
     approval: "APPROVED",
   });
+});
+
+test("lee un extracto de Banesco con monto con signo y sin totales", async () => {
+  const csv = [
+    "Fecha;Referencia;Concepto;Monto;Saldo",
+    "02/10/2026;1740394506930;TRANSFERENCIA RECIBIDA;32.310,85;132.310,85",
+    "03/10/2026;1234;PAGO PROVEEDOR;-45.300,00;87.010,85",
+    "05/10/2026;5678;TRANSFERENCIA RECIBIDA;10.000,00;97.010,85",
+  ].join("\n");
+  const { status, body } = await upload(reconciliation, Buffer.from(csv, "utf8"), { filename: "banesco.csv" });
+  expect(status).toBe(200);
+  expect(body).toMatchObject({
+    estado: "importado",
+    banco: "BANESCO",
+    lineas: 2,
+    desde: "2026-10-02",
+    hasta: "2026-10-05",
+  });
+});
+
+test("lee un extracto de Bancaribe separado por comas con débitos y créditos", async () => {
+  const csv = [
+    "Fecha de Operación,Referencia,Concepto,Tipo de movimiento,Crédito,Débito,Saldo Disponible",
+    "02/10/2026,1740394506930,TRANSF RECIBIDA,Credito,32310.85,,132310.85",
+    "03/10/2026,1234,PAGO,Debito,,45300.00,87010.85",
+  ].join("\n");
+  const { status, body } = await upload(reconciliation, Buffer.from(csv, "utf8"), { filename: "bancaribe.csv" });
+  expect(status).toBe(200);
+  expect(body).toMatchObject({
+    estado: "importado",
+    banco: "BANCARIBE",
+    lineas: 1,
+    desde: "2026-10-02",
+    hasta: "2026-10-03",
+  });
+});
+
+test("rechaza un extracto cuyo saldo corrido no cuadra", async () => {
+  const csv = [
+    "Fecha;Referencia;Monto;Saldo",
+    "02/10/2026;1740394506930;10.000,00;100.000,00",
+    "03/10/2026;1234;5.000,00;90.000,00",
+  ].join("\n");
+  const { body } = await upload(reconciliation, Buffer.from(csv, "utf8"), { filename: "roto.csv" });
+  expect(body.estado).toBe("invalido");
+  expect(body.mensaje).toMatch(/no cuadra/i);
 });
 
 test("verifica abonos fuera del período del extracto si el crédito está", async () => {
@@ -303,10 +352,12 @@ test("aprueba en masa solo lo verificado y lo registra en la conciliación", asy
     Aplicado: "300.0000",
     Excedente: "200.0000",
   });
-  expect(await environment.db("dmmarket_auth_events").where("action", "receivables.approved").first()).toMatchObject({
-    actor_id: reviewer.user.id,
-    reason: verified.OperacionId,
-  });
+  expect(
+    await environment
+      .db("dmmarket_auth_events")
+      .where({ action: "receivables.approved", reason: verified.OperacionId })
+      .first(),
+  ).toMatchObject({ actor_id: reviewer.user.id });
 
   const detail = await reviewer.client.request(`/api/receivables/conciliation/runs/${run}`);
   expect(detail.body.approvals).toEqual([
