@@ -90,14 +90,14 @@ export default function Receivables() {
     const pending = usePaymentSubmissions({ state: 'pending', limit: 1 });
     const pendingCount = pending.data?.summary?.pending || 0;
     const { mutate: globalMutate } = useSWRConfig();
-    const refreshReview = useCallback(
-        () =>
-            Promise.all([
-                pending.mutate(),
-                globalMutate((key) => Array.isArray(key) && key[0] === 'payment-submissions'),
-            ]),
-        [pending, globalMutate],
-    );
+    const [reviewVersion, setReviewVersion] = useState(0);
+    const refreshReview = useCallback(() => {
+        setReviewVersion((version) => version + 1);
+        return Promise.all([
+            pending.mutate(),
+            globalMutate((key) => Array.isArray(key) && key[0] === 'payment-submissions'),
+        ]);
+    }, [pending, globalMutate]);
     useEffect(() => {
         if (data?.summary && !error) setLastSummary(data.summary);
     }, [data?.summary, error]);
@@ -504,6 +504,7 @@ export default function Receivables() {
                     <Conciliation onChanged={() => Promise.all([mutate(), refreshReview()])} />
                 ) : isReview ? (
                     <PaymentReview
+                        refreshToken={reviewVersion}
                         from={reviewRange.from}
                         to={reviewRange.to}
                         state={reviewState}

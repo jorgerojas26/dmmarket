@@ -243,7 +243,7 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
     );
 }
 
-export default function PaymentReview({ from, to, state, onChanged, onCorrect }) {
+export default function PaymentReview({ from, to, state, onChanged, onCorrect, refreshToken }) {
     const { can, runPrivileged } = useAuth();
     const canReview = can('receivables.review');
     const canCorrect = can('receivables.payment');
@@ -254,6 +254,11 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect })
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const list = usePaymentSubmissions({ from, to, state, search: term, page, limit: 30 });
+    const reload = useRef(null);
+    reload.current = list.mutate;
+    useEffect(() => {
+        if (refreshToken) reload.current?.();
+    }, [refreshToken]);
     const account = usePaymentSubmission(selectedId);
     const data = list.data;
     const rows = data?.data || [];
