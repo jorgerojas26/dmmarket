@@ -7,6 +7,28 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.20.0] - 2026-12-12
+
+### Nuevas funciones
+
+- **Conciliación bancaria**: sube el extracto que descargas del banco y el sistema te dice
+  cuáles de los abonos pendientes cayeron de verdad en la cuenta. Cada abono se enfrenta
+  con lo que dice el extracto —fecha, referencia e importe de los dos lados— y las
+  diferencias se marcan en color: la referencia que no coincide, el importe que no cuadra,
+  o el hueco donde el banco no tiene nada. El resultado queda en dos grupos: confirmados y
+  sin respaldo, y un contador de cada uno.
+
+  Desde el mismo detalle se aprueban: en bloque los que el banco confirma por referencia,
+  o de uno en uno cualquiera de la lista, también los que no tienen respaldo, pasando
+  siempre por una confirmación que muestra cliente, importe, fecha y ambas referencias
+  antes de tocar el dinero. Aprobar desde ahí deja al día los abonos pendientes.
+
+  Cada subida se guarda como una conciliación con su fecha, los abonos que encontró y los
+  que aprobó, y se lista en su propia pestaña de Cuentas por cobrar, con un permiso
+  propio: solo quien lo tenga concilia y aprueba desde ahí. Se leen extractos del Banco
+  de Venezuela, Banesco y Bancaribe en el archivo que entrega el banco, y cada grupo se
+  puede descargar en PDF con el membrete del negocio.
+
 ## [v1.19.1] - 2026-12-04
 
 ### Correcciones
