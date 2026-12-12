@@ -54,6 +54,20 @@ export const rejectPaymentSubmission = (id, body) =>
         body: JSON.stringify(body),
     });
 export const fetchReceivableClient = (id, filters) => request(`/${encodeURIComponent(id)}?${params(filters)}`);
+export const fetchConciliationRuns = (filters) => request(`/conciliation/runs?${params(filters)}`);
+export const fetchConciliationRun = (id) => request(`/conciliation/runs/${encodeURIComponent(id)}`);
+export const approveVerifiedPayments = (ids, run) =>
+    request('/conciliation/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, run }),
+    });
+export const uploadBankStatement = (file, run) =>
+    request(`/conciliation/statements?${params({ filename: file.name, run })}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+    });
 export const fetchReceivableInvoice = (clientId, invoiceId) =>
     request(`/${encodeURIComponent(clientId)}/invoices/${encodeURIComponent(invoiceId)}`);
 const post = (id, endpoint, body) =>

@@ -1,0 +1,76 @@
+import { reportHeader } from 'branding/report';
+import { bankOf, conciliationRows } from './conciliation-rows';
+import { dateLabel, money } from './format';
+
+export default function conciliationPdf(run, scope, { amounts }) {
+    const rows = conciliationRows(run).filter((row) =>
+        scope === 'unverified' ? row.result !== 'VERIFIED' : row.result === 'VERIFIED',
+    );
+    const abono = amounts ? 4 : 3;
+    const extracto = amounts ? 3 : 2;
+    const body = [
+        [
+            { text: 'ABONO REGISTRADO', colSpan: abono, alignment: 'center', bold: true },
+            {},
+            {},
+            ...(amounts ? [{}] : []),
+            { text: 'EN EL EXTRACTO', colSpan: extracto, alignment: 'center', bold: true },
+            ...(amounts ? [{}, {}] : [{}]),
+        ],
+        [
+            'FECHA',
+            'CLIENTE',
+            'REFERENCIA',
+            ...(amounts ? ['IMPORTE'] : []),
+            'FECHA',
+            'REFERENCIA',
+            ...(amounts ? ['IMPORTE'] : []),
+        ],
+        ...rows.map((row) => {
+            const bank = bankOf(row);
+            return [
+                dateLabel(row.date),
+                row.client.name,
+                row.reference || '—',
+                ...(amounts ? [money(row.amount, row.currency)] : []),
+                bank ? dateLabel(bank.date) : '—',
+                bank?.reference || '—',
+                ...(amounts ? [bank ? money(bank.amount, bank.currency) : '—'] : []),
+            ];
+        }),
+    ];
+
+    return {
+        content: [
+            ...reportHeader(),
+            { text: 'Conciliación bancaria', style: 'title' },
+            {
+                text: [
+                    { text: scope === 'unverified' ? 'Sin respaldo' : 'Confirmados', bold: true },
+                    {
+                        text: ` · ${rows.length} ${rows.length === 1 ? 'abono' : 'abonos'} · ${dateLabel(run.run.date)}`,
+                    },
+                ],
+                style: 'meta',
+            },
+            {
+                style: 'table',
+                table: {
+                    headerRows: 2,
+                    widths: [58, '*', 'auto', ...(amounts ? ['auto'] : []), 58, 'auto', ...(amounts ? ['auto'] : [])],
+                    body,
+                },
+                layout: 'lightHorizontalLines',
+            },
+        ],
+        styles: {
+            header: { alignment: 'center', fontSize: 9 },
+            title: { alignment: 'center', fontSize: 14, bold: true, margin: [0, 8, 0, 4] },
+            meta: { alignment: 'center', fontSize: 9.5, color: '#444444', margin: [0, 0, 0, 12] },
+            table: { fontSize: 8 },
+        },
+        pageMargins: 30,
+        pageSize: 'LETTER',
+        pageOrientation: 'landscape',
+    };
+}

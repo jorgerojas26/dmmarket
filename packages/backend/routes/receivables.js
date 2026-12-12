@@ -7,8 +7,10 @@ const {
   requireReceivables,
   requireReceivablesOperation,
   requireReceivablesReview,
+  requireReceivablesReconcile,
 } = require("../controllers/receivables-policy");
 const { createPaymentApprovals } = require("../payment-approvals");
+const { createConciliation } = require("../conciliation");
 const { assertWritableReceivables } = require("../receivables-storage");
 const { appendEvent } = require("../auth/identity");
 const { invoiceDetail } = require("../controllers/sales");
@@ -31,6 +33,20 @@ function clientId(value) {
   if (typeof value !== "string" || !/^[\p{L}\p{N}._-]{1,15}$/u.test(value))
     throw Object.assign(new Error("Cliente no válido."), { status: 400 });
   return value;
+}
+
+function batch(value) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 200)
+    throw Object.assign(new Error("Selecciona entre 1 y 200 abonos verificados."), { status: 400 });
+  const ids = [...new Set(value)];
+  if (ids.some((id) => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)))
+    throw Object.assign(new Error("La selección de abonos no es válida."), { status: 400 });
+  return ids;
+}
+
+function statementName(value) {
+  const text = typeof value === "string" ? value.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim() : "";
+  return (text || "extracto").slice(0, 180);
 }
 
 function createReceivablesRoutes({ sessions, security }) {
@@ -138,6 +154,17 @@ function createReceivablesRoutes({ sessions, security }) {
     ),
   );
   router.get(
+    "/receivables/conciliation/runs",
+    handle(
+      (_service, _req, query, transaction) => createConciliation({ db: transaction }).runs(query),
+      ["page", "limit"],
+    ),
+  );
+  router.get(
+    "/receivables/conciliation/runs/:id",
+    handle((_service, req, _query, transaction) => createConciliation({ db: transaction }).run(req.params.id), []),
+  );
+  router.get(
     "/receivables/payments",
     handle(
       (_service, _req, query, transaction, access, user) => reviews(transaction, access, user.id).list(query),
@@ -175,6 +202,96 @@ function createReceivablesRoutes({ sessions, security }) {
     }, []),
   );
   router.use("/receivables", security.csrfProtection);
+  router.post("/receivables/conciliation/approve", async (req, res, next) => {
+    try {
+      if (!req.is("application/json")) throw Object.assign(new Error("Envía JSON."), { status: 415 });
+      res.json(
+        await requestSession(sessions, req, { recent: RECENT_AUTH_MONEY_MS }, async ({ transaction, access, user }) => {
+          requireReceivablesReconcile(access);
+          requireReceivablesReview(access);
+          await assertWritableReceivables(transaction);
+          if (
+            !req.body ||
+            Array.isArray(req.body) ||
+            Object.keys(req.body).some((key) => !["ids", "run"].includes(key))
+          )
+            throw Object.assign(new Error("La aprobación masiva no es válida."), { status: 400 });
+          const ids = batch(req.body.ids);
+          const conciliation = createConciliation({ db: transaction });
+          const run = req.body.run === undefined || req.body.run === null ? null : Number(req.body.run);
+          if (run === null || !Number.isSafeInteger(run) || run < 1)
+            throw Object.assign(new Error("Indica la conciliación que respalda los abonos."), { status: 400 });
+          const outcomes = await conciliation.outcomes(run);
+          const approvals = reviews(transaction, access, user.id);
+          const approved = [];
+          const skipped = [];
+          const failed = [];
+          for (const id of ids) {
+            const outcome = outcomes.get(id);
+            if (!outcome) {
+              skipped.push({ id, message: "El abono ya no está pendiente." });
+              continue;
+            }
+            if (outcome.approval !== "PENDING") {
+              skipped.push({ id, message: "El abono ya estaba decidido." });
+              continue;
+            }
+            if (outcome.result !== "VERIFIED") {
+              failed.push({ id, client: outcome.client.name, message: "El banco no respalda este abono." });
+              continue;
+            }
+            try {
+              const detail = await approvals.detail(id);
+              if (!detail.proposal?.snapshot)
+                throw new Error(detail.proposalError || "No se pudo calcular la aplicación del abono.");
+              const { result } = await approvals.approve(id, { snapshot: detail.proposal.snapshot });
+              const item = {
+                id,
+                currency: outcome.currency,
+                applied: result?.applied || null,
+                excess: result?.excess || null,
+              };
+              approved.push(item);
+              if (run !== null) await conciliation.recordApproval(run, item);
+              await appendEvent(transaction, {
+                actorId: user.id,
+                action: "receivables.approved",
+                reason: id,
+                occurredMs: Date.now(),
+              });
+            } catch (error) {
+              failed.push({ id, client: outcome.client.name, message: error.message || "No se pudo aprobar." });
+            }
+          }
+          return { approved, skipped, failed };
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
+  router.post(
+    "/receivables/conciliation/statements",
+    express.raw({ type: "application/octet-stream", limit: "2mb" }),
+    async (req, res, next) => {
+      try {
+        res.json(
+          await requestSession(sessions, req, {}, async ({ transaction, access, user }) => {
+            requireReceivablesReconcile(access);
+            if (!req.is("application/octet-stream") || !Buffer.isBuffer(req.body) || req.body.length === 0)
+              throw Object.assign(new Error("Envía el archivo del extracto."), { status: 415 });
+            return createConciliation({ db: transaction, actorId: user.id }).importStatement(
+              req.body,
+              statementName(req.query.filename),
+              req.query.run,
+            );
+          }),
+        );
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
   router.post(
     "/receivables/catalogs/:type/reorder",
     catalog((service, req) => service.reorderCatalog(req.params.type, req.body?.ids), true),
@@ -202,7 +319,10 @@ function createReceivablesRoutes({ sessions, security }) {
             async ({ transaction, access, user }) => {
               requireReceivablesReview(access);
               await assertWritableReceivables(transaction);
-              const body = endpoint === "approve" ? { snapshot: req.body?.snapshot } : { reason: req.body?.reason };
+              const body =
+                endpoint === "approve"
+                  ? { snapshot: req.body?.snapshot, run: req.body?.run }
+                  : { reason: req.body?.reason };
               if (
                 !req.body ||
                 Array.isArray(req.body) ||
@@ -210,7 +330,25 @@ function createReceivablesRoutes({ sessions, security }) {
                 Object.keys(req.query).length
               )
                 throw Object.assign(new Error("Decisión del abono no válida."), { status: 400 });
-              const result = await reviews(transaction, access, user.id)[endpoint](req.params.id, body);
+              const run = endpoint === "approve" && req.body.run ? Number(req.body.run) : null;
+              if (run !== null && (!Number.isSafeInteger(run) || run < 1))
+                throw Object.assign(new Error("La conciliación indicada no es válida."), { status: 400 });
+              if (run !== null) requireReceivablesReconcile(access);
+              const result = await reviews(transaction, access, user.id)[endpoint](
+                req.params.id,
+                endpoint === "approve" ? { snapshot: body.snapshot } : { reason: body.reason },
+              );
+              if (run !== null) {
+                const submission = await transaction("dmmarket_payment_submissions")
+                  .where("OperacionId", req.params.id)
+                  .first("MonedaPago");
+                await createConciliation({ db: transaction }).recordApproval(run, {
+                  id: req.params.id,
+                  currency: submission?.MonedaPago || null,
+                  applied: result?.applied || null,
+                  excess: result?.excess || null,
+                });
+              }
               await appendEvent(transaction, {
                 actorId: user.id,
                 action: audit,
