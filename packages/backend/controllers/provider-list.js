@@ -2,7 +2,7 @@ const { salesBase, financialFields } = require("./sales");
 const { purchaseBase, metrics } = require("./purchases");
 const { reportId } = require("../utils/report-identity");
 
-const identityKey = (value) => JSON.stringify(value == null ? null : String(value));
+const identityKey = (value) => JSON.stringify(value == null ? null : String(value).trim());
 
 function fail(status) {
   throw Object.assign(new Error("La consulta de proveedores no está permitida."), { status });

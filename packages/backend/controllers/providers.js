@@ -9,8 +9,9 @@ function fail(status) {
 }
 
 function identifier(value) {
-  if (typeof value !== "string" || !/^[\p{L}\p{N}._-]{1,32}$/u.test(value)) fail(400);
-  return value;
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  if (!/^[\p{L}\p{N}\s._*/+&,#()-]{1,32}$/u.test(trimmed)) fail(400);
+  return trimmed;
 }
 
 async function directory(transaction, query, optionsOnly) {
@@ -35,7 +36,7 @@ async function directory(transaction, query, optionsOnly) {
 
 async function provider(transaction, access, query, id) {
   const row = await transaction("proveedores")
-    .whereRaw("BINARY IdProveedor = ?", [id])
+    .whereRaw("BINARY TRIM(IdProveedor) = ?", [id])
     .select("IdProveedor", "Empresa")
     .first();
   if (row) return row;

@@ -1,5 +1,5 @@
 const { parameters } = require("./sales");
-const { reportId, filterIdentity } = require("../utils/report-identity");
+const { reportId, filterProvider } = require("../utils/report-identity");
 const { classify } = require("./dashboard");
 
 function fail(status) {
@@ -47,7 +47,7 @@ function purchaseBase(transaction, access, query, products) {
     });
   if (products) base.whereNotNull("sc.IdFactura");
   if (query.categoryId) base.whereRaw("BINARY p.Grupo = ?", [query.categoryId]);
-  if (query.proveedorId) filterIdentity(base, transaction.raw("BINARY mc.IdProveedor"), query.proveedorId);
+  if (query.proveedorId) filterProvider(base, "mc.IdProveedor", query.proveedorId);
   if (query.search)
     base.where(function () {
       if (products)

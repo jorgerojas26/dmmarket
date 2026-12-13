@@ -1,7 +1,7 @@
 const { productWeightColumn } = require("../product-weight");
 const { exactKey, groupRows, sumValues, roundAmount, descendingAmount } = require("../utils/report-aggregation");
 const { canExportSales } = require("./sales-export");
-const { filterIdentity } = require("../utils/report-identity");
+const { filterIdentity, filterProvider } = require("../utils/report-identity");
 
 function fail(status) {
   const error = new Error("La consulta de ventas no está permitida.");
@@ -110,7 +110,8 @@ function salesBase(transaction, access, query, { clients = true, sellers = true,
     productId: "sf.IdProducto",
   }))
     if (query[parameter]) {
-      if (["clientId", "employeeId", "productId", "proveedorId"].includes(parameter))
+      if (parameter === "proveedorId") filterProvider(base, column, query[parameter]);
+      else if (["clientId", "employeeId", "productId"].includes(parameter))
         filterIdentity(base, transaction.raw("BINARY ??", [column]), query[parameter]);
       else base.whereRaw("BINARY ?? = ?", [column, query[parameter]]);
     }
