@@ -96,7 +96,9 @@ function createSalesRoutes({ sessions }) {
   router.get("/dashboard/sales", handle(dashboard, { compare: true, keys: chartKeys }));
   router.get(
     "/dashboard/compare",
-    handle(compare, { keys: ["from", "to", "showNoe", "dimension", "explainBy", "id"] }),
+    handle(compare, {
+      keys: ["from", "to", "showNoe", "dimension", "explainBy", "id", "previousFrom", "previousTo"],
+    }),
   );
   router.get(
     "/dashboard/compare/options",

@@ -45,11 +45,24 @@ export const fetchDashboardPareto = async ({
     return response.json();
 };
 
-export const fetchDashboardCompare = async ({ from, to, showNoe, dimension, explainBy, ids }) => {
+export const fetchDashboardCompare = async ({
+    from,
+    to,
+    showNoe,
+    dimension,
+    explainBy,
+    ids,
+    previousFrom,
+    previousTo,
+}) => {
     const params = new URLSearchParams({ from, to, showNoe, dimension, explainBy });
     ids.forEach((id) => {
         params.append('id', id);
     });
+    if (previousFrom && previousTo) {
+        params.set('previousFrom', previousFrom);
+        params.set('previousTo', previousTo);
+    }
     const response = await fetch(`${BASE_URL}/compare?${params.toString()}`);
     if (!response.ok) throw new Error(`Compare API error: ${response.status}`);
     return response.json();

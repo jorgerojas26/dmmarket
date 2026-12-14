@@ -28,6 +28,8 @@ function parameters(query, { range = true, compare = false, keys = null } = {}) 
     "dimension",
     "explainBy",
     "id",
+    "previousFrom",
+    "previousTo",
   ];
   if (
     keys &&

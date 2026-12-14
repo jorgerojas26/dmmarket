@@ -2,25 +2,29 @@ import Modal from 'components/Modal';
 import { useDashboardCompare } from 'hooks/useDashboard';
 import { useEffect, useMemo, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
-import CompareDrivers from './CompareDrivers';
-import CompareKpis from './CompareKpis';
+import CompareClients from './CompareClients';
+import CompareFactors from './CompareFactors';
+import CompareSummary from './CompareSummary';
 import CompareTable from './CompareTable';
+import CompareTopEntities from './CompareTopEntities';
 import CompareTrend from './CompareTrend';
-import { DIMENSION_LABELS, explainOptions, METRIC_DEFS, metricOptions } from './compare';
+import { DIMENSION_LABELS, EXPLAIN_LABELS, explainOptions, METRIC_DEFS, metricOptions } from './compare';
 import './compare.css';
 
 const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const dimension = comparison?.dimension;
     const items = comparison?.items || [];
     const ids = useMemo(() => items.map((item) => item.id), [items]);
-    const [explainBy, setExplainBy] = useState(() => DIMENSION_LABELS[dimension]?.defaultExplainBy || 'cliente');
+    const [explainBy, setExplainBy] = useState(() => DIMENSION_LABELS[dimension]?.defaultExplainBy || 'producto');
     const [metric, setMetric] = useState('sales');
     const [compareId, setCompareId] = useState(null);
+    const [detailOpen, setDetailOpen] = useState(false);
 
     useEffect(() => {
-        setExplainBy(DIMENSION_LABELS[dimension]?.defaultExplainBy || 'cliente');
+        setExplainBy(DIMENSION_LABELS[dimension]?.defaultExplainBy || 'producto');
         setMetric('sales');
         setCompareId(null);
+        setDetailOpen(false);
     }, [dimension]);
 
     const { data, error, isLoading, mutate } = useDashboardCompare({
@@ -39,8 +43,10 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const metrics = metricOptions(financial);
     const selectedMetric = metrics.some((option) => option.key === metric) ? metric : 'sales';
     const metricLabel = METRIC_DEFS[selectedMetric]?.label || 'Ventas';
-    const breakdown = data && data.explainBy === explainBy ? data.breakdown : null;
-    const breakdownLoading = isLoading || (!!data && data.explainBy !== explainBy);
+    const options = explainOptions(dimension);
+    const activeExplainBy = options.includes(explainBy) ? explainBy : options[0];
+    const breakdown = data && data.explainBy === activeExplainBy ? data.breakdown : null;
+    const breakdownLoading = isLoading || (!!data && data.explainBy !== activeExplainBy);
     const title = entities.length
         ? entities.map((entity) => entity.name).join(' vs ')
         : items.map((item) => item.name).join(' vs ');
@@ -86,8 +92,43 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                                     </button>
                                 ))}
                             </fieldset>
+                            {entities.length > 2 && (
+                                <>
+                                    <span className="compare-toolbar-label">Comparar contra</span>
+                                    <fieldset className="compare-seg" aria-label="Entidad comparada contra la base">
+                                        {entities.slice(1).map((entity) => (
+                                            <button
+                                                type="button"
+                                                key={entity.id}
+                                                aria-pressed={targetEntity?.id === entity.id}
+                                                onClick={() => setCompareId(entity.id)}
+                                            >
+                                                {entity.name}
+                                            </button>
+                                        ))}
+                                    </fieldset>
+                                </>
+                            )}
                         </div>
-                        <CompareKpis entities={entities} financial={financial} />
+                        <CompareSummary entities={entities} financial={financial} dimension={dimension} />
+                        {dimension === 'ruta' && (
+                            <CompareFactors baseEntity={baseEntity} compareEntity={targetEntity} />
+                        )}
+                        <CompareTopEntities
+                            dimension={dimension}
+                            baseEntity={baseEntity}
+                            compareEntity={targetEntity}
+                            breakdown={breakdown}
+                            loading={breakdownLoading}
+                            metric={selectedMetric}
+                            metricLabel={metricLabel}
+                            explainBy={activeExplainBy}
+                            explainByOptions={options}
+                            onExplainByChange={setExplainBy}
+                        />
+                        {dimension === 'ruta' && (
+                            <CompareClients entities={entities} clients={data.clients || []} dateRange={dateRange} />
+                        )}
                         <CompareTrend
                             entities={entities}
                             series={data.series}
@@ -95,28 +136,38 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                             metricLabel={metricLabel}
                             dateRange={dateRange}
                         />
-                        <CompareDrivers
-                            entities={entities}
-                            breakdown={breakdown}
-                            loading={breakdownLoading}
-                            metric={selectedMetric}
-                            metricLabel={metricLabel}
-                            explainBy={explainBy}
-                            explainByOptions={explainOptions(dimension)}
-                            onExplainByChange={setExplainBy}
-                            compareId={targetEntity?.id}
-                            onCompareIdChange={setCompareId}
-                        />
-                        <CompareTable
-                            entities={entities}
-                            breakdown={breakdown}
-                            loading={breakdownLoading}
-                            metric={selectedMetric}
-                            metricLabel={metricLabel}
-                            explainBy={explainBy}
-                            baseId={baseEntity?.id}
-                            compareId={targetEntity?.id}
-                        />
+                        <section className="compare-section compare-detail">
+                            <button
+                                type="button"
+                                className="compare-collapse-btn"
+                                aria-expanded={detailOpen}
+                                onClick={() => setDetailOpen((open) => !open)}
+                            >
+                                <span className="compare-collapse-arrow" aria-hidden="true">
+                                    {detailOpen ? '▾' : '▸'}
+                                </span>
+                                <span className="compare-collapse-title">
+                                    Detalle por {EXPLAIN_LABELS[activeExplainBy].toLowerCase()}
+                                </span>
+                                <span className="compare-collapse-hint">
+                                    {detailOpen ? 'Ocultar tabla' : 'Ver tabla completa y ordenable'}
+                                </span>
+                            </button>
+                            {detailOpen && (
+                                <div className="compare-detail-body">
+                                    <CompareTable
+                                        entities={entities}
+                                        breakdown={breakdown}
+                                        loading={breakdownLoading}
+                                        metric={selectedMetric}
+                                        metricLabel={metricLabel}
+                                        explainBy={activeExplainBy}
+                                        baseId={baseEntity?.id}
+                                        compareId={targetEntity?.id}
+                                    />
+                                </div>
+                            )}
+                        </section>
                     </>
                 )}
             </Modal.Body>

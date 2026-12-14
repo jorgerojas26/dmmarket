@@ -5,7 +5,12 @@ const { salesBase, financialFields, lookupNames, fail } = require("./sales");
 const MAX_ENTITIES = 3;
 const MAX_BREAKDOWN_ROWS = 5000;
 const MAX_OPTIONS = 20;
-const EXPLAIN_DIMENSIONS = ["cliente", "producto", "categoria"];
+const EXPLAIN_DIMENSIONS = {
+  ruta: ["producto", "categoria"],
+  cliente: ["producto", "categoria"],
+  producto: ["cliente"],
+  categoria: ["cliente", "producto"],
+};
 
 const DIMENSIONS = {
   ruta: {
@@ -41,15 +46,35 @@ const DIMENSIONS = {
 
 const normalizeId = (value) => String(reportId(value));
 
+function parseDateRange(from, to) {
+  for (const value of [from, to])
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+      !Number.isFinite(Date.parse(value)) ||
+      new Date(value).toISOString().slice(0, 10) !== value
+    )
+      fail(400);
+  const span = Date.parse(to) - Date.parse(from);
+  if (span < 0 || span > 366 * 86400000) fail(400);
+}
+
+function parsePreviousRange(query) {
+  const { previousFrom, previousTo } = query;
+  if ((previousFrom === undefined) !== (previousTo === undefined)) fail(400);
+  if (previousFrom === undefined) return null;
+  parseDateRange(previousFrom, previousTo);
+  return { from: previousFrom, to: previousTo };
+}
+
 function parseCompareQuery(query) {
   const { dimension, explainBy } = query;
   if (!Object.hasOwn(DIMENSIONS, dimension)) fail(400);
-  if (!EXPLAIN_DIMENSIONS.includes(explainBy) || explainBy === dimension) fail(400);
+  if (!EXPLAIN_DIMENSIONS[dimension].includes(explainBy)) fail(400);
   const raw = query.id === undefined ? [] : Array.isArray(query.id) ? query.id : [query.id];
   if (!raw.length || raw.length > MAX_ENTITIES || raw.some((value) => !value)) fail(400);
   const ids = raw.map(normalizeId);
   if (new Set(ids).size !== ids.length) fail(400);
-  return { dimension, explainBy, ids };
+  return { dimension, explainBy, ids, previous: parsePreviousRange(query) };
 }
 
 function filterEntities(query, column, ids) {
@@ -65,40 +90,89 @@ const moneyExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM(sf.Precio
 const quantityExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM(sf.Cantidad), 0), 3)");
 const profitExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM((sf.Precio - sf.Costo) * sf.Cantidad), 0), 2)");
 const invoicesExpr = (transaction, invoice) => transaction.raw(`COUNT(DISTINCT BINARY mf.${invoice})`);
+const clientsExpr = (transaction) => transaction.raw("COUNT(DISTINCT BINARY mf.IdCliente)");
 
-function metricColumns(transaction, invoice, financial) {
+function metricColumns(transaction, invoice, financial, { clients = false } = {}) {
   return {
     sales: moneyExpr(transaction),
     quantity: quantityExpr(transaction),
     invoices: invoicesExpr(transaction, invoice),
     ...(financial ? { profit: profitExpr(transaction) } : {}),
+    ...(clients ? { clients: clientsExpr(transaction) } : {}),
   };
 }
 
-function valuesFromRow(row, financial) {
+function valuesFromRow(row, financial, includeClients = false) {
   const values = {
     sales: Number(row.sales) || 0,
     quantity: Number(row.quantity) || 0,
     invoices: Number(row.invoices) || 0,
   };
   if (financial) values.profit = Number(row.profit) || 0;
+  if (includeClients) values.clients = Number(row.clients) || 0;
   return values;
 }
 
+async function clientPortfolio(transaction, access, query, ids, previousRange) {
+  const entity = DIMENSIONS.ruta;
+  const columns = () => ({
+    id: "mf.IdCliente",
+    entityId: entity.column,
+    sales: moneyExpr(transaction),
+    invoices: invoicesExpr(transaction, query.showNoe === "true" ? "IdNoe" : "IdFactura"),
+  });
+  const loadRows = async (periodQuery) => {
+    const { base } = salesBase(transaction, access, periodQuery);
+    const rows = await filterEntities(base, entity.column, ids)
+      .select(columns())
+      .groupByRaw("BINARY ??, BINARY ??", ["mf.IdCliente", entity.column])
+      .limit(MAX_BREAKDOWN_ROWS + 1);
+    if (rows.length > MAX_BREAKDOWN_ROWS) fail(413);
+    return rows;
+  };
+  const current = await loadRows(query);
+  const previousRows = previousRange
+    ? await loadRows({ ...query, from: previousRange.from, to: previousRange.to })
+    : [];
+  const names = await lookupNames(transaction, "clientes", "IdCliente", "Empresa", [
+    ...new Set([...current, ...previousRows].map((row) => normalizeId(row.id))),
+  ]);
+  const byId = new Map();
+  const addRows = (rows, period) => {
+    for (const row of rows) {
+      const id = normalizeId(row.id);
+      const item = byId.get(id) || {
+        id,
+        name: DIMENSIONS.cliente.label(id, names.get(exactKey(id))),
+        current: {},
+        previous: {},
+      };
+      item[period][normalizeId(row.entityId)] = {
+        sales: Number(row.sales) || 0,
+        invoices: Number(row.invoices) || 0,
+      };
+      byId.set(id, item);
+    }
+  };
+  addRows(current, "current");
+  addRows(previousRows, "previous");
+  return [...byId.values()];
+}
+
 async function compare(transaction, access, query) {
-  const { dimension, explainBy, ids } = parseCompareQuery(query);
+  const { dimension, explainBy, ids, previous } = parseCompareQuery(query);
   const financial = financialFields(access, query);
   const { base, invoice } = salesBase(transaction, access, query);
   const entity = DIMENSIONS[dimension];
   const explain = DIMENSIONS[explainBy];
 
   const entityRows = await filterEntities(base.clone(), entity.column, ids)
-    .select({ id: entity.column, ...metricColumns(transaction, invoice, financial) })
+    .select({ id: entity.column, ...metricColumns(transaction, invoice, financial, { clients: true }) })
     .groupByRaw("BINARY ??", [entity.column]);
   const entityNames = await lookupNames(transaction, entity.table, entity.idColumn, entity.nameColumn, ids);
   const entityById = new Map(entityRows.map((row) => [normalizeId(row.id), row]));
   const entities = ids.map((id) => {
-    const values = valuesFromRow(entityById.get(id) || {}, financial);
+    const values = valuesFromRow(entityById.get(id) || {}, financial, true);
     return {
       id,
       name: entity.label(id, entityNames.get(exactKey(id))),
@@ -107,6 +181,7 @@ async function compare(transaction, access, query) {
         ...(financial ? { profit: values.profit } : {}),
         quantity: values.quantity,
         invoices: values.invoices,
+        clients: values.clients,
         avgTicket: values.invoices > 0 ? roundAmount(values.sales / values.invoices, 2) : 0,
         ...(financial
           ? { avgMarginPercent: values.sales > 0 ? roundAmount((values.profit / values.sales) * 100, 2) : 0 }
@@ -132,7 +207,11 @@ async function compare(transaction, access, query) {
   }
 
   const breakdownRows = await filterEntities(base.clone(), entity.column, ids)
-    .select({ id: explain.column, entityId: entity.column, ...metricColumns(transaction, invoice, financial) })
+    .select({
+      id: explain.column,
+      entityId: entity.column,
+      ...metricColumns(transaction, invoice, financial, { clients: true }),
+    })
     .groupByRaw("BINARY ??, BINARY ??", [explain.column, entity.column])
     .limit(MAX_BREAKDOWN_ROWS + 1);
   if (breakdownRows.length > MAX_BREAKDOWN_ROWS) fail(413);
@@ -146,9 +225,11 @@ async function compare(transaction, access, query) {
       name: explain.label(id, explainNames.get(exactKey(id))),
       values: {},
     };
-    item.values[normalizeId(row.entityId)] = valuesFromRow(row, financial);
+    item.values[normalizeId(row.entityId)] = valuesFromRow(row, financial, true);
     breakdownById.set(id, item);
   }
+
+  const clients = dimension === "ruta" ? await clientPortfolio(transaction, access, query, ids, previous) : null;
 
   return {
     dimension,
@@ -156,6 +237,7 @@ async function compare(transaction, access, query) {
     entities,
     series: [...days.values()],
     breakdown: [...breakdownById.values()],
+    ...(clients ? { clients } : {}),
   };
 }
 

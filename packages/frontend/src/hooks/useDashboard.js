@@ -141,7 +141,19 @@ export function useDashboardCompare({ dateRange, showNoe, dimension, explainBy, 
             : null;
     return useSWR(
         key,
-        () => fetchDashboardCompare({ from: dateRange.from, to: dateRange.to, showNoe, dimension, explainBy, ids }),
+        () => {
+            const previous = buildCompareRange(dateRange);
+            return fetchDashboardCompare({
+                from: dateRange.from,
+                to: dateRange.to,
+                showNoe,
+                dimension,
+                explainBy,
+                ids,
+                previousFrom: previous.compareFrom,
+                previousTo: previous.compareTo,
+            });
+        },
         { keepPreviousData: true },
     );
 }

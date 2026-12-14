@@ -6,10 +6,10 @@ export const entityId = (value) => (value == null ? '__none__' : String(value) =
 export const ENTITY_COLORS = ['#3b82f6', '#f97316', '#a855f7'];
 
 export const DIMENSION_LABELS = {
-    ruta: { plural: 'rutas', defaultExplainBy: 'cliente' },
-    cliente: { plural: 'clientes', defaultExplainBy: 'producto' },
-    producto: { plural: 'productos', defaultExplainBy: 'cliente' },
-    categoria: { plural: 'categorías', defaultExplainBy: 'cliente' },
+    ruta: { plural: 'rutas', singular: 'ruta', defaultExplainBy: 'producto' },
+    cliente: { plural: 'clientes', singular: 'cliente', defaultExplainBy: 'producto' },
+    producto: { plural: 'productos', singular: 'producto', defaultExplainBy: 'cliente' },
+    categoria: { plural: 'categorías', singular: 'categoría', defaultExplainBy: 'cliente' },
 };
 
 export const EXPLAIN_LABELS = {
@@ -18,7 +18,20 @@ export const EXPLAIN_LABELS = {
     categoria: 'Categoría',
 };
 
-export const explainOptions = (dimension) => ['cliente', 'producto', 'categoria'].filter((key) => key !== dimension);
+export const EXPLAIN_PLURALS = {
+    cliente: 'clientes',
+    producto: 'productos',
+    categoria: 'categorías',
+};
+
+const EXPLAIN_OPTIONS = {
+    ruta: ['producto', 'categoria'],
+    cliente: ['producto', 'categoria'],
+    producto: ['cliente'],
+    categoria: ['cliente', 'producto'],
+};
+
+export const explainOptions = (dimension) => EXPLAIN_OPTIONS[dimension] || ['cliente', 'producto', 'categoria'];
 
 export const METRIC_DEFS = {
     sales: { label: 'Ventas', type: 'currency' },
@@ -32,15 +45,6 @@ export const metricOptions = (financial) =>
         .filter(([, def]) => financial || !def.financial)
         .map(([key, def]) => ({ key, label: def.label }));
 
-export const KPI_DEFS = [
-    { key: 'sales', label: 'Ventas', kind: 'currency' },
-    { key: 'profit', label: 'Utilidad', kind: 'currency', financial: true },
-    { key: 'avgMarginPercent', label: 'Margen', kind: 'points', financial: true },
-    { key: 'avgTicket', label: 'Ticket promedio', kind: 'currency' },
-    { key: 'invoices', label: 'Facturas', kind: 'count' },
-    { key: 'quantity', label: 'Unidades', kind: 'number' },
-];
-
 export const compareTheme = {
     axis: {
         ticks: { text: { fill: '#adb5bd', fontSize: 11 }, line: { stroke: '#2f3338' } },
@@ -53,7 +57,9 @@ export const compareTheme = {
 export const formatKpiValue = (kind, value) => {
     const number = Number(value ?? 0);
     if (kind === 'currency') return formatCurrency(number);
-    if (kind === 'points') return formatPercent(number);
+    if (kind === 'percent' || kind === 'points') return formatPercent(number);
+    if (kind === 'decimal')
+        return number.toLocaleString('es-VE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     if (kind === 'count') return formatNumber(Math.round(number));
     return formatNumber(number);
 };
@@ -107,6 +113,26 @@ export const formatSignedPercent = (pct) => {
 };
 
 export const deltaDirection = (delta) => (delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat');
+
+export const previousRange = ({ from, to }) => {
+    const fromDate = DateTime.fromISO(from);
+    const toDate = DateTime.fromISO(to);
+    if (!fromDate.isValid || !toDate.isValid) return null;
+    const days = toDate.diff(fromDate, 'days').days;
+    const previousTo = fromDate.minus({ days: 1 });
+    return {
+        from: previousTo.minus({ days }).toISODate(),
+        to: previousTo.toISODate(),
+    };
+};
+
+export const formatShortRange = (from, to) => {
+    const start = DateTime.fromISO(from);
+    const end = DateTime.fromISO(to);
+    if (!start.isValid || !end.isValid) return `${from} — ${to}`;
+    if (start.hasSame(end, 'month')) return `${start.day}–${end.day} ${end.toFormat('LLL', { locale: 'es' })}`;
+    return `${start.toFormat('d LLL', { locale: 'es' })} – ${end.toFormat('d LLL', { locale: 'es' })}`;
+};
 
 export const buildTrendBuckets = ({ series, entities, metric, from, to }) => {
     const start = DateTime.fromISO(from);
