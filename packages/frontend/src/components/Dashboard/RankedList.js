@@ -19,12 +19,16 @@ const RankedList = ({
     secondary,
     idKey = 'id',
     emptyMessage = 'Sin datos',
+    onCompare,
+    selectedIds = [],
+    compareDisabled = false,
 }) => {
     if (!data.length) {
         return <div className="ranked-empty">{emptyMessage}</div>;
     }
 
     const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    const selected = new Set(selectedIds.map(String));
     const maxVal = Math.max(...data.filter((row) => known(row[valueKey])).map((row) => Number(row[valueKey])), 1);
 
     return (
@@ -34,6 +38,7 @@ const RankedList = ({
                 const pct = val === null ? 0 : Math.max(0, (val / maxVal) * 100);
                 const secondaryText = secondary ? secondary.render(item) : null;
                 const color = barColors[i % barColors.length];
+                const isSelected = selected.has(String(item[idKey]));
 
                 return (
                     <div key={item[idKey] ?? item[nameKey]} className="ranked-row">
@@ -42,6 +47,23 @@ const RankedList = ({
                                 {i + 1}
                             </span>
                             <span className="ranked-name">{item[nameKey]}</span>
+                            {onCompare && (
+                                <button
+                                    type="button"
+                                    className={`ranked-compare-btn${isSelected ? ' selected' : ''}`}
+                                    aria-label={
+                                        isSelected
+                                            ? `Quitar ${item[nameKey]} de la comparación`
+                                            : `Comparar ${item[nameKey]}`
+                                    }
+                                    aria-pressed={isSelected}
+                                    disabled={!isSelected && compareDisabled}
+                                    title={!isSelected && compareDisabled ? 'Máximo 3 entidades' : undefined}
+                                    onClick={() => onCompare(item)}
+                                >
+                                    {isSelected ? '✓ Comparando' : '+ Comparar'}
+                                </button>
+                            )}
                         </div>
                         {secondaryText && <div className="ranked-meta">{secondaryText}</div>}
                         <div className="ranked-bar-wrap">

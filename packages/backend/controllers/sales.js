@@ -25,6 +25,9 @@ function parameters(query, { range = true, compare = false, keys = null } = {}) 
     "ruta",
     "proveedorId",
     "productId",
+    "dimension",
+    "explainBy",
+    "id",
   ];
   if (
     keys &&
@@ -32,9 +35,13 @@ function parameters(query, { range = true, compare = false, keys = null } = {}) 
   )
     fail(400);
   if (compare) allowed.push("compareFrom", "compareTo");
+  const validValue = (key, value) =>
+    key === "id"
+      ? (Array.isArray(value) ? value : [value]).every((item) => typeof item === "string" && item.length <= 128)
+      : typeof value === "string" && value.length <= 128;
   if (
     Object.keys(query).some((key) => !allowed.includes(key)) ||
-    Object.values(query).some((value) => typeof value !== "string" || value.length > 128)
+    Object.entries(query).some(([key, value]) => !validValue(key, value))
   )
     fail(400);
   if (query.showNoe !== undefined && !["false", "true"].includes(query.showNoe)) fail(400);
@@ -609,5 +616,6 @@ module.exports = {
   groupSales,
   dashboard,
   kpis,
+  lookupNames,
   fail,
 };

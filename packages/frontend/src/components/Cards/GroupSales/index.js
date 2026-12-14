@@ -3,7 +3,7 @@ import ChartTooltip from 'components/ChartTooltip';
 import DonutOverview from 'components/DonutOverview';
 import { formatCurrency } from 'utils/format';
 
-const GroupSales = ({ chartData = [], compact = false, title, help }) => {
+const GroupSales = ({ chartData = [], compact = false, title, help, onCompare }) => {
     if (compact) {
         return (
             <DonutOverview
@@ -14,6 +14,7 @@ const GroupSales = ({ chartData = [], compact = false, title, help }) => {
                 detailsId="sales-categories-title"
                 detailsTitle="Ventas por categoría"
                 detailsSubtitle="Participación sobre la venta bruta del periodo."
+                onCompare={onCompare}
                 tooltip={({ datum }) => (
                     <ChartTooltip title={datum.label} color={datum.color}>
                         <span>Bruto</span>

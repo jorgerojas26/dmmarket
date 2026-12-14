@@ -36,7 +36,8 @@ function requestedResource(req) {
   if (path === "/exports/inventory") return "inventory.stock";
   if (path === "/exports/providers") return "providers.directory";
   if (/^\/exports\/receivables/.test(path) || /^\/receivables(?:\/|$)/.test(path)) return "clients.receivables";
-  if (path === "/dashboard/sales") return "sales.dashboard";
+  if (path === "/dashboard/sales" || path === "/dashboard/compare" || path === "/dashboard/compare/options")
+    return "sales.dashboard";
   if (path === "/dashboard/pareto") return query.modo === "compras-sin-vender" ? "sales.unsold" : "sales.pareto";
   if (/^\/sales\//.test(path) || /^\/invoices\/(sales|group)/.test(path) || /^\/groups\/sales\//.test(path))
     return "sales.breakdown";

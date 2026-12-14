@@ -1,0 +1,239 @@
+const { exactKey, roundAmount } = require("../utils/report-aggregation");
+const { reportId } = require("../utils/report-identity");
+const { salesBase, financialFields, lookupNames, fail } = require("./sales");
+
+const MAX_ENTITIES = 3;
+const MAX_BREAKDOWN_ROWS = 5000;
+const MAX_OPTIONS = 20;
+const EXPLAIN_DIMENSIONS = ["cliente", "producto", "categoria"];
+
+const DIMENSIONS = {
+  ruta: {
+    column: "c.Ruta",
+    table: "rutas",
+    idColumn: "Id_Ruta",
+    nameColumn: "Nombre",
+    label: (id, name) =>
+      name?.trim() ? name.trim() : id === "__none__" || id === "__empty__" ? "Ruta no registrada" : id,
+  },
+  cliente: {
+    column: "mf.IdCliente",
+    table: "clientes",
+    idColumn: "IdCliente",
+    nameColumn: "Empresa",
+    label: (_id, name) => (name?.trim() ? name.trim() : "Cliente no registrado"),
+  },
+  producto: {
+    column: "sf.IdProducto",
+    table: "productos",
+    idColumn: "IdProducto",
+    nameColumn: "Descripcion",
+    label: (id, name) => (name?.trim() ? name.trim() : `Producto no registrado (${id === "__none__" ? "sin ID" : id})`),
+  },
+  categoria: {
+    column: "p.Grupo",
+    table: "grupos",
+    idColumn: "IdGrupo",
+    nameColumn: "Descripcion",
+    label: (id, name) => (name?.trim() ? name.trim() : `Grupo no registrado (${id === "__none__" ? "sin ID" : id})`),
+  },
+};
+
+const normalizeId = (value) => String(reportId(value));
+
+function parseCompareQuery(query) {
+  const { dimension, explainBy } = query;
+  if (!Object.hasOwn(DIMENSIONS, dimension)) fail(400);
+  if (!EXPLAIN_DIMENSIONS.includes(explainBy) || explainBy === dimension) fail(400);
+  const raw = query.id === undefined ? [] : Array.isArray(query.id) ? query.id : [query.id];
+  if (!raw.length || raw.length > MAX_ENTITIES || raw.some((value) => !value)) fail(400);
+  const ids = raw.map(normalizeId);
+  if (new Set(ids).size !== ids.length) fail(400);
+  return { dimension, explainBy, ids };
+}
+
+function filterEntities(query, column, ids) {
+  return query.where(function () {
+    for (const id of ids) {
+      if (id === "__none__") this.orWhereNull(column);
+      else this.orWhereRaw("BINARY ?? = ?", [column, id === "__empty__" ? "" : id]);
+    }
+  });
+}
+
+const moneyExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM(sf.Precio * sf.Cantidad), 0), 2)");
+const quantityExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM(sf.Cantidad), 0), 3)");
+const profitExpr = (transaction) => transaction.raw("ROUND(COALESCE(SUM((sf.Precio - sf.Costo) * sf.Cantidad), 0), 2)");
+const invoicesExpr = (transaction, invoice) => transaction.raw(`COUNT(DISTINCT BINARY mf.${invoice})`);
+
+function metricColumns(transaction, invoice, financial) {
+  return {
+    sales: moneyExpr(transaction),
+    quantity: quantityExpr(transaction),
+    invoices: invoicesExpr(transaction, invoice),
+    ...(financial ? { profit: profitExpr(transaction) } : {}),
+  };
+}
+
+function valuesFromRow(row, financial) {
+  const values = {
+    sales: Number(row.sales) || 0,
+    quantity: Number(row.quantity) || 0,
+    invoices: Number(row.invoices) || 0,
+  };
+  if (financial) values.profit = Number(row.profit) || 0;
+  return values;
+}
+
+async function compare(transaction, access, query) {
+  const { dimension, explainBy, ids } = parseCompareQuery(query);
+  const financial = financialFields(access, query);
+  const { base, invoice } = salesBase(transaction, access, query);
+  const entity = DIMENSIONS[dimension];
+  const explain = DIMENSIONS[explainBy];
+
+  const entityRows = await filterEntities(base.clone(), entity.column, ids)
+    .select({ id: entity.column, ...metricColumns(transaction, invoice, financial) })
+    .groupByRaw("BINARY ??", [entity.column]);
+  const entityNames = await lookupNames(transaction, entity.table, entity.idColumn, entity.nameColumn, ids);
+  const entityById = new Map(entityRows.map((row) => [normalizeId(row.id), row]));
+  const entities = ids.map((id) => {
+    const values = valuesFromRow(entityById.get(id) || {}, financial);
+    return {
+      id,
+      name: entity.label(id, entityNames.get(exactKey(id))),
+      kpis: {
+        sales: values.sales,
+        ...(financial ? { profit: values.profit } : {}),
+        quantity: values.quantity,
+        invoices: values.invoices,
+        avgTicket: values.invoices > 0 ? roundAmount(values.sales / values.invoices, 2) : 0,
+        ...(financial
+          ? { avgMarginPercent: values.sales > 0 ? roundAmount((values.profit / values.sales) * 100, 2) : 0 }
+          : {}),
+      },
+    };
+  });
+
+  const seriesRows = await filterEntities(base.clone(), entity.column, ids)
+    .select({
+      day: transaction.raw("DATE_FORMAT(mf.Fecha, '%Y-%m-%d')"),
+      entityId: entity.column,
+      ...metricColumns(transaction, invoice, financial),
+    })
+    .groupByRaw("DATE_FORMAT(mf.Fecha, '%Y-%m-%d'), BINARY ??", [entity.column])
+    .orderBy("day");
+  const days = new Map();
+  for (const row of seriesRows) {
+    const day = String(row.day);
+    const entry = days.get(day) || { date: day, values: {} };
+    entry.values[normalizeId(row.entityId)] = valuesFromRow(row, financial);
+    days.set(day, entry);
+  }
+
+  const breakdownRows = await filterEntities(base.clone(), entity.column, ids)
+    .select({ id: explain.column, entityId: entity.column, ...metricColumns(transaction, invoice, financial) })
+    .groupByRaw("BINARY ??, BINARY ??", [explain.column, entity.column])
+    .limit(MAX_BREAKDOWN_ROWS + 1);
+  if (breakdownRows.length > MAX_BREAKDOWN_ROWS) fail(413);
+  const explainIds = [...new Set(breakdownRows.map((row) => normalizeId(row.id)))];
+  const explainNames = await lookupNames(transaction, explain.table, explain.idColumn, explain.nameColumn, explainIds);
+  const breakdownById = new Map();
+  for (const row of breakdownRows) {
+    const id = normalizeId(row.id);
+    const item = breakdownById.get(id) || {
+      id,
+      name: explain.label(id, explainNames.get(exactKey(id))),
+      values: {},
+    };
+    item.values[normalizeId(row.entityId)] = valuesFromRow(row, financial);
+    breakdownById.set(id, item);
+  }
+
+  return {
+    dimension,
+    explainBy,
+    entities,
+    series: [...days.values()],
+    breakdown: [...breakdownById.values()],
+  };
+}
+
+function optionSource(transaction, base, dimension, pattern) {
+  const sales = transaction.raw("ROUND(COALESCE(SUM(sf.Precio * sf.Cantidad), 0), 2)");
+  if (dimension === "ruta") {
+    base.leftJoin("rutas as r", "r.Id_Ruta", "c.Ruta");
+    base
+      .whereNotNull("c.Ruta")
+      .whereRaw("TRIM(c.Ruta) <> ''")
+      .whereNotNull("r.Nombre")
+      .whereRaw("TRIM(r.Nombre) <> ''");
+    if (pattern) base.whereRaw("(LOWER(r.Nombre) LIKE ? OR LOWER(COALESCE(c.Ruta, '')) LIKE ?)", [pattern, pattern]);
+    return base
+      .select({ id: "c.Ruta", name: transaction.raw("TRIM(r.Nombre)"), sales })
+      .groupByRaw("BINARY c.Ruta")
+      .groupBy("r.Nombre");
+  }
+  if (dimension === "cliente") {
+    if (pattern)
+      base.whereRaw(
+        "(LOWER(COALESCE(c.Empresa, 'Cliente no registrado')) LIKE ? OR LOWER(COALESCE(mf.IdCliente, '')) LIKE ?)",
+        [pattern, pattern],
+      );
+    return base
+      .select({
+        id: "mf.IdCliente",
+        name: transaction.raw("TRIM(COALESCE(c.Empresa, 'Cliente no registrado'))"),
+        sales,
+      })
+      .groupByRaw("BINARY ??", ["mf.IdCliente"])
+      .groupBy("c.Empresa");
+  }
+  if (dimension === "producto") {
+    if (pattern)
+      base.whereRaw("(LOWER(COALESCE(p.Descripcion, '')) LIKE ? OR LOWER(COALESCE(sf.IdProducto, '')) LIKE ?)", [
+        pattern,
+        pattern,
+      ]);
+    return base
+      .select({
+        id: "sf.IdProducto",
+        name: transaction.raw("TRIM(COALESCE(p.Descripcion, CONCAT('Producto no registrado (', sf.IdProducto, ')')))"),
+        sales,
+      })
+      .groupByRaw("BINARY ??", ["sf.IdProducto"])
+      .groupBy("p.Descripcion");
+  }
+  base.leftJoin("grupos as g", "g.idGrupo", "p.Grupo");
+  if (pattern)
+    base.whereRaw("(LOWER(COALESCE(g.Descripcion, '')) LIKE ? OR LOWER(COALESCE(p.Grupo, '')) LIKE ?)", [
+      pattern,
+      pattern,
+    ]);
+  return base
+    .select({
+      id: "p.Grupo",
+      name: transaction.raw(
+        "COALESCE(NULLIF(g.Descripcion, ''), CONCAT('Grupo no registrado (', COALESCE(p.Grupo, 'sin ID'), ')'))",
+      ),
+      sales,
+    })
+    .groupByRaw("BINARY ??", ["p.Grupo"])
+    .groupBy("g.Descripcion");
+}
+
+async function compareOptions(transaction, access, query) {
+  const { dimension } = query;
+  if (!Object.hasOwn(DIMENSIONS, dimension)) fail(400);
+  const search = (query.search || "").trim().toLowerCase();
+  const { base } = salesBase(transaction, access, query);
+  const source = optionSource(transaction, base, dimension, search ? `%${search}%` : null);
+  const rows = await source.orderBy("sales", "desc").orderBy("name", "asc").limit(MAX_OPTIONS);
+  const entity = DIMENSIONS[dimension];
+  return rows.map((row) => {
+    const id = normalizeId(row.id);
+    return { id, name: entity.label(id, row.name) };
+  });
+}
+
+module.exports = { compare, compareOptions };

@@ -4,6 +4,9 @@ import GroupSales from 'components/Cards/GroupSales';
 import { useDashboardParetoRaw, useDashboardSalesRaw } from 'hooks/useDashboard';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { computeComparison, formatCurrency, formatNumber, formatPercent } from 'utils/format';
+import CompareModal from './Compare/CompareModal';
+import CompareTray from './Compare/CompareTray';
+import { entityId, MAX_COMPARE_ENTITIES } from './Compare/compare';
 import KpiCard from './KpiCard';
 import PanelHelpTitle from './PanelHelpTitle';
 import ParetoChart from './ParetoChart';
@@ -45,6 +48,8 @@ const PARETO_MODES = [
 const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
     const { has } = useAuth();
     const { data, error, isLoading } = useDashboardSalesRaw(dateRange, showNoe, ruta);
+    const [comparison, setComparison] = useState(null);
+    const [compareOpen, setCompareOpen] = useState(false);
     const [paretoMode, setParetoMode] = useState('ventas');
     const [paretoSort, setParetoSort] = useState(null); // { id, desc } | null = default del modo
     const [newSearch, setNewSearch] = useState('');
@@ -159,6 +164,54 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
         setNewSort({ id: 'firstPurchaseDate', desc: true });
     };
 
+    const toggleCompare = useCallback((dimension, entity) => {
+        const id = entityId(entity.id);
+        setComparison((current) => {
+            if (!current || current.dimension !== dimension) return { dimension, items: [{ id, name: entity.name }] };
+            if (current.items.some((item) => item.id === id)) {
+                const items = current.items.filter((item) => item.id !== id);
+                return items.length ? { dimension, items } : null;
+            }
+            if (current.items.length >= MAX_COMPARE_ENTITIES) return current;
+            return { dimension, items: [...current.items, { id, name: entity.name }] };
+        });
+    }, []);
+    const addCompare = useCallback((entity) => {
+        const id = entityId(entity.id);
+        setComparison((current) => {
+            if (
+                !current ||
+                current.items.length >= MAX_COMPARE_ENTITIES ||
+                current.items.some((item) => item.id === id)
+            )
+                return current;
+            return { ...current, items: [...current.items, { id, name: entity.name }] };
+        });
+    }, []);
+    const removeCompare = useCallback((id) => {
+        setComparison((current) => {
+            if (!current) return null;
+            const items = current.items.filter((item) => item.id !== id);
+            return items.length ? { ...current, items } : null;
+        });
+    }, []);
+    const clearCompare = useCallback(() => setComparison(null), []);
+    const openCompare = useCallback(() => setCompareOpen(true), []);
+    const closeCompare = useCallback(() => setCompareOpen(false), []);
+    const toggleRouteCompare = useCallback((entity) => toggleCompare('ruta', entity), [toggleCompare]);
+    const toggleProductCompare = useCallback(
+        (item) => toggleCompare('producto', { id: item.productId, name: item.product }),
+        [toggleCompare],
+    );
+    const toggleClientCompare = useCallback(
+        (item) => toggleCompare('cliente', { id: item.clientId, name: item.client }),
+        [toggleCompare],
+    );
+    const toggleCategoryCompare = useCallback(
+        (item) => toggleCompare('categoria', { id: item.groupId, name: item.label }),
+        [toggleCompare],
+    );
+
     const chartData = useMemo(
         () =>
             (data?.groupSalesChart || []).some((row) => row.rawProfit == null || Number(row.rawProfit) < 0) ||
@@ -168,6 +221,7 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                       id: item.categoria,
                       label: item.categoria,
                       value: item.rawProfit,
+                      groupId: item.groupId,
                       ...(Object.hasOwn(item, 'netProfit') ? { netProfit: item.netProfit } : {}),
                   })),
         [data?.groupSalesChart],
@@ -221,7 +275,9 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                                                     ? '1.5px solid var(--brand-accent)'
                                                     : '1px solid rgba(255,255,255,0.1)',
                                             background:
-                                                paretoMode === key ? 'rgba(var(--brand-accent-rgb), 0.1)' : 'transparent',
+                                                paretoMode === key
+                                                    ? 'rgba(var(--brand-accent-rgb), 0.1)'
+                                                    : 'transparent',
                                             color: paretoMode === key ? 'var(--brand-accent)' : '#9ca3af',
                                             fontSize: 12,
                                             fontWeight: paretoMode === key ? 600 : 400,
@@ -408,6 +464,7 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                             <GroupSales
                                 chartData={chartData}
                                 compact
+                                onCompare={toggleCategoryCompare}
                                 title="Categorías"
                                 help={{
                                     que: 'Reparte la venta bruta del periodo según la categoría de producto.',
@@ -446,7 +503,13 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
 
             {paretoPanel}
 
-            {financial && !ruta && <RouteSalesChart routes={data?.routeSalesChart} />}
+            {financial && !ruta && (
+                <RouteSalesChart
+                    routes={data?.routeSalesChart}
+                    compareIds={comparison?.dimension === 'ruta' ? comparison.items.map((item) => item.id) : []}
+                    onToggleCompare={toggleRouteCompare}
+                />
+            )}
 
             {financial && (
                 <div className="row g-3 mb-4">
@@ -465,12 +528,23 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                                 <RankedList
                                     data={data?.topProducts || []}
                                     nameKey="product"
+                                    idKey="productId"
                                     valueKey="netProfit"
                                     valueFormat={formatCurrency}
                                     secondary={{
                                         render: (item) =>
                                             `${formatNumber(item.quantity)} un \u00B7 ${formatPercent(item.averageProfitPercent)}`,
                                     }}
+                                    onCompare={toggleProductCompare}
+                                    selectedIds={
+                                        comparison?.dimension === 'producto'
+                                            ? comparison.items.map((item) => item.id)
+                                            : []
+                                    }
+                                    compareDisabled={
+                                        comparison?.dimension === 'producto' &&
+                                        comparison.items.length >= MAX_COMPARE_ENTITIES
+                                    }
                                 />
                             </div>
                         </div>
@@ -490,13 +564,43 @@ const SalesDashboard = ({ dateRange, showNoe, ruta = null }) => {
                                 <RankedList
                                     data={data?.topClients || []}
                                     nameKey="client"
+                                    idKey="clientId"
                                     valueKey="netProfit"
                                     valueFormat={formatCurrency}
+                                    onCompare={toggleClientCompare}
+                                    selectedIds={
+                                        comparison?.dimension === 'cliente'
+                                            ? comparison.items.map((item) => item.id)
+                                            : []
+                                    }
+                                    compareDisabled={
+                                        comparison?.dimension === 'cliente' &&
+                                        comparison.items.length >= MAX_COMPARE_ENTITIES
+                                    }
                                 />
                             </div>
                         </div>
                     </div>
                 </div>
+            )}
+            {comparison && <div className="compare-tray-spacer" aria-hidden="true" />}
+            <CompareTray
+                comparison={comparison}
+                onAdd={addCompare}
+                onRemove={removeCompare}
+                onClear={clearCompare}
+                onOpen={openCompare}
+                dateRange={dateRange}
+                showNoe={showNoe}
+            />
+            {comparison && comparison.items.length >= 2 && (
+                <CompareModal
+                    show={compareOpen}
+                    onClose={closeCompare}
+                    comparison={comparison}
+                    dateRange={dateRange}
+                    showNoe={showNoe}
+                />
             )}
         </div>
     );

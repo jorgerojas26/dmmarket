@@ -44,3 +44,21 @@ export const fetchDashboardPareto = async ({
     if (!response.ok) throw new Error(`Pareto API error: ${response.status}`);
     return response.json();
 };
+
+export const fetchDashboardCompare = async ({ from, to, showNoe, dimension, explainBy, ids }) => {
+    const params = new URLSearchParams({ from, to, showNoe, dimension, explainBy });
+    ids.forEach((id) => {
+        params.append('id', id);
+    });
+    const response = await fetch(`${BASE_URL}/compare?${params.toString()}`);
+    if (!response.ok) throw new Error(`Compare API error: ${response.status}`);
+    return response.json();
+};
+
+export const fetchCompareOptions = async ({ from, to, showNoe, dimension, search }) => {
+    const params = new URLSearchParams({ from, to, showNoe, dimension });
+    if (search) params.set('search', search);
+    const response = await fetch(`${BASE_URL}/compare/options?${params.toString()}`);
+    if (!response.ok) throw new Error(`Compare options API error: ${response.status}`);
+    return response.json();
+};

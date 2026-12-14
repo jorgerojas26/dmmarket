@@ -10,6 +10,7 @@ const {
   dashboard,
   fail,
 } = require("../controllers/sales");
+const { compare, compareOptions } = require("../controllers/compare");
 
 function createSalesRoutes({ sessions }) {
   const router = express.Router();
@@ -93,6 +94,14 @@ function createSalesRoutes({ sessions }) {
     })(req, res, next);
   });
   router.get("/dashboard/sales", handle(dashboard, { compare: true, keys: chartKeys }));
+  router.get(
+    "/dashboard/compare",
+    handle(compare, { keys: ["from", "to", "showNoe", "dimension", "explainBy", "id"] }),
+  );
+  router.get(
+    "/dashboard/compare/options",
+    handle(compareOptions, { keys: ["from", "to", "showNoe", "dimension", "search"] }),
+  );
   router.get("/groups", async (req, res, next) => {
     try {
       const result = await requestSession(sessions, req, { readOnly: true }, async ({ transaction, access }) => {
