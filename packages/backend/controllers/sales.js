@@ -208,19 +208,26 @@ async function listSales(transaction, access, query, kind) {
     .from(base.clone().select({ id: group }).groupByRaw("BINARY ??", [group]).as("i"))
     .count("* as total")
     .first();
-  const data = await base
+  const grouped = base
     .clone()
-    .select({ ...columns, ...metrics })
-    .groupByRaw("BINARY ??", [group])
-    .orderBy(sort[sortBy], query.sortDir)
-    .orderBy(group)
+    .select({
+      ...columns,
+      ...metrics,
+      ...(sortBy === "rif" ? { _rif: "mf.Rif" } : {}),
+    })
+    .groupByRaw("BINARY ??", [group]);
+  const data = await transaction
+    .from(grouped.as("sales_rows"))
+    .select("*")
+    .orderBy(sortBy === "rif" ? "_rif" : sort[sortBy], query.sortDir)
+    .orderBy(products ? "productId" : "invoiceId")
     .limit(query.limit)
     .offset((query.page - 1) * query.limit);
   const totals = await base.clone().select(metrics).first();
   return {
     data: products
       ? data
-      : data.map(({ sellerId, sellerCount, ...row }) => ({
+      : data.map(({ sellerId, sellerCount, _rif, ...row }) => ({
           ...row,
           exportAllowed:
             access.hasGlobal("export") || (Number(sellerCount) === 1 && access.canRecord("export", sellerId)),

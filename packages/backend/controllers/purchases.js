@@ -166,7 +166,7 @@ async function dashboard(transaction, access, query) {
   let topProviders;
   if (providers) {
     const { base } = purchaseBase(transaction, access, query, false);
-    topProviders = await base
+    const groupedProviders = base
       .select({
         id: "mc.IdProveedor",
         name: transaction.raw(
@@ -176,9 +176,12 @@ async function dashboard(transaction, access, query) {
         invoiceCount: transaction.raw("COUNT(DISTINCT BINARY mc.IdFactura)"),
         ...(costs ? { totalPurchased: amount } : {}),
       })
-      .groupByRaw("BINARY mc.IdProveedor")
+      .groupByRaw("BINARY mc.IdProveedor");
+    topProviders = await transaction
+      .from(groupedProviders.as("top_providers"))
+      .select("*")
       .orderBy(costs ? "totalPurchased" : "quantity", "desc")
-      .orderBy("mc.IdProveedor")
+      .orderBy("id")
       .limit(30);
   }
   const { base } = purchaseBase(transaction, access, query, true);

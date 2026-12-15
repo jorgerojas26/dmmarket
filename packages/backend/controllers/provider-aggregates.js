@@ -46,13 +46,13 @@ async function parties(transaction, access, query, id, sellers) {
   const sortBy = query.sortBy || (groupAllowed(access, "amounts", query) ? "amount" : "name");
   if (sortBy === "profit" && !financial) fail(403);
   const sort = {
-    name,
-    amount,
-    invoiceCount: count,
-    quantity,
-    ...(sellers ? { clientCount: transaction.raw("COUNT(DISTINCT BINARY mf.IdCliente)") } : {}),
-    ...(split ? { sellerName } : {}),
-    ...(financial ? { profit } : {}),
+    name: "name",
+    amount: "amount",
+    invoiceCount: "invoiceCount",
+    quantity: "quantity",
+    ...(sellers ? { clientCount: "clientCount" } : {}),
+    ...(split ? { sellerName: "sellerName" } : {}),
+    ...(financial ? { profit: "profit" } : {}),
   };
   if (!Object.hasOwn(sort, sortBy)) fail(400);
   const [{ total }] = await transaction.from(grouped.clone().select(identity).as("i")).count("* as total");
@@ -60,21 +60,24 @@ async function parties(transaction, access, query, id, sellers) {
     .clone()
     .select({ amount, invoiceCount: count, quantity, ...(financial ? { profit } : {}) })
     .first();
-  const data = await grouped
-    .select({
-      [sellers ? "sellerId" : "clientId"]: identity,
-      name,
-      amount,
-      invoiceCount: count,
-      quantity,
-      ...(sellers ? { clientCount: sort.clientCount } : {}),
-      ...(split ? { sellerId: "mf.IdVend", sellerName } : {}),
-      ...(financial ? { profit } : {}),
-    })
+  const groupedRows = grouped.select({
+    [sellers ? "sellerId" : "clientId"]: identity,
+    name,
+    amount,
+    invoiceCount: count,
+    quantity,
+    ...(sellers ? { clientCount: transaction.raw("COUNT(DISTINCT BINARY mf.IdCliente)") } : {}),
+    ...(split ? { sellerId: "mf.IdVend", sellerName } : {}),
+    ...(financial ? { profit } : {}),
+  });
+  const identityAlias = sellers ? "sellerId" : "clientId";
+  const data = await transaction
+    .from(groupedRows.as("party_aggregates"))
+    .select("*")
     .orderBy(sort[sortBy], query.sortDir)
-    .orderByRaw("BINARY ??", [identity])
+    .orderByRaw("BINARY ??", [identityAlias])
     .modify((q) => {
-      if (split) q.orderByRaw("BINARY mf.IdVend");
+      if (split) q.orderByRaw("BINARY ??", ["sellerId"]);
     })
     .limit(query.limit)
     .offset((query.page - 1) * query.limit);

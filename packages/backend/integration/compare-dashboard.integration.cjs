@@ -1,5 +1,6 @@
 const { startEnvironment } = require("../../../tests/support/auth-environment.cjs");
 const { seedSales } = require("../../../tests/support/sales-fixtures.cjs");
+const { seedPurchases } = require("../../../tests/support/purchase-fixtures.cjs");
 
 let environment;
 const range = "from=2026-01-01&to=2026-01-31&showNoe=false";
@@ -513,4 +514,94 @@ test("rutas con volumen alto conservan todos los clientes y el desglose completo
     sinFacturar: 0,
     avgFrequency: 1,
   });
+
+  const salesReader = await reader([grant("sales.read"), grant("sales.financial")]);
+  const salesPage = await salesReader.request(
+    `/api/sales/facturas?${range}&ruta=R3&limit=5&page=1&sortBy=monto&sortDir=desc`,
+  );
+  expect(salesPage.status).toBe(200);
+  expect(salesPage.body.data).toHaveLength(5);
+  expect(salesPage.body.pagination.total).toBe(60);
+  for (const row of salesPage.body.data) {
+    expect(Number(row.monto)).toBe(200);
+    expect(Number(row.utilidad)).toBe(100);
+  }
+  const salesLast = await salesReader.request(`/api/sales/facturas?${range}&ruta=R3&limit=5&page=13&sortBy=monto`);
+  expect(salesLast.body.data).toEqual([]);
+  const salesPage12 = await salesReader.request(`/api/sales/facturas?${range}&ruta=R3&limit=5&page=12&sortBy=monto`);
+  expect(salesPage12.body.data).toHaveLength(5);
+
+  const providerReader = await reader([
+    grant("providers.read"),
+    grant("clients.read"),
+    grant("sellers.read"),
+    grant("sales.read"),
+  ]);
+  const providerClients = await providerReader.request(
+    `/api/providers/PROV/clients?${range}&limit=5&page=1&sortBy=amount&sortDir=desc`,
+  );
+  expect(providerClients.status).toBe(200);
+  expect(providerClients.body.pagination.total).toBe(62);
+  expect(providerClients.body.data).toHaveLength(5);
+  expect(providerClients.body.data[0]).toMatchObject({ clientId: "C", amount: "300.00", invoiceCount: 2 });
+  expect(providerClients.body.data[1]).toMatchObject({ clientId: "BC00", amount: "200.00", invoiceCount: 1 });
+  const providerClientsLast = await providerReader.request(
+    `/api/providers/PROV/clients?${range}&limit=5&page=13&sortBy=amount&sortDir=desc`,
+  );
+  expect(providerClientsLast.body.data.map((row) => row.clientId)).toEqual(["BC59", "C2"]);
+  const providerSellers = await providerReader.request(
+    `/api/providers/PROV/sellers?${range}&limit=5&page=1&sortBy=amount&sortDir=desc`,
+  );
+  expect(providerSellers.status).toBe(200);
+  expect(providerSellers.body.data[0]).toMatchObject({
+    sellerId: "A",
+    amount: "12210.00",
+    invoiceCount: 63,
+    clientCount: 62,
+  });
+  expect(providerSellers.body.data[1]).toMatchObject({
+    sellerId: "B",
+    amount: "200.00",
+    invoiceCount: 1,
+    clientCount: 1,
+  });
+
+  await seedPurchases(environment.db);
+  await environment.db("proveedores").insert([
+    { IdProveedor: "PB1", Empresa: "Proveedor bulk 1" },
+    { IdProveedor: "PB2", Empresa: "Proveedor bulk 2" },
+    { IdProveedor: "PB3", Empresa: "Proveedor bulk 3" },
+  ]);
+  await environment.db("mastercomp").insert([
+    { IdFactura: "pb1-1", Fecha: "2026-02-10", Anulada: false, IdProveedor: "PB1" },
+    { IdFactura: "pb1-2", Fecha: "2026-02-11", Anulada: false, IdProveedor: "PB1" },
+    { IdFactura: "pb2-1", Fecha: "2026-02-12", Anulada: false, IdProveedor: "PB2" },
+    { IdFactura: "pb3-1", Fecha: "2026-02-13", Anulada: false, IdProveedor: "PB3" },
+  ]);
+  const purchaseLines = [];
+  for (let line = 0; line < 20; line += 1) {
+    purchaseLines.push({ IdFactura: "pb1-1", IdProducto: "P", Precio: 5, Cantidad: 2 });
+    purchaseLines.push({ IdFactura: "pb1-2", IdProducto: "P", Precio: 5, Cantidad: 2 });
+  }
+  for (let line = 0; line < 25; line += 1)
+    purchaseLines.push({ IdFactura: "pb2-1", IdProducto: "P", Precio: 3, Cantidad: 1 });
+  for (let line = 0; line < 15; line += 1)
+    purchaseLines.push({ IdFactura: "pb3-1", IdProducto: "P", Precio: 10, Cantidad: 1 });
+  await environment.db("slavecomp").insert(purchaseLines);
+  const purchasesReader = await reader([grant("purchases.read"), grant("purchases.costs")]);
+  const purchases = await purchasesReader.request("/api/purchases/dashboard?from=2026-02-01&to=2026-02-28");
+  expect(purchases.status).toBe(200);
+  expect(
+    purchases.body.topProviders.map((row) => [
+      row.id,
+      Number(row.totalPurchased),
+      Number(row.quantity),
+      Number(row.invoiceCount),
+    ]),
+  ).toEqual([
+    ["PB1", 400, 80, 2],
+    ["PB3", 150, 15, 1],
+    ["PB2", 75, 25, 1],
+  ]);
+  expect(purchases.body.bestProvider).toMatchObject({ id: "PB1", name: "Proveedor bulk 1" });
 });
