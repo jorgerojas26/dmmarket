@@ -43,179 +43,188 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
     const frequencyEffect = targetClients * (targetFrequency - baseFrequency) * baseTicket;
     const ticketRaw = targetClients * targetFrequency * (targetTicket - baseTicket);
     const ticketEffect = ticketRaw + (total - (clientsEffect + frequencyEffect + ticketRaw));
+
     const clientDiff = targetClients - baseClients;
     const frequencyDiff = targetFrequency - baseFrequency;
     const ticketDiff = targetTicket - baseTicket;
-    const effectText = (effect) =>
-        Math.abs(effect) < 0.005
-            ? 'no explica la diferencia'
-            : `aporta ${formatSignedMetric('sales', effect)} a la diferencia`;
     const clientsFrom = formatKpiValue('count', baseClients);
     const clientsTo = formatKpiValue('count', targetClients);
     const frequencyFrom = formatKpiValue('decimal', baseFrequency);
     const frequencyTo = formatKpiValue('decimal', targetFrequency);
     const ticketFrom = formatCurrency(baseTicket);
     const ticketTo = formatCurrency(targetTicket);
+    const effectText = (effect) =>
+        Math.abs(effect) < 0.005
+            ? 'no explica la diferencia'
+            : `aporta ${formatSignedMetric('sales', effect)} a la diferencia`;
 
-    const factors = [
+    const causes = [
         {
             key: 'clients',
-            label: 'Clientes activos',
-            from: clientsFrom,
-            to: clientsTo,
+            primary:
+                clientDiff === 0
+                    ? 'Mismos clientes activos'
+                    : `${formatKpiValue('count', Math.abs(clientDiff))} ${
+                          Math.abs(clientDiff) === 1 ? 'cliente' : 'clientes'
+                      } ${clientDiff > 0 ? 'más' : 'menos'}`,
+            values: `${clientsTo} vs ${clientsFrom}`,
             effect: clientsEffect,
             definition: 'Clientes distintos que compraron al menos una vez en el período.',
             reading:
                 clientDiff === 0
-                    ? `${clientsFrom} → ${clientsTo}: mismos clientes activos; no explica la diferencia.`
-                    : `${clientsFrom} → ${clientsTo}: ${formatKpiValue('count', Math.abs(clientDiff))} ${
-                          Math.abs(clientDiff) === 1 ? 'cliente' : 'clientes'
-                      } ${clientDiff > 0 ? 'más' : 'menos'}; ${effectText(clientsEffect)}.`,
+                    ? `${clientsFrom} en las dos entidades; no explica la diferencia.`
+                    : `Pasó de ${clientsFrom} a ${clientsTo} clientes; ${effectText(clientsEffect)}.`,
         },
         {
             key: 'frequency',
-            label: 'Facturas por cliente',
-            from: frequencyFrom,
-            to: frequencyTo,
+            primary:
+                Math.abs(frequencyDiff) < 0.05
+                    ? 'Misma frecuencia de compra'
+                    : `${formatKpiValue('decimal', Math.abs(frequencyDiff))} facturas ${
+                          frequencyDiff > 0 ? 'más' : 'menos'
+                      } por cliente`,
+            values: `${frequencyTo} vs ${frequencyFrom}`,
             effect: frequencyEffect,
             definition: 'Promedio de facturas por cliente activo (facturas ÷ clientes activos).',
             reading:
                 Math.abs(frequencyDiff) < 0.0005
-                    ? `${frequencyFrom} → ${frequencyTo}: misma frecuencia de compra; no explica la diferencia.`
-                    : `${frequencyFrom} → ${frequencyTo}: ${frequencyDiff > 0 ? '+' : '−'}${formatKpiValue(
-                          'decimal',
-                          Math.abs(frequencyDiff),
-                      )} facturas por cliente; ${effectText(frequencyEffect)}.`,
+                    ? `${frequencyFrom} en las dos entidades; no explica la diferencia.`
+                    : `Pasó de ${frequencyFrom} a ${frequencyTo} facturas por cliente; ${effectText(frequencyEffect)}.`,
         },
         {
             key: 'ticket',
-            label: 'Ticket promedio',
-            from: ticketFrom,
-            to: ticketTo,
+            primary:
+                Math.abs(ticketDiff) < 0.005
+                    ? 'Mismo ticket promedio'
+                    : `${formatCurrency(Math.abs(ticketDiff))} ${ticketDiff > 0 ? 'más' : 'menos'} por factura`,
+            values: `${ticketTo} vs ${ticketFrom}`,
             effect: ticketEffect,
             definition: 'Venta promedio por factura (ventas ÷ facturas).',
             reading:
                 Math.abs(ticketDiff) < 0.005
-                    ? `${ticketFrom} → ${ticketTo}: mismo ticket promedio; no explica la diferencia.`
-                    : `${ticketFrom} → ${ticketTo}: ${formatSignedMetric('sales', ticketDiff)} por factura; ${effectText(ticketEffect)}.`,
+                    ? `${ticketFrom} en las dos entidades; no explica la diferencia.`
+                    : `Pasó de ${ticketFrom} a ${ticketTo} por factura; ${effectText(ticketEffect)}.`,
         },
     ];
 
-    const steps = [];
-    let running = baseSales;
-    for (const factor of factors) {
-        const start = running;
-        running += factor.effect;
-        steps.push({ ...factor, start, end: running });
+    const negative = causes.reduce(
+        (selected, cause) =>
+            cause.effect < -0.005 && (!selected || cause.effect < selected.effect) ? cause : selected,
+        null,
+    );
+    const positive = causes.reduce(
+        (selected, cause) => (cause.effect > 0.005 && (!selected || cause.effect > selected.effect) ? cause : selected),
+        null,
+    );
+    for (const cause of causes) {
+        if (cause === negative) cause.badge = { label: 'Principal freno', tone: 'freno' };
+        else if (cause === positive)
+            cause.badge = { label: total < 0 ? 'Compensa' : 'Mayor impulso', tone: 'compensa' };
     }
-    const scaleMax = Math.max(baseSales, targetSales, ...steps.map((step) => Math.max(step.start, step.end)), 0) || 1;
-    const width = (value) => `${Math.max(0, (value / scaleMax) * 100)}%`;
+    causes.sort(
+        (first, second) =>
+            Math.abs(second.effect) - Math.abs(first.effect) || first.primary.localeCompare(second.primary, 'es'),
+    );
+    const maxAbs = Math.max(...causes.map((cause) => Math.abs(cause.effect)), 0) || 1;
+    const hasEffect = causes.some((cause) => Math.abs(cause.effect) >= 0.005);
+    const title =
+        total === 0
+            ? `${baseEntity.name} y ${compareEntity.name} venden lo mismo`
+            : `Por qué ${compareEntity.name} vende ${formatCurrency(Math.abs(total), 'es-VE', {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+              })} ${total < 0 ? 'menos' : 'más'} que ${baseEntity.name}`;
 
     return (
         <section className="compare-section">
             <div className="compare-section-head">
                 <PanelHelpTitle
-                    title="¿Qué mueve la diferencia?"
+                    title={title}
+                    subtitle={
+                        pct == null ? null : <span className="compare-causes-pct">{formatSignedPercent(pct)}</span>
+                    }
                     help={{
-                        que: `Descompone la diferencia de ventas entre ${baseEntity.name} y ${compareEntity.name} en tres palancas: clientes activos, facturas por cliente y ticket promedio (Ventas = clientes × facturas/cliente × ticket).`,
-                        leer: 'Cada barra muestra cuánto suma o resta esa palanca a la diferencia total. La etiqueta muestra el valor de cada ruta: base → comparada. Siempre se calcula en ventas.',
-                        servir: 'Decidir la acción: conseguir más clientes, aumentar la frecuencia de compra o subir el ticket promedio.',
-                        accion: 'Ataca la palanca con mayor efecto negativo: reclutar clientes, visitar más seguido o ampliar el surtido y el ticket.',
+                        que: `Descompone la diferencia de ventas entre ${baseEntity.name} y ${compareEntity.name} en tres causas: clientes activos, facturas por cliente y ticket promedio (Ventas = clientes × facturas/cliente × ticket).`,
+                        leer: 'Las causas están ordenadas por tamaño de efecto. El texto principal dice el cambio físico; los valores entre paréntesis son de la entidad comparada frente a la base; el monto de la derecha es lo que aporta a la diferencia. Las insignias señalan el principal freno y la principal compensación.',
+                        servir: 'Decidir qué palanca atacar: conseguir más clientes, aumentar la frecuencia de compra o subir el ticket promedio.',
+                        accion: 'Empieza por la causa marcada como principal freno; las que compensan son fortalezas que conviene mantener.',
                     }}
                 />
             </div>
-            <div className="compare-factors">
-                <div className="compare-factor-row">
-                    <div className="compare-factor-label">
-                        <span className="compare-factor-name">
-                            <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[0] }} />
-                            {baseEntity.name}
-                        </span>
-                    </div>
-                    <div className="compare-factor-track">
-                        <span
-                            className="compare-factor-bar"
-                            style={{ width: width(baseSales), background: ENTITY_COLORS[0] }}
-                        />
-                    </div>
-                    <span className="compare-factor-value">{formatCurrency(baseSales)}</span>
-                </div>
-                {steps.map((step) => (
-                    <div className="compare-factor-row" key={step.key}>
-                        <OverlayTrigger
-                            trigger={['hover', 'focus']}
-                            placement="top"
-                            overlay={factorPopover(step.key, step.label, step.definition, step.reading)}
-                        >
-                            <button
-                                type="button"
-                                className="compare-factor-label compare-factor-label-btn"
-                                aria-label={`${step.label}: ${step.definition} ${step.reading}`}
-                            >
-                                <span className="compare-factor-name">{step.label}</span>
-                                <span className="compare-factor-values">
-                                    {step.from} → {step.to}
-                                </span>
-                            </button>
-                        </OverlayTrigger>
-                        <div className="compare-factor-track">
-                            {Math.abs(step.effect) > 0.005 && (
-                                <span
-                                    className={`compare-factor-bar ${step.effect > 0 ? 'positive' : 'negative'}`}
-                                    style={{
-                                        left: width(Math.min(step.start, step.end)),
-                                        width: width(Math.abs(step.effect)),
-                                    }}
-                                />
-                            )}
-                        </div>
-                        <span
-                            className={`compare-factor-value ${step.effect > 0 ? 'up' : step.effect < 0 ? 'down' : ''}`}
-                        >
-                            {formatSignedMetric('sales', step.effect)}
-                        </span>
-                    </div>
-                ))}
-                <div className="compare-factor-row">
-                    <div className="compare-factor-label">
-                        <span className="compare-factor-name">
-                            <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[1] }} />
-                            {compareEntity.name}
-                        </span>
-                    </div>
-                    <div className="compare-factor-track">
-                        <span
-                            className="compare-factor-bar"
-                            style={{ width: width(targetSales), background: ENTITY_COLORS[1] }}
-                        />
-                    </div>
-                    <span className="compare-factor-value">{formatCurrency(targetSales)}</span>
-                </div>
+            <div className="compare-causes-formula">
+                Ventas = clientes activos × facturas por cliente × ticket promedio
             </div>
-            <OverlayTrigger
-                trigger={['hover', 'focus']}
-                placement="top"
-                overlay={factorPopover(
-                    'total',
-                    'Diferencia total',
-                    'Diferencia de ventas entre las entidades: suma exacta de las tres palancas.',
-                    `Ventas de ${compareEntity.name}: ${formatCurrency(targetSales)} − ${baseEntity.name}: ${formatCurrency(
-                        baseSales,
-                    )} = ${formatSignedMetric('sales', total)}${pct == null ? '' : ` (${formatSignedPercent(pct)})`}.`,
-                )}
-            >
-                <button
-                    type="button"
-                    className="compare-factor-total compare-factor-total-btn"
-                    aria-label={`Diferencia total: ${formatSignedMetric('sales', total)}`}
+            <div className="compare-causes-totals">
+                <span className="compare-causes-entity">
+                    <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[0] }} />
+                    {baseEntity.name}
+                    <strong>{formatCurrency(baseSales)}</strong>
+                </span>
+                <span className="compare-causes-arrow" aria-hidden="true">
+                    →
+                </span>
+                <span className="compare-causes-entity">
+                    <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[1] }} />
+                    {compareEntity.name}
+                    <strong>{formatCurrency(targetSales)}</strong>
+                </span>
+                <span
+                    className={`compare-causes-gap ${total > 0 ? 'up' : total < 0 ? 'down' : ''}`}
+                    title="Diferencia entre las ventas de la entidad comparada y la base."
                 >
-                    <span className="compare-factor-total-label">Diferencia total</span>
-                    <span className={`compare-factor-total-value ${total > 0 ? 'up' : total < 0 ? 'down' : ''}`}>
-                        {formatSignedMetric('sales', total)}
-                        <span className="compare-factor-total-pct">{formatSignedPercent(pct)}</span>
-                    </span>
-                </button>
-            </OverlayTrigger>
+                    Δ {formatSignedMetric('sales', total)}
+                    {pct != null && <span className="compare-causes-gap-pct">{formatSignedPercent(pct)}</span>}
+                </span>
+            </div>
+            {!hasEffect ? (
+                <div className="compare-empty">Las tres palancas son iguales en el período.</div>
+            ) : (
+                <div className="compare-causes">
+                    {causes.map((cause) => (
+                        <div className="compare-cause-row" key={cause.key}>
+                            <OverlayTrigger
+                                trigger={['hover', 'focus']}
+                                placement="top"
+                                overlay={factorPopover(cause.key, cause.primary, cause.definition, cause.reading)}
+                            >
+                                <button
+                                    type="button"
+                                    className="compare-cause-label compare-cause-label-btn"
+                                    aria-label={`${cause.primary}: ${cause.definition} ${cause.reading}`}
+                                >
+                                    <span className="compare-cause-primary">{cause.primary}</span>
+                                    <span className="compare-cause-values">({cause.values})</span>
+                                </button>
+                            </OverlayTrigger>
+                            <div className="compare-cause-track">
+                                {Math.abs(cause.effect) >= 0.005 && (
+                                    <span
+                                        className={`compare-cause-bar ${cause.effect > 0 ? 'positive' : 'negative'}`}
+                                        style={{ width: `${(Math.abs(cause.effect) / maxAbs) * 50}%` }}
+                                    />
+                                )}
+                            </div>
+                            <div className="compare-cause-end">
+                                <span
+                                    className={`compare-cause-value ${
+                                        cause.effect > 0 ? 'up' : cause.effect < 0 ? 'down' : ''
+                                    }`}
+                                >
+                                    {formatSignedMetric('sales', cause.effect)}
+                                </span>
+                                {cause.badge && (
+                                    <span className={`compare-cause-badge ${cause.badge.tone}`}>
+                                        {cause.badge.label}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+            <div className="compare-causes-total">
+                <span aria-hidden="true">✓</span> Las tres causas suman {formatSignedMetric('sales', total)}
+            </div>
         </section>
     );
 };
