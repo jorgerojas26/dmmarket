@@ -1,6 +1,20 @@
+import OverlayTrigger from 'react-bootstrap/OverlayTrigger';
+import Popover from 'react-bootstrap/Popover';
 import { formatCurrency } from 'utils/format';
 import PanelHelpTitle from '../PanelHelpTitle';
 import { compareDelta, ENTITY_COLORS, formatKpiValue, formatSignedMetric, formatSignedPercent } from './compare';
+
+const factorPopover = (key, title, definition, reading) => (
+    <Popover id={`factor-help-${key}`} className="kpi-help-popover">
+        <Popover.Body>
+            <div className="kpi-help-line">
+                <span className="kpi-help-k">{title}: </span>
+                {definition}
+            </div>
+            <div className="kpi-help-line">{reading}</div>
+        </Popover.Body>
+    </Popover>
+);
 
 const CompareFactors = ({ baseEntity, compareEntity }) => {
     const baseSales = Number(baseEntity?.kpis?.sales) || 0;
@@ -29,28 +43,61 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
     const frequencyEffect = targetClients * (targetFrequency - baseFrequency) * baseTicket;
     const ticketRaw = targetClients * targetFrequency * (targetTicket - baseTicket);
     const ticketEffect = ticketRaw + (total - (clientsEffect + frequencyEffect + ticketRaw));
+    const clientDiff = targetClients - baseClients;
+    const frequencyDiff = targetFrequency - baseFrequency;
+    const ticketDiff = targetTicket - baseTicket;
+    const effectText = (effect) =>
+        Math.abs(effect) < 0.005
+            ? 'no explica la diferencia'
+            : `aporta ${formatSignedMetric('sales', effect)} a la diferencia`;
+    const clientsFrom = formatKpiValue('count', baseClients);
+    const clientsTo = formatKpiValue('count', targetClients);
+    const frequencyFrom = formatKpiValue('decimal', baseFrequency);
+    const frequencyTo = formatKpiValue('decimal', targetFrequency);
+    const ticketFrom = formatCurrency(baseTicket);
+    const ticketTo = formatCurrency(targetTicket);
 
     const factors = [
         {
             key: 'clients',
             label: 'Clientes activos',
-            from: formatKpiValue('count', baseClients),
-            to: formatKpiValue('count', targetClients),
+            from: clientsFrom,
+            to: clientsTo,
             effect: clientsEffect,
+            definition: 'Clientes distintos que compraron al menos una vez en el período.',
+            reading:
+                clientDiff === 0
+                    ? `${clientsFrom} → ${clientsTo}: mismos clientes activos; no explica la diferencia.`
+                    : `${clientsFrom} → ${clientsTo}: ${formatKpiValue('count', Math.abs(clientDiff))} ${
+                          Math.abs(clientDiff) === 1 ? 'cliente' : 'clientes'
+                      } ${clientDiff > 0 ? 'más' : 'menos'}; ${effectText(clientsEffect)}.`,
         },
         {
             key: 'frequency',
             label: 'Facturas por cliente',
-            from: formatKpiValue('decimal', baseFrequency),
-            to: formatKpiValue('decimal', targetFrequency),
+            from: frequencyFrom,
+            to: frequencyTo,
             effect: frequencyEffect,
+            definition: 'Promedio de facturas por cliente activo (facturas ÷ clientes activos).',
+            reading:
+                Math.abs(frequencyDiff) < 0.0005
+                    ? `${frequencyFrom} → ${frequencyTo}: misma frecuencia de compra; no explica la diferencia.`
+                    : `${frequencyFrom} → ${frequencyTo}: ${frequencyDiff > 0 ? '+' : '−'}${formatKpiValue(
+                          'decimal',
+                          Math.abs(frequencyDiff),
+                      )} facturas por cliente; ${effectText(frequencyEffect)}.`,
         },
         {
             key: 'ticket',
             label: 'Ticket promedio',
-            from: formatCurrency(baseTicket),
-            to: formatCurrency(targetTicket),
+            from: ticketFrom,
+            to: ticketTo,
             effect: ticketEffect,
+            definition: 'Venta promedio por factura (ventas ÷ facturas).',
+            reading:
+                Math.abs(ticketDiff) < 0.005
+                    ? `${ticketFrom} → ${ticketTo}: mismo ticket promedio; no explica la diferencia.`
+                    : `${ticketFrom} → ${ticketTo}: ${formatSignedMetric('sales', ticketDiff)} por factura; ${effectText(ticketEffect)}.`,
         },
     ];
 
@@ -95,12 +142,22 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
                 </div>
                 {steps.map((step) => (
                     <div className="compare-factor-row" key={step.key}>
-                        <div className="compare-factor-label">
-                            <span className="compare-factor-name">{step.label}</span>
-                            <span className="compare-factor-values">
-                                {step.from} → {step.to}
-                            </span>
-                        </div>
+                        <OverlayTrigger
+                            trigger={['hover', 'focus']}
+                            placement="top"
+                            overlay={factorPopover(step.key, step.label, step.definition, step.reading)}
+                        >
+                            <button
+                                type="button"
+                                className="compare-factor-label compare-factor-label-btn"
+                                aria-label={`${step.label}: ${step.definition} ${step.reading}`}
+                            >
+                                <span className="compare-factor-name">{step.label}</span>
+                                <span className="compare-factor-values">
+                                    {step.from} → {step.to}
+                                </span>
+                            </button>
+                        </OverlayTrigger>
                         <div className="compare-factor-track">
                             {Math.abs(step.effect) > 0.005 && (
                                 <span
@@ -135,13 +192,30 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
                     <span className="compare-factor-value">{formatCurrency(targetSales)}</span>
                 </div>
             </div>
-            <div className="compare-factor-total">
-                <span>Diferencia total</span>
-                <span className={`compare-factor-total-value ${total > 0 ? 'up' : total < 0 ? 'down' : ''}`}>
-                    {formatSignedMetric('sales', total)}
-                    <span className="compare-factor-total-pct">{formatSignedPercent(pct)}</span>
-                </span>
-            </div>
+            <OverlayTrigger
+                trigger={['hover', 'focus']}
+                placement="top"
+                overlay={factorPopover(
+                    'total',
+                    'Diferencia total',
+                    'Diferencia de ventas entre las entidades: suma exacta de las tres palancas.',
+                    `Ventas de ${compareEntity.name}: ${formatCurrency(targetSales)} − ${baseEntity.name}: ${formatCurrency(
+                        baseSales,
+                    )} = ${formatSignedMetric('sales', total)}${pct == null ? '' : ` (${formatSignedPercent(pct)})`}.`,
+                )}
+            >
+                <button
+                    type="button"
+                    className="compare-factor-total compare-factor-total-btn"
+                    aria-label={`Diferencia total: ${formatSignedMetric('sales', total)}`}
+                >
+                    <span className="compare-factor-total-label">Diferencia total</span>
+                    <span className={`compare-factor-total-value ${total > 0 ? 'up' : total < 0 ? 'down' : ''}`}>
+                        {formatSignedMetric('sales', total)}
+                        <span className="compare-factor-total-pct">{formatSignedPercent(pct)}</span>
+                    </span>
+                </button>
+            </OverlayTrigger>
         </section>
     );
 };

@@ -504,6 +504,35 @@
     font-variant-numeric: tabular-nums;
 }
 
+.compare-factor-label-btn {
+    width: 100%;
+    align-items: flex-start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: help;
+}
+
+.compare-factor-label-btn .compare-factor-name {
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.25);
+    padding-bottom: 1px;
+}
+
+.compare-factor-label-btn:hover .compare-factor-name,
+.compare-factor-label-btn:focus-visible .compare-factor-name {
+    color: #f3f4f6;
+    border-bottom-color: #9ca3af;
+}
+
+.compare-factor-label-btn:focus-visible {
+    outline: 2px solid var(--brand-accent, #3b82f6);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
 .compare-factor-track {
     position: relative;
     height: 14px;
@@ -560,6 +589,36 @@
     font-size: 0.8rem;
     color: #e4e6ea;
     font-weight: 600;
+}
+
+.compare-factor-total-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 1px solid #2d3138;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: help;
+}
+
+.compare-factor-total-label {
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.25);
+    padding-bottom: 1px;
+}
+
+.compare-factor-total-btn:hover .compare-factor-total-label,
+.compare-factor-total-btn:focus-visible .compare-factor-total-label {
+    color: #fff;
+}
+
+.compare-factor-total-btn:focus-visible {
+    outline: 2px solid var(--brand-accent, #3b82f6);
+    outline-offset: 2px;
+    border-radius: 4px;
 }
 
 .compare-factor-total-value {
