@@ -16,13 +16,13 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const items = comparison?.items || [];
     const ids = useMemo(() => items.map((item) => item.id), [items]);
     const [explainBy, setExplainBy] = useState(() => DIMENSION_LABELS[dimension]?.defaultExplainBy || 'producto');
-    const [metric, setMetric] = useState('sales');
+    const [metric, setMetric] = useState('profit');
     const [compareId, setCompareId] = useState(null);
     const [detailOpen, setDetailOpen] = useState(false);
 
     useEffect(() => {
         setExplainBy(DIMENSION_LABELS[dimension]?.defaultExplainBy || 'producto');
-        setMetric('sales');
+        setMetric('profit');
         setCompareId(null);
         setDetailOpen(false);
     }, [dimension]);
@@ -41,7 +41,7 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const targetEntity = entities.find((entity) => entity.id === compareId) || entities[1];
     const financial = entities.some((entity) => Object.hasOwn(entity.kpis || {}, 'profit'));
     const metrics = metricOptions(financial);
-    const selectedMetric = metrics.some((option) => option.key === metric) ? metric : 'sales';
+    const selectedMetric = metrics.some((option) => option.key === metric) ? metric : metrics[0]?.key || 'sales';
     const metricLabel = METRIC_DEFS[selectedMetric]?.label || 'Ventas';
     const options = explainOptions(dimension);
     const activeExplainBy = options.includes(explainBy) ? explainBy : options[0];
@@ -78,6 +78,7 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                 )}
                 {data && (
                     <>
+                        <CompareSummary entities={entities} financial={financial} dimension={dimension} />
                         <div className="compare-toolbar">
                             <span className="compare-toolbar-label">Métrica analizada</span>
                             <fieldset className="compare-seg" aria-label="Métrica analizada">
@@ -110,7 +111,6 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                                 </>
                             )}
                         </div>
-                        <CompareSummary entities={entities} financial={financial} dimension={dimension} />
                         {dimension === 'ruta' && (
                             <CompareFactors baseEntity={baseEntity} compareEntity={targetEntity} />
                         )}

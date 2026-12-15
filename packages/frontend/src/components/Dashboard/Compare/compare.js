@@ -40,10 +40,13 @@ export const METRIC_DEFS = {
     invoices: { label: 'Facturas', type: 'count' },
 };
 
+const ANALYZED_METRICS = ['profit', 'sales'];
+
 export const metricOptions = (financial) =>
-    Object.entries(METRIC_DEFS)
-        .filter(([, def]) => financial || !def.financial)
-        .map(([key, def]) => ({ key, label: def.label }));
+    ANALYZED_METRICS.filter((key) => financial || !METRIC_DEFS[key].financial).map((key) => ({
+        key,
+        label: METRIC_DEFS[key].label,
+    }));
 
 export const compareTheme = {
     axis: {
