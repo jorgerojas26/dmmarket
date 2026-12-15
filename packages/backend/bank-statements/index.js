@@ -77,8 +77,14 @@ function day(value) {
       fail(`El extracto trae una fecha que no existe: ${text}.`);
     return `${year}-${pad(month)}-${pad(date)}`;
   }
-  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  if (iso) return `${iso[1]}-${pad(iso[2])}-${pad(iso[3])}`;
+  const iso = text.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
+  if (iso) {
+    const [year, month, date] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+    const parsed = new Date(Date.UTC(year, month - 1, date));
+    if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== date)
+      fail(`El extracto trae una fecha que no existe: ${text}.`);
+    return `${year}-${pad(month)}-${pad(date)}`;
+  }
   fail(`El extracto trae una fecha con formato desconocido: ${text}.`);
 }
 

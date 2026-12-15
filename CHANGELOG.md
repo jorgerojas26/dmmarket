@@ -7,6 +7,52 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.21.0] - 2026-12-15
+
+### Nuevas funciones
+
+- **Comparador de rutas, productos, clientes y categorías en el tablero de ventas**: ahora puedes
+  poner hasta tres entidades lado a lado —eligiendo la primera como base— y ver de un vistazo
+  dónde está la diferencia. Se seleccionan desde el propio tablero: haciendo clic en las rutas
+  o con el botón «+ Comparar» en productos, clientes y categorías; una bandeja inferior muestra
+  la selección y abre la comparación.
+
+  Dentro se ve un resumen con ventas, utilidad, margen, clientes activos, facturas, facturas
+  por cliente, ticket promedio, unidades y peso, con la diferencia de cada entidad frente a la
+  base. Al comparar rutas, el panel «Causas ordenadas» explica cuánto de la diferencia viene de
+  tener más o menos clientes, de su frecuencia de compra y del ticket promedio, ordenado por
+  impacto; «Mejores productos y categorías» enfrenta los cinco productos o categorías más
+  importantes de cada ruta por participación dentro de sus propias ventas, señala en qué puesto
+  aparece cada uno en las demás rutas y cuáles son exclusivos de una; «¿A quién llamar?» lista
+  los clientes de una ruta que dejaron de comprar, cayeron o tienen una sola factura, con el
+  monto en juego; y la tendencia y la tabla de detalle permiten comparar la evolución y ordenar
+  o buscar cada fila con su diferencia frente a la base. Quien no tiene permiso financiero
+  compara solo por ventas.
+
+  La pantalla se mantiene en su sitio mientras cambia la información: al pasar de productos a
+  categorías o cambiar de métrica no desaparece la vista, y los porcentajes están etiquetados
+  para distinguir cuánto pesa cada fila en las ventas y qué parte de los clientes activos lo
+  compró.
+
+### Correcciones
+
+- **Clientes activos e ingresos completos en el tablero de clientes**: el tablero mostraba
+  menos clientes activos de los reales y calculaba los ingresos y la participación de cada
+  cliente con solo una parte de los datos; por ejemplo, podía indicar 20 de 32 clientes activos
+  cuando en realidad eran 52 de 70. Ahora los clientes activos, los ingresos y la participación
+  de cada cliente cuadran con el detalle de su ruta.
+
+- **Extractos bancarios con fechas escritas como año/mes/día**: al subir un extracto cuya
+  columna de fecha viene en formato año/mes/día (por ejemplo 2026/12/15), la conciliación lo
+  rechazaba por formato de fecha desconocido. Ahora se acepta igual que las fechas día/mes/año
+  y también se rechazan las fechas inexistentes.
+
+- **Listados y clasificaciones de ventas, compras y proveedores sin registros faltantes**: al
+  ordenar o paginar los listados de ventas, la clasificación de proveedores del tablero de
+  compras y el detalle de clientes o vendedores de un proveedor podían quedar incompletos y
+  mostrar totales más bajos de los reales. Ahora incluyen todos los registros del período y
+  los totales coinciden.
+
 ## [v1.20.1] - 2026-12-12
 
 ### Correcciones
