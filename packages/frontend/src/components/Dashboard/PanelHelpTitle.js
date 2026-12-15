@@ -5,7 +5,8 @@ import Popover from 'react-bootstrap/Popover';
  * Panel title with an optional "?" help button that opens a dark popover
  * explaining what the chart shows. `help` = { que, leer, servir, accion }.
  */
-const PanelHelpTitle = ({ title, help, subtitle }) => {
+const PanelHelpTitle = ({ title, help, subtitle, helpLabel }) => {
+    const label = helpLabel || (typeof title === 'string' ? title : 'Panel');
     const helpLines = help
         ? [
               { label: 'Qué muestra', text: help.que },
@@ -25,7 +26,7 @@ const PanelHelpTitle = ({ title, help, subtitle }) => {
                     rootClose
                     placement="bottom"
                     overlay={
-                        <Popover id={`panel-help-${title.replace(/\W+/g, '-')}`} className="kpi-help-popover">
+                        <Popover id={`panel-help-${label.replace(/\W+/g, '-')}`} className="kpi-help-popover">
                             <Popover.Body>
                                 {helpLines.map((line) => (
                                     <div key={line.label} className="kpi-help-line">
@@ -40,8 +41,8 @@ const PanelHelpTitle = ({ title, help, subtitle }) => {
                     <button
                         type="button"
                         className="panel-help-btn"
-                        aria-label={`Ayuda sobre ${title}`}
-                        title={`Ayuda sobre ${title}`}
+                        aria-label={`Ayuda sobre ${label}`}
+                        title={`Ayuda sobre ${label}`}
                     >
                         ?
                     </button>

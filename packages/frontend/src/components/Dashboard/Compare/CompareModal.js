@@ -8,7 +8,7 @@ import CompareSummary from './CompareSummary';
 import CompareTable from './CompareTable';
 import CompareTopEntities from './CompareTopEntities';
 import CompareTrend from './CompareTrend';
-import { DIMENSION_LABELS, EXPLAIN_LABELS, explainOptions, METRIC_DEFS, metricOptions } from './compare';
+import { DIMENSION_LABELS, ENTITY_COLORS, EXPLAIN_LABELS, explainOptions, METRIC_DEFS, metricOptions } from './compare';
 import './compare.css';
 
 const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
@@ -39,6 +39,8 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const entities = data?.entities || [];
     const baseEntity = entities[0];
     const targetEntity = entities.find((entity) => entity.id === compareId) || entities[1];
+    const targetIndex = entities.findIndex((entity) => entity.id === targetEntity?.id);
+    const compareColor = ENTITY_COLORS[(targetIndex >= 0 ? targetIndex : 1) % ENTITY_COLORS.length];
     const financial = entities.some((entity) => Object.hasOwn(entity.kpis || {}, 'profit'));
     const metrics = metricOptions(financial);
     const selectedMetric = metrics.some((option) => option.key === metric) ? metric : metrics[0]?.key || 'sales';
@@ -112,7 +114,11 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                             )}
                         </div>
                         {dimension === 'ruta' && (
-                            <CompareFactors baseEntity={baseEntity} compareEntity={targetEntity} />
+                            <CompareFactors
+                                baseEntity={baseEntity}
+                                compareEntity={targetEntity}
+                                compareColor={compareColor}
+                            />
                         )}
                         <CompareTopEntities
                             entities={entities}

@@ -480,10 +480,15 @@
 }
 
 /* ── Causas de la diferencia ── */
-.compare-causes-formula {
-    color: #6b7280;
-    font-size: 0.72rem;
-    margin: -2px 0 10px;
+.compare-title-entity {
+    white-space: nowrap;
+}
+
+.compare-title-entity .compare-entity-dot {
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    vertical-align: baseline;
 }
 
 .compare-causes-totals {

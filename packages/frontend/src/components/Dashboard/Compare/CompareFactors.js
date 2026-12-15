@@ -16,7 +16,7 @@ const factorPopover = (key, title, definition, reading) => (
     </Popover>
 );
 
-const CompareFactors = ({ baseEntity, compareEntity }) => {
+const CompareFactors = ({ baseEntity, compareEntity, compareColor = ENTITY_COLORS[1] }) => {
     const baseSales = Number(baseEntity?.kpis?.sales) || 0;
     const targetSales = Number(compareEntity?.kpis?.sales) || 0;
     const total = targetSales - baseSales;
@@ -127,19 +127,38 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
     );
     const maxAbs = Math.max(...causes.map((cause) => Math.abs(cause.effect)), 0) || 1;
     const hasEffect = causes.some((cause) => Math.abs(cause.effect) >= 0.005);
-    const title =
+    const entityName = (entity, color) => (
+        <span className="compare-title-entity">
+            <span className="compare-entity-dot" style={{ background: color }} />
+            {entity.name}
+        </span>
+    );
+    const displayTitle =
         total === 0
             ? `${baseEntity.name} y ${compareEntity.name} venden lo mismo`
             : `Por qué ${compareEntity.name} vende ${formatCurrency(Math.abs(total), 'es-VE', {
                   minimumFractionDigits: 0,
                   maximumFractionDigits: 0,
               })} ${total < 0 ? 'menos' : 'más'} que ${baseEntity.name}`;
+    const title =
+        total === 0 ? (
+            <span className="compare-causes-title">
+                {entityName(baseEntity, ENTITY_COLORS[0])} y {entityName(compareEntity, compareColor)} venden lo mismo
+            </span>
+        ) : (
+            <span className="compare-causes-title">
+                Por qué {entityName(compareEntity, compareColor)} vende{' '}
+                {formatCurrency(Math.abs(total), 'es-VE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}{' '}
+                {total < 0 ? 'menos' : 'más'} que {entityName(baseEntity, ENTITY_COLORS[0])}
+            </span>
+        );
 
     return (
         <section className="compare-section">
             <div className="compare-section-head">
                 <PanelHelpTitle
                     title={title}
+                    helpLabel={displayTitle}
                     subtitle={
                         pct == null ? null : <span className="compare-causes-pct">{formatSignedPercent(pct)}</span>
                     }
@@ -151,9 +170,6 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
                     }}
                 />
             </div>
-            <div className="compare-causes-formula">
-                Ventas = clientes activos × facturas por cliente × ticket promedio
-            </div>
             <div className="compare-causes-totals">
                 <span className="compare-causes-entity">
                     <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[0] }} />
@@ -164,7 +180,7 @@ const CompareFactors = ({ baseEntity, compareEntity }) => {
                     →
                 </span>
                 <span className="compare-causes-entity">
-                    <span className="compare-entity-dot" style={{ background: ENTITY_COLORS[1] }} />
+                    <span className="compare-entity-dot" style={{ background: compareColor }} />
                     {compareEntity.name}
                     <strong>{formatCurrency(targetSales)}</strong>
                 </span>
