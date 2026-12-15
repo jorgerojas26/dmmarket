@@ -4,76 +4,93 @@ import { ENTITY_COLORS, EXPLAIN_LABELS, formatMetricValue, formatSignedMetric, f
 
 const PAGE_SIZE = 25;
 
-const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, explainBy, baseId, compareId }) => {
+const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, explainBy }) => {
+    const baseEntity = entities[0];
+    const nonBase = entities.slice(1);
+    const defaultSort = useMemo(
+        () => ({ key: nonBase.length ? `delta:${nonBase[0].id}` : 'name', desc: true }),
+        [nonBase],
+    );
     const [search, setSearch] = useState('');
-    const [sort, setSort] = useState({ key: 'delta', desc: true });
+    const [sort, setSort] = useState(defaultSort);
     const [visible, setVisible] = useState(PAGE_SIZE);
 
     useEffect(() => {
         setVisible(PAGE_SIZE);
-    }, [explainBy, metric, search, compareId]);
-
-    const baseEntity = entities.find((entity) => entity.id === baseId) || entities[0];
-    const compareEntity = entities.find((entity) => entity.id === compareId) || entities[1];
+    }, [explainBy, metric, search]);
 
     const rows = useMemo(
         () =>
-            (breakdown || []).map((row) => {
-                const values = Object.fromEntries(
+            (breakdown || []).map((row) => ({
+                id: row.id,
+                name: row.name,
+                values: Object.fromEntries(
                     entities.map((entity) => [entity.id, Number(row.values?.[entity.id]?.[metric] ?? 0)]),
-                );
-                const base = values[baseEntity?.id] ?? 0;
-                const current = values[compareEntity?.id] ?? 0;
-                const delta = current - base;
-                return {
-                    id: row.id,
-                    name: row.name,
-                    values,
-                    base,
-                    delta,
-                    pct: base > 0 ? (delta / base) * 100 : null,
-                };
-            }),
-        [breakdown, entities, baseEntity?.id, compareEntity?.id, metric],
+                ),
+            })),
+        [breakdown, entities, metric],
     );
+
+    const entityValue = (row, entityId) => row.values[entityId] || 0;
+    const deltaAgainstBase = (row, entityId) => {
+        const base = baseEntity ? entityValue(row, baseEntity.id) : 0;
+        const delta = entityValue(row, entityId) - base;
+        return { delta, pct: base > 0 ? (delta / base) * 100 : null };
+    };
+
+    const sortableKeys = useMemo(
+        () =>
+            new Set([
+                'name',
+                ...entities.map((entity) => `entity:${entity.id}`),
+                ...nonBase.map((entity) => `delta:${entity.id}`),
+            ]),
+        [entities, nonBase],
+    );
+    const activeSort = sortableKeys.has(sort.key) ? sort : defaultSort;
 
     const sorted = useMemo(() => {
         const term = search.trim().toLocaleLowerCase('es');
         const filtered = rows.filter((row) => row.name.toLocaleLowerCase('es').includes(term));
         const compare = (first, second) => {
-            if (sort.key === 'name') return first.name.localeCompare(second.name, 'es');
-            if (sort.key === 'delta') return Math.abs(first.delta) - Math.abs(second.delta);
-            if (sort.key === 'pct') return (first.pct ?? -Infinity) - (second.pct ?? -Infinity);
-            const entityId = sort.key.slice('entity:'.length);
-            return (first.values[entityId] || 0) - (second.values[entityId] || 0);
+            if (activeSort.key === 'name') return first.name.localeCompare(second.name, 'es');
+            if (activeSort.key.startsWith('delta:')) {
+                const entityId = activeSort.key.slice('delta:'.length);
+                return (
+                    Math.abs(deltaAgainstBase(first, entityId).delta) -
+                    Math.abs(deltaAgainstBase(second, entityId).delta)
+                );
+            }
+            const entityId = activeSort.key.slice('entity:'.length);
+            return entityValue(first, entityId) - entityValue(second, entityId);
         };
-        return [...filtered].sort((first, second) => (sort.desc ? -compare(first, second) : compare(first, second)));
-    }, [rows, search, sort]);
+        return [...filtered].sort((first, second) =>
+            activeSort.desc ? -compare(first, second) : compare(first, second),
+        );
+    }, [rows, search, activeSort, baseEntity]);
 
     const shown = sorted.slice(0, visible);
 
     const toggleSort = (key) => {
-        setSort((current) => (current.key === key ? { key, desc: !current.desc } : { key, desc: true }));
+        setSort((current) => {
+            const active = sortableKeys.has(current.key) ? current : defaultSort;
+            return active.key === key ? { key, desc: !active.desc } : { key, desc: true };
+        });
     };
 
-    const sortIndicator = (key) => (sort.key === key ? (sort.desc ? ' ▼' : ' ▲') : '');
-    const ariaSort = (key) => (sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none');
+    const sortIndicator = (key) => (activeSort.key === key ? (activeSort.desc ? ' ▼' : ' ▲') : '');
+    const ariaSort = (key) => (activeSort.key === key ? (activeSort.desc ? 'descending' : 'ascending') : 'none');
 
-    const headerButton = (key, label) => (
-        <button type="button" className="compare-table-sort" onClick={() => toggleSort(key)}>
-            {label}
-            <span aria-hidden="true">{sortIndicator(key)}</span>
-        </button>
-    );
+    const explainLabel = EXPLAIN_LABELS[explainBy].toLowerCase();
 
     return (
         <section className="compare-section">
             <div className="compare-section-head">
                 <PanelHelpTitle
-                    title={`Detalle por ${EXPLAIN_LABELS[explainBy].toLowerCase()}`}
+                    title={`Detalle por ${explainLabel}`}
                     help={{
-                        que: `Valor de ${metricLabel.toLowerCase()} de cada ${EXPLAIN_LABELS[explainBy].toLowerCase()} en cada entidad y su diferencia contra la base (${baseEntity?.name}).`,
-                        leer: 'Ordena por cualquier columna; la diferencia y el porcentaje se calculan contra la base. Un guion significa que la base no tiene valor para calcular el porcentaje.',
+                        que: `Valor de ${metricLabel.toLowerCase()} de cada ${explainLabel} en cada entidad y su diferencia contra la base (${baseEntity?.name}).`,
+                        leer: 'Cada columna Δ compara esa entidad contra la base y muestra el monto y el porcentaje. Un guion significa que la base no tiene valor para calcular el porcentaje. Ordena por cualquier columna.',
                         servir: 'Encontrar las filas exactas que explican la brecha y llevarlas a la conversación.',
                     }}
                 />
@@ -83,8 +100,8 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
                         className="compare-table-search"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
-                        placeholder={`Buscar ${EXPLAIN_LABELS[explainBy].toLowerCase()}…`}
-                        aria-label={`Buscar ${EXPLAIN_LABELS[explainBy].toLowerCase()}`}
+                        placeholder={`Buscar ${explainLabel}…`}
+                        aria-label={`Buscar ${explainLabel}`}
                     />
                 </div>
             </div>
@@ -99,7 +116,14 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
                             <thead>
                                 <tr>
                                     <th aria-sort={ariaSort('name')}>
-                                        {headerButton('name', EXPLAIN_LABELS[explainBy])}
+                                        <button
+                                            type="button"
+                                            className="compare-table-sort"
+                                            onClick={() => toggleSort('name')}
+                                        >
+                                            {EXPLAIN_LABELS[explainBy]}
+                                            <span aria-hidden="true">{sortIndicator('name')}</span>
+                                        </button>
                                     </th>
                                     {entities.map((entity, index) => (
                                         <th key={entity.id} aria-sort={ariaSort(`entity:${entity.id}`)}>
@@ -117,10 +141,23 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
                                             </button>
                                         </th>
                                     ))}
-                                    <th aria-sort={ariaSort('delta')}>
-                                        {headerButton('delta', `Δ vs ${baseEntity?.name || 'base'}`)}
-                                    </th>
-                                    <th aria-sort={ariaSort('pct')}>{headerButton('pct', '% vs base')}</th>
+                                    {nonBase.map((entity) => (
+                                        <th key={entity.id} aria-sort={ariaSort(`delta:${entity.id}`)}>
+                                            <button
+                                                type="button"
+                                                className="compare-table-sort is-stacked"
+                                                onClick={() => toggleSort(`delta:${entity.id}`)}
+                                            >
+                                                <span className="compare-table-sort-main">
+                                                    Δ {entity.name}
+                                                    <span aria-hidden="true">
+                                                        {sortIndicator(`delta:${entity.id}`)}
+                                                    </span>
+                                                </span>
+                                                <span className="compare-table-sort-sub">vs {baseEntity?.name}</span>
+                                            </button>
+                                        </th>
+                                    ))}
                                 </tr>
                             </thead>
                             <tbody>
@@ -129,15 +166,34 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
                                         <td className="compare-table-name">{row.name}</td>
                                         {entities.map((entity) => (
                                             <td key={entity.id} className="compare-table-number">
-                                                {formatMetricValue(metric, row.values[entity.id] ?? 0)}
+                                                {formatMetricValue(metric, entityValue(row, entity.id))}
                                             </td>
                                         ))}
-                                        <td
-                                            className={`compare-table-number ${row.delta > 0 ? 'up' : row.delta < 0 ? 'down' : ''}`}
-                                        >
-                                            {formatSignedMetric(metric, row.delta)}
-                                        </td>
-                                        <td className="compare-table-number">{formatSignedPercent(row.pct)}</td>
+                                        {nonBase.map((entity) => {
+                                            const { delta, pct } = deltaAgainstBase(row, entity.id);
+                                            if (Math.abs(delta) < 0.005)
+                                                return (
+                                                    <td key={entity.id} className="compare-table-number">
+                                                        <span className="compare-delta flat">—</span>
+                                                    </td>
+                                                );
+                                            const direction = delta > 0 ? 'up' : 'down';
+                                            return (
+                                                <td key={entity.id} className="compare-table-number">
+                                                    <span className={`compare-delta ${direction}`}>
+                                                        <span className="compare-delta-main">
+                                                            <span aria-hidden="true">
+                                                                {direction === 'up' ? '▲' : '▼'}
+                                                            </span>{' '}
+                                                            {formatSignedMetric(metric, delta)}
+                                                        </span>
+                                                        <span className="compare-delta-sub">
+                                                            {formatSignedPercent(pct)}
+                                                        </span>
+                                                    </span>
+                                                </td>
+                                            );
+                                        })}
                                     </tr>
                                 ))}
                             </tbody>

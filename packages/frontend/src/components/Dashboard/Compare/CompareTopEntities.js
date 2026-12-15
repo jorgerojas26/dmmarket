@@ -5,16 +5,15 @@ import { DIMENSION_LABELS, ENTITY_COLORS, EXPLAIN_LABELS, EXPLAIN_PLURALS, forma
 
 const TOP_N = 5;
 const OTHER_LABELS = {
-    ruta: 'la otra ruta',
-    cliente: 'el otro cliente',
-    producto: 'el otro producto',
-    categoria: 'la otra categoría',
+    ruta: { single: 'la otra ruta', plural: 'las otras rutas' },
+    cliente: { single: 'el otro cliente', plural: 'los otros clientes' },
+    producto: { single: 'el otro producto', plural: 'los otros productos' },
+    categoria: { single: 'la otra categoría', plural: 'las otras categorías' },
 };
 
 const CompareTopEntities = ({
+    entities,
     dimension,
-    baseEntity,
-    compareEntity,
     breakdown,
     loading,
     metric,
@@ -24,77 +23,78 @@ const CompareTopEntities = ({
     onExplainByChange,
 }) => {
     const [highlightId, setHighlightId] = useState(null);
-    const rankings = useMemo(() => {
-        const pair = [baseEntity, compareEntity].filter(Boolean);
-        return pair.map((entity) => {
-            const list = (breakdown || [])
-                .map((row) => ({
-                    id: row.id,
-                    name: row.name,
-                    value: Number(row.values?.[entity.id]?.[metric] ?? 0),
-                    clients: row.values?.[entity.id]?.clients ?? null,
-                }))
-                .filter((row) => row.value > 0)
-                .sort((first, second) => second.value - first.value || first.name.localeCompare(second.name, 'es'));
-            return {
-                entity,
-                list,
-                rankById: new Map(list.map((row, index) => [row.id, index + 1])),
-                valueById: new Map(
-                    (breakdown || []).map((row) => [row.id, Number(row.values?.[entity.id]?.[metric] ?? 0)]),
-                ),
-                total: Number(entity.kpis?.[metric] ?? 0),
-            };
-        });
-    }, [baseEntity, compareEntity, breakdown, metric]);
+    const rankings = useMemo(
+        () =>
+            entities.map((entity, index) => {
+                const list = (breakdown || [])
+                    .map((row) => ({
+                        id: row.id,
+                        name: row.name,
+                        value: Number(row.values?.[entity.id]?.[metric] ?? 0),
+                        clients: row.values?.[entity.id]?.clients ?? null,
+                    }))
+                    .filter((row) => row.value > 0)
+                    .sort((first, second) => second.value - first.value || first.name.localeCompare(second.name, 'es'));
+                return {
+                    entity,
+                    color: ENTITY_COLORS[index % ENTITY_COLORS.length],
+                    list,
+                    rankById: new Map(list.map((row, position) => [row.id, position + 1])),
+                    valueById: new Map(
+                        (breakdown || []).map((row) => [row.id, Number(row.values?.[entity.id]?.[metric] ?? 0)]),
+                    ),
+                    total: Number(entity.kpis?.[metric] ?? 0),
+                };
+            }),
+        [entities, breakdown, metric],
+    );
 
     const plural = EXPLAIN_PLURALS[explainBy];
     const singular = DIMENSION_LABELS[dimension]?.singular || 'entidad';
     const title = `Mejores ${plural} de cada ${singular}`;
+    const labels = OTHER_LABELS[dimension] || { single: 'la otra columna', plural: 'las otras columnas' };
+    const otherLabel = rankings.length > 2 ? labels.plural : labels.single;
     const topLists = rankings.map((ranking) => ranking.list.slice(0, TOP_N));
     const shares = topLists.flatMap((list, index) =>
         list.map((row) => (rankings[index].total > 0 ? (row.value / rankings[index].total) * 100 : 0)),
     );
     const maxShare = Math.max(0, ...shares) || 1;
 
-    const baseTopIds = new Set((topLists[0] || []).map((row) => row.id));
-    const topOverlap = (topLists[1] || []).filter((row) => baseTopIds.has(row.id)).length;
-    const otherLabel = OTHER_LABELS[dimension] || 'la otra columna';
+    const topCounts = new Map();
+    for (const list of topLists) for (const row of list) topCounts.set(row.id, (topCounts.get(row.id) || 0) + 1);
+    const overlapCount = [...topCounts.values()].filter((count) => count >= 2).length;
 
-    const catalog = useMemo(() => {
-        const sides = {
-            base: { count: 0, total: 0, items: [] },
-            target: { count: 0, total: 0, items: [] },
-        };
-        if (!breakdown || !baseEntity || !compareEntity) return sides;
+    const exclusives = useMemo(() => {
+        const sides = new Map(entities.map((entity) => [entity.id, { count: 0, total: 0, items: [] }]));
+        if (!breakdown) return sides;
         for (const row of breakdown) {
-            const baseSales = Number(row.values?.[baseEntity.id]?.sales ?? 0);
-            const targetSales = Number(row.values?.[compareEntity.id]?.sales ?? 0);
-            if (baseSales > 0 === targetSales > 0) continue;
-            const isBase = baseSales > 0;
-            const side = isBase ? sides.base : sides.target;
-            const entityId = isBase ? baseEntity.id : compareEntity.id;
-            const amount = Number(row.values?.[entityId]?.[metric] ?? 0);
+            const selling = entities.filter((entity) => Number(row.values?.[entity.id]?.sales ?? 0) > 0);
+            if (selling.length !== 1) continue;
+            const entity = selling[0];
+            const side = sides.get(entity.id);
+            const amount = Number(row.values?.[entity.id]?.[metric] ?? 0);
             side.count += 1;
             side.total += amount;
             side.items.push({ id: row.id, name: row.name, amount });
         }
-        for (const side of [sides.base, sides.target])
+        for (const side of sides.values())
             side.items.sort(
                 (first, second) => second.amount - first.amount || first.name.localeCompare(second.name, 'es'),
             );
         return sides;
-    }, [breakdown, baseEntity, compareEntity, metric]);
+    }, [breakdown, entities, metric]);
 
-    const exclusiveTitle = (side, entity, other) => {
-        if (!side.count) return `Sin ${plural} con ventas solo en ${entity?.name}.`;
+    const exclusiveTitle = (side, entity) => {
+        if (!side?.count) return `Sin ${plural} con ventas solo en ${entity.name}.`;
         const sample = side.items
             .slice(0, 3)
             .map((item) => `${item.name} (${formatMetricValue(metric, item.amount)})`)
             .join(', ');
-        return `Solo con ventas en ${entity?.name} y sin ventas en ${other?.name}: ${sample}${
-            side.count > 3 ? '…' : ''
-        }`;
+        const others = entities
+            .filter((other) => other.id !== entity.id)
+            .map((other) => other.name)
+            .join(', ');
+        return `Solo con ventas en ${entity.name} y sin ventas en ${others}: ${sample}${side.count > 3 ? '…' : ''}`;
     };
 
     return (
@@ -104,9 +104,9 @@ const CompareTopEntities = ({
                     title={title}
                     help={{
                         que: `Top ${TOP_N} de ${plural} por ${metricLabel.toLowerCase()} en cada entidad, comparados por participación (%) dentro de su propia entidad.`,
-                        leer: `Las barras muestran la participación de cada fila en el total de su entidad, así se comparan entidades de distinto tamaño. El punto de color con # indica el puesto de la fila en ${otherLabel}; «Solo aquí» significa que no tiene ventas en ${otherLabel}. Pasa el cursor por una fila para ubicar su par en la otra columna.`,
+                        leer: `Las barras muestran la participación de cada fila en el total de su entidad, así se comparan entidades de distinto tamaño. El punto de color con # indica el puesto de la fila en ${otherLabel}; «Solo aquí» significa que no tiene ventas en ${otherLabel}. Pasa el cursor por una fila para ubicar sus pares en las otras columnas.`,
                         servir: `Ver qué ${plural} empujan cada entidad y cuáles son oportunidad de surtido o venta cruzada.`,
-                        accion: `Llevar las filas «Solo aquí» a la entidad que no las vende y reforzar las que aparecen en las dos pero en puesto bajo.`,
+                        accion: `Llevar las filas «Solo aquí» a la entidad que no las vende y reforzar las que aparecen en varias pero en puesto bajo.`,
                     }}
                 />
                 {explainByOptions.length > 1 && (
@@ -130,19 +130,16 @@ const CompareTopEntities = ({
                 <div className="compare-empty">Cargando ranking…</div>
             ) : (
                 <>
-                    <div className="compare-duel">
-                        {rankings.map((ranking, index) => {
-                            const otherRanking = rankings[1 - index];
+                    <div className={`compare-duel${rankings.length > 2 ? ' cols-3' : ''}`}>
+                        {rankings.map((ranking) => {
                             const top = ranking.list.slice(0, TOP_N);
                             const topTotal = top.reduce((sum, row) => sum + row.value, 0);
                             const concentration = ranking.total > 0 ? (topTotal / ranking.total) * 100 : 0;
+                            const otherRankings = rankings.filter((other) => other.entity.id !== ranking.entity.id);
                             return (
                                 <div className="compare-duel-col" key={ranking.entity.id}>
                                     <div className="compare-duel-head">
-                                        <span
-                                            className="compare-entity-dot"
-                                            style={{ background: ENTITY_COLORS[index % ENTITY_COLORS.length] }}
-                                        />
+                                        <span className="compare-entity-dot" style={{ background: ranking.color }} />
                                         <span className="compare-duel-name" title={ranking.entity.name}>
                                             {ranking.entity.name}
                                         </span>
@@ -157,11 +154,13 @@ const CompareTopEntities = ({
                                     ) : (
                                         <ul className="compare-duel-list">
                                             {top.map((row, position) => {
-                                                const otherRank = otherRanking?.rankById.get(row.id);
                                                 const share = ranking.total > 0 ? (row.value / ranking.total) * 100 : 0;
                                                 const entityClients = Number(ranking.entity.kpis?.clients) || 0;
                                                 const showClients =
                                                     explainBy !== 'cliente' && entityClients > 1 && row.clients != null;
+                                                const presentInOthers = otherRankings.filter((other) =>
+                                                    other.rankById.has(row.id),
+                                                );
                                                 return (
                                                     <li
                                                         className={`compare-duel-row${
@@ -181,44 +180,66 @@ const CompareTopEntities = ({
                                                                 <span className="compare-duel-item" title={row.name}>
                                                                     {row.name}
                                                                 </span>
-                                                                {otherRank ? (
-                                                                    <span
-                                                                        className="compare-tag other-rank"
-                                                                        title={`En ${otherRanking.entity.name}: puesto #${otherRank} · ${formatMetricValue(
-                                                                            metric,
-                                                                            otherRanking.valueById.get(row.id) || 0,
-                                                                        )} (${
-                                                                            otherRanking.total > 0
-                                                                                ? formatPercent(
-                                                                                      ((otherRanking.valueById.get(
-                                                                                          row.id,
-                                                                                      ) || 0) /
-                                                                                          otherRanking.total) *
-                                                                                          100,
-                                                                                  )
-                                                                                : formatPercent(0)
-                                                                        } de su ${metricLabel.toLowerCase()})`}
-                                                                    >
+                                                                <span className="compare-duel-tags">
+                                                                    {presentInOthers.length === 0 ? (
                                                                         <span
-                                                                            className="compare-tag-dot"
-                                                                            style={{
-                                                                                background:
-                                                                                    ENTITY_COLORS[
-                                                                                        (index + 1) %
-                                                                                            ENTITY_COLORS.length
-                                                                                    ],
-                                                                            }}
-                                                                        />
-                                                                        #{otherRank}
-                                                                    </span>
-                                                                ) : (
-                                                                    <span
-                                                                        className="compare-tag exclusive"
-                                                                        title={`Sin ventas en ${otherRanking?.entity.name} en el período`}
-                                                                    >
-                                                                        Solo aquí
-                                                                    </span>
-                                                                )}
+                                                                            className="compare-tag exclusive"
+                                                                            title={`Sin ventas en ${otherRankings
+                                                                                .map((other) => other.entity.name)
+                                                                                .join(', ')} en el período`}
+                                                                        >
+                                                                            Solo aquí
+                                                                        </span>
+                                                                    ) : (
+                                                                        otherRankings.map((other) => {
+                                                                            const rank = other.rankById.get(row.id);
+                                                                            if (!rank)
+                                                                                return (
+                                                                                    <span
+                                                                                        key={other.entity.id}
+                                                                                        className="compare-tag other-rank absent"
+                                                                                        title={`Sin ventas en ${other.entity.name} en el período`}
+                                                                                    >
+                                                                                        <span
+                                                                                            className="compare-tag-dot"
+                                                                                            style={{
+                                                                                                background: other.color,
+                                                                                            }}
+                                                                                        />
+                                                                                        —
+                                                                                    </span>
+                                                                                );
+                                                                            const otherValue =
+                                                                                other.valueById.get(row.id) || 0;
+                                                                            const otherShare =
+                                                                                other.total > 0
+                                                                                    ? (otherValue / other.total) * 100
+                                                                                    : 0;
+                                                                            return (
+                                                                                <span
+                                                                                    key={other.entity.id}
+                                                                                    className="compare-tag other-rank"
+                                                                                    title={`En ${
+                                                                                        other.entity.name
+                                                                                    }: puesto #${rank} · ${formatMetricValue(
+                                                                                        metric,
+                                                                                        otherValue,
+                                                                                    )} (${formatPercent(
+                                                                                        otherShare,
+                                                                                    )} de su ${metricLabel.toLowerCase()})`}
+                                                                                >
+                                                                                    <span
+                                                                                        className="compare-tag-dot"
+                                                                                        style={{
+                                                                                            background: other.color,
+                                                                                        }}
+                                                                                    />
+                                                                                    #{rank}
+                                                                                </span>
+                                                                            );
+                                                                        })
+                                                                    )}
+                                                                </span>
                                                                 <strong className="compare-duel-value">
                                                                     {formatMetricValue(metric, row.value)}
                                                                 </strong>
@@ -229,10 +250,7 @@ const CompareTopEntities = ({
                                                                         className="compare-duel-bar-fill"
                                                                         style={{
                                                                             width: `${(share / maxShare) * 100}%`,
-                                                                            background:
-                                                                                ENTITY_COLORS[
-                                                                                    index % ENTITY_COLORS.length
-                                                                                ],
+                                                                            background: ranking.color,
                                                                         }}
                                                                     />
                                                                 </div>
@@ -275,34 +293,30 @@ const CompareTopEntities = ({
                     <div className="compare-duel-summary">
                         <span
                             className="compare-duel-stat"
-                            title={`${plural} que aparecen en el top ${TOP_N} de las dos entidades.`}
+                            title={`${plural} que aparecen en ${
+                                rankings.length > 2 ? '2 o más' : 'los dos'
+                            } top ${TOP_N}.`}
                         >
-                            <strong>{topOverlap}</strong> en los dos top {TOP_N}
+                            <strong>{overlapCount}</strong> en {rankings.length > 2 ? '2 o más' : 'los dos'} top {TOP_N}
                         </span>
-                        <span
-                            className="compare-duel-stat"
-                            title={exclusiveTitle(catalog.base, baseEntity, compareEntity)}
-                        >
-                            Solo en {baseEntity?.name}: <strong>{catalog.base.count}</strong>
-                            {catalog.base.count > 0 && (
-                                <span className="compare-duel-stat-amount">
-                                    {' '}
-                                    · {formatMetricValue(metric, catalog.base.total)}
+                        {rankings.map((ranking) => {
+                            const side = exclusives.get(ranking.entity.id);
+                            return (
+                                <span
+                                    className="compare-duel-stat"
+                                    key={ranking.entity.id}
+                                    title={exclusiveTitle(side, ranking.entity)}
+                                >
+                                    Solo en {ranking.entity.name}: <strong>{side?.count || 0}</strong>
+                                    {side?.count > 0 && (
+                                        <span className="compare-duel-stat-amount">
+                                            {' '}
+                                            · {formatMetricValue(metric, side.total)}
+                                        </span>
+                                    )}
                                 </span>
-                            )}
-                        </span>
-                        <span
-                            className="compare-duel-stat"
-                            title={exclusiveTitle(catalog.target, compareEntity, baseEntity)}
-                        >
-                            Solo en {compareEntity?.name}: <strong>{catalog.target.count}</strong>
-                            {catalog.target.count > 0 && (
-                                <span className="compare-duel-stat-amount">
-                                    {' '}
-                                    · {formatMetricValue(metric, catalog.target.total)}
-                                </span>
-                            )}
-                        </span>
+                            );
+                        })}
                     </div>
                 </>
             )}

@@ -115,9 +115,8 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                             <CompareFactors baseEntity={baseEntity} compareEntity={targetEntity} />
                         )}
                         <CompareTopEntities
+                            entities={entities}
                             dimension={dimension}
-                            baseEntity={baseEntity}
-                            compareEntity={targetEntity}
                             breakdown={breakdown}
                             loading={breakdownLoading}
                             metric={selectedMetric}
@@ -162,8 +161,6 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                                         metric={selectedMetric}
                                         metricLabel={metricLabel}
                                         explainBy={activeExplainBy}
-                                        baseId={baseEntity?.id}
-                                        compareId={targetEntity?.id}
                                     />
                                 </div>
                             )}
