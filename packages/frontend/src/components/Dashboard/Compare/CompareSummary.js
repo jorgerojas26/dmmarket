@@ -20,6 +20,7 @@ const buildRows = (financial, dimension) => [
         : []),
     { key: 'avgTicket', label: 'Ticket promedio', kind: 'currency' },
     { key: 'quantity', label: 'Unidades', kind: 'number' },
+    { key: 'weight', label: 'Peso', kind: 'weight' },
 ];
 
 const CompareSummary = ({ entities, financial, dimension }) => {
@@ -27,8 +28,11 @@ const CompareSummary = ({ entities, financial, dimension }) => {
     const baseEntity = entities[0];
     if (!baseEntity) return null;
 
-    const metricValue = (entity, def) =>
-        def.derived ? def.derived(entity.kpis || {}) : Number(entity.kpis?.[def.key] ?? 0);
+    const metricValue = (entity, def) => {
+        if (def.derived) return def.derived(entity.kpis || {});
+        if (def.key === 'weight') return entity.kpis?.weight ?? null;
+        return Number(entity.kpis?.[def.key] ?? 0);
+    };
 
     const renderDelta = (def, value, baseValue) => {
         if (value == null || baseValue == null) return <span className="compare-delta flat">—</span>;

@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { formatCurrency, formatNumber, formatPercent, getReportCurrency } from 'utils/format';
+import { formatCurrency, formatNumber, formatPercent, formatWeight, getReportCurrency } from 'utils/format';
 
 export const MAX_COMPARE_ENTITIES = 3;
 export const entityId = (value) => (value == null ? '__none__' : String(value) === '' ? '__empty__' : String(value));
@@ -61,6 +61,7 @@ export const formatKpiValue = (kind, value) => {
     if (kind === 'decimal')
         return number.toLocaleString('es-VE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     if (kind === 'count') return formatNumber(Math.round(number));
+    if (kind === 'weight') return formatWeight(number);
     return formatNumber(number);
 };
 

@@ -1,3 +1,4 @@
+const { productWeightColumn } = require("../product-weight");
 const { exactKey, roundAmount } = require("../utils/report-aggregation");
 const { reportId } = require("../utils/report-identity");
 const { salesBase, financialFields, lookupNames, fail } = require("./sales");
@@ -166,13 +167,21 @@ async function compare(transaction, access, query) {
   const entity = DIMENSIONS[dimension];
   const explain = DIMENSIONS[explainBy];
 
+  const weightColumn = await productWeightColumn(transaction, "p");
   const entityRows = await filterEntities(base.clone(), entity.column, ids)
-    .select({ id: entity.column, ...metricColumns(transaction, invoice, financial, { clients: true }) })
+    .select({
+      id: entity.column,
+      ...metricColumns(transaction, invoice, financial, { clients: true }),
+      weight: transaction.raw(
+        `CASE WHEN COUNT(${weightColumn}) = COUNT(*) THEN ROUND(SUM(sf.Cantidad * ${weightColumn}), 3) END`,
+      ),
+    })
     .groupByRaw("BINARY ??", [entity.column]);
   const entityNames = await lookupNames(transaction, entity.table, entity.idColumn, entity.nameColumn, ids);
   const entityById = new Map(entityRows.map((row) => [normalizeId(row.id), row]));
   const entities = ids.map((id) => {
-    const values = valuesFromRow(entityById.get(id) || {}, financial, true);
+    const row = entityById.get(id);
+    const values = valuesFromRow(row || {}, financial, true);
     return {
       id,
       name: entity.label(id, entityNames.get(exactKey(id))),
@@ -180,6 +189,7 @@ async function compare(transaction, access, query) {
         sales: values.sales,
         ...(financial ? { profit: values.profit } : {}),
         quantity: values.quantity,
+        weight: row ? (row.weight == null ? null : Number(row.weight)) : 0,
         invoices: values.invoices,
         clients: values.clients,
         avgTicket: values.invoices > 0 ? roundAmount(values.sales / values.invoices, 2) : 0,

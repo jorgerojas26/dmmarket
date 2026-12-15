@@ -65,6 +65,7 @@ test("compara rutas con activos, KPIs, serie diaria y oportunidades por producto
         sales: 640,
         profit: 376,
         quantity: 4,
+        weight: 6,
         invoices: 4,
         clients: 2,
         avgTicket: 160,
@@ -74,7 +75,16 @@ test("compara rutas con activos, KPIs, serie diaria y oportunidades por producto
     {
       id: "R2",
       name: "Ruta dos",
-      kpis: { sales: 110, profit: 65, quantity: 3, invoices: 2, clients: 1, avgTicket: 55, avgMarginPercent: 59.09 },
+      kpis: {
+        sales: 110,
+        profit: 65,
+        quantity: 3,
+        weight: 6,
+        invoices: 2,
+        clients: 1,
+        avgTicket: 55,
+        avgMarginPercent: 59.09,
+      },
     },
   ]);
   expect(first.body.series).toEqual([
@@ -134,6 +144,7 @@ test("compara clientes y explica la brecha por producto y por categoría", async
         sales: 340,
         profit: 176,
         quantity: 3,
+        weight: 5,
         invoices: 3,
         clients: 1,
         avgTicket: 113.33,
@@ -143,7 +154,16 @@ test("compara clientes y explica la brecha por producto y por categoría", async
     {
       id: "C2",
       name: "Cliente dos",
-      kpis: { sales: 110, profit: 65, quantity: 3, invoices: 2, clients: 1, avgTicket: 55, avgMarginPercent: 59.09 },
+      kpis: {
+        sales: 110,
+        profit: 65,
+        quantity: 3,
+        weight: 6,
+        invoices: 2,
+        clients: 1,
+        avgTicket: 55,
+        avgMarginPercent: 59.09,
+      },
     },
   ]);
   expect(byProduct.body.breakdown).toHaveLength(2);
@@ -187,8 +207,16 @@ test("sin rentabilidad la comparación omite utilidad y margen", async () => {
 
   expect(response.status).toBe(200);
   expect(response.body.entities).toEqual([
-    { id: "R", name: "Ruta sintética", kpis: { sales: 640, quantity: 4, invoices: 4, clients: 2, avgTicket: 160 } },
-    { id: "R2", name: "Ruta dos", kpis: { sales: 110, quantity: 3, invoices: 2, clients: 1, avgTicket: 55 } },
+    {
+      id: "R",
+      name: "Ruta sintética",
+      kpis: { sales: 640, quantity: 4, weight: 6, invoices: 4, clients: 2, avgTicket: 160 },
+    },
+    {
+      id: "R2",
+      name: "Ruta dos",
+      kpis: { sales: 110, quantity: 3, weight: 6, invoices: 2, clients: 1, avgTicket: 55 },
+    },
   ]);
   expect(response.body.series[0].values.R).toEqual({ sales: 100, quantity: 1, invoices: 1 });
   expect(response.body.breakdown.find((row) => row.id === "P").values.R).toEqual({
@@ -216,6 +244,7 @@ test("la comparación respeta el perfil comercial asignado", async () => {
         sales: 100,
         profit: 39,
         quantity: 1,
+        weight: 2,
         invoices: 1,
         clients: 1,
         avgTicket: 100,
@@ -225,7 +254,16 @@ test("la comparación respeta el perfil comercial asignado", async () => {
     {
       id: "R2",
       name: "Ruta dos",
-      kpis: { sales: 110, profit: 65, quantity: 3, invoices: 2, clients: 1, avgTicket: 55, avgMarginPercent: 59.09 },
+      kpis: {
+        sales: 110,
+        profit: 65,
+        quantity: 3,
+        weight: 6,
+        invoices: 2,
+        clients: 1,
+        avgTicket: 55,
+        avgMarginPercent: 59.09,
+      },
     },
   ]);
   expect(response.body.breakdown).toEqual([
@@ -259,6 +297,7 @@ test("showNoe compara las líneas propias y conserva entidades sin ventas", asyn
         sales: 300,
         profit: 146,
         quantity: 2,
+        weight: 4,
         invoices: 2,
         clients: 1,
         avgTicket: 150,
@@ -268,7 +307,16 @@ test("showNoe compara las líneas propias y conserva entidades sin ventas", asyn
     {
       id: "R2",
       name: "Ruta dos",
-      kpis: { sales: 0, profit: 0, quantity: 0, invoices: 0, clients: 0, avgTicket: 0, avgMarginPercent: 0 },
+      kpis: {
+        sales: 0,
+        profit: 0,
+        quantity: 0,
+        weight: 0,
+        invoices: 0,
+        clients: 0,
+        avgTicket: 0,
+        avgMarginPercent: 0,
+      },
     },
   ]);
   expect(response.body.series).toEqual([
