@@ -697,6 +697,75 @@
     font-size: 0.74rem;
 }
 
+.compare-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.compare-skeleton {
+    display: inline-block;
+    vertical-align: middle;
+    border-radius: 4px;
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.05) 25%,
+        rgba(255, 255, 255, 0.11) 50%,
+        rgba(255, 255, 255, 0.05) 75%
+    );
+    background-size: 200% 100%;
+    animation: compare-skeleton-shimmer 1.3s ease-in-out infinite;
+}
+
+@keyframes compare-skeleton-shimmer {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .compare-skeleton {
+        animation: none;
+    }
+}
+
+.compare-skeleton-line {
+    height: 10px;
+}
+
+.compare-skeleton-rank {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    margin-top: 1px;
+}
+
+.compare-skeleton-tag {
+    width: 42px;
+    height: 16px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.compare-skeleton-bar {
+    height: 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.compare-skeleton-table td {
+    height: 29px;
+}
+
 /* ── Duelo de rankings ── */
 .compare-duel {
     display: grid;

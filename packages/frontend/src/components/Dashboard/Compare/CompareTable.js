@@ -3,6 +3,7 @@ import PanelHelpTitle from '../PanelHelpTitle';
 import { ENTITY_COLORS, EXPLAIN_LABELS, formatMetricValue, formatSignedMetric, formatSignedPercent } from './compare';
 
 const PAGE_SIZE = 25;
+const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5', 's6'];
 
 const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, explainBy }) => {
     const baseEntity = entities[0];
@@ -82,6 +83,47 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
     const ariaSort = (key) => (activeSort.key === key ? (activeSort.desc ? 'descending' : 'ascending') : 'none');
 
     const explainLabel = EXPLAIN_LABELS[explainBy].toLowerCase();
+    const headerRow = (
+        <tr>
+            <th aria-sort={ariaSort('name')}>
+                <button type="button" className="compare-table-sort" onClick={() => toggleSort('name')}>
+                    {EXPLAIN_LABELS[explainBy]}
+                    <span aria-hidden="true">{sortIndicator('name')}</span>
+                </button>
+            </th>
+            {entities.map((entity, index) => (
+                <th key={entity.id} aria-sort={ariaSort(`entity:${entity.id}`)}>
+                    <button
+                        type="button"
+                        className="compare-table-sort"
+                        onClick={() => toggleSort(`entity:${entity.id}`)}
+                    >
+                        <span
+                            className="compare-entity-dot"
+                            style={{ background: ENTITY_COLORS[index % ENTITY_COLORS.length] }}
+                        />
+                        {entity.name}
+                        <span aria-hidden="true">{sortIndicator(`entity:${entity.id}`)}</span>
+                    </button>
+                </th>
+            ))}
+            {nonBase.map((entity) => (
+                <th key={entity.id} aria-sort={ariaSort(`delta:${entity.id}`)}>
+                    <button
+                        type="button"
+                        className="compare-table-sort is-stacked"
+                        onClick={() => toggleSort(`delta:${entity.id}`)}
+                    >
+                        <span className="compare-table-sort-main">
+                            Δ {entity.name}
+                            <span aria-hidden="true">{sortIndicator(`delta:${entity.id}`)}</span>
+                        </span>
+                        <span className="compare-table-sort-sub">vs {baseEntity?.name}</span>
+                    </button>
+                </th>
+            ))}
+        </tr>
+    );
 
     return (
         <section className="compare-section">
@@ -106,60 +148,43 @@ const CompareTable = ({ entities, breakdown, loading, metric, metricLabel, expla
                 </div>
             </div>
             {loading ? (
-                <div className="compare-empty">Cargando detalle…</div>
+                <div className="compare-table-wrap" aria-busy="true">
+                    <span className="compare-sr-only" role="status">
+                        Cargando detalle…
+                    </span>
+                    <table className="compare-table compare-skeleton-table">
+                        <thead>{headerRow}</thead>
+                        <tbody>
+                            {SKELETON_KEYS.map((key, row) => (
+                                <tr key={key}>
+                                    <td className="compare-table-name">
+                                        <span
+                                            className="compare-skeleton"
+                                            style={{ width: 120 + ((row * 23) % 80), height: 10 }}
+                                        />
+                                    </td>
+                                    {entities.map((entity) => (
+                                        <td key={entity.id} className="compare-table-number">
+                                            <span className="compare-skeleton" style={{ width: 58, height: 10 }} />
+                                        </td>
+                                    ))}
+                                    {nonBase.map((entity) => (
+                                        <td key={entity.id} className="compare-table-number">
+                                            <span className="compare-skeleton" style={{ width: 96, height: 10 }} />
+                                        </td>
+                                    ))}
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             ) : sorted.length === 0 ? (
                 <div className="compare-empty">Sin datos para mostrar.</div>
             ) : (
                 <>
                     <div className="compare-table-wrap">
                         <table className="compare-table">
-                            <thead>
-                                <tr>
-                                    <th aria-sort={ariaSort('name')}>
-                                        <button
-                                            type="button"
-                                            className="compare-table-sort"
-                                            onClick={() => toggleSort('name')}
-                                        >
-                                            {EXPLAIN_LABELS[explainBy]}
-                                            <span aria-hidden="true">{sortIndicator('name')}</span>
-                                        </button>
-                                    </th>
-                                    {entities.map((entity, index) => (
-                                        <th key={entity.id} aria-sort={ariaSort(`entity:${entity.id}`)}>
-                                            <button
-                                                type="button"
-                                                className="compare-table-sort"
-                                                onClick={() => toggleSort(`entity:${entity.id}`)}
-                                            >
-                                                <span
-                                                    className="compare-entity-dot"
-                                                    style={{ background: ENTITY_COLORS[index % ENTITY_COLORS.length] }}
-                                                />
-                                                {entity.name}
-                                                <span aria-hidden="true">{sortIndicator(`entity:${entity.id}`)}</span>
-                                            </button>
-                                        </th>
-                                    ))}
-                                    {nonBase.map((entity) => (
-                                        <th key={entity.id} aria-sort={ariaSort(`delta:${entity.id}`)}>
-                                            <button
-                                                type="button"
-                                                className="compare-table-sort is-stacked"
-                                                onClick={() => toggleSort(`delta:${entity.id}`)}
-                                            >
-                                                <span className="compare-table-sort-main">
-                                                    Δ {entity.name}
-                                                    <span aria-hidden="true">
-                                                        {sortIndicator(`delta:${entity.id}`)}
-                                                    </span>
-                                                </span>
-                                                <span className="compare-table-sort-sub">vs {baseEntity?.name}</span>
-                                            </button>
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
+                            <thead>{headerRow}</thead>
                             <tbody>
                                 {shown.map((row) => (
                                     <tr key={row.id}>

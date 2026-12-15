@@ -4,6 +4,8 @@ import PanelHelpTitle from '../PanelHelpTitle';
 import { DIMENSION_LABELS, ENTITY_COLORS, EXPLAIN_LABELS, EXPLAIN_PLURALS, formatMetricValue } from './compare';
 
 const TOP_N = 5;
+const SKELETON_KEYS = ['s1', 's2', 's3', 's4', 's5'];
+const SUMMARY_KEYS = ['sum1', 'sum2', 'sum3', 'sum4'];
 const OTHER_LABELS = {
     ruta: { single: 'la otra ruta', plural: 'las otras rutas' },
     cliente: { single: 'el otro cliente', plural: 'los otros clientes' },
@@ -127,7 +129,78 @@ const CompareTopEntities = ({
                 )}
             </div>
             {loading ? (
-                <div className="compare-empty">Cargando ranking…</div>
+                <div aria-busy="true">
+                    <span className="compare-sr-only" role="status">
+                        Cargando ranking…
+                    </span>
+                    <div className={`compare-duel${entities.length > 2 ? ' cols-3' : ''}`}>
+                        {entities.map((entity, index) => (
+                            <div className="compare-duel-col" key={entity.id}>
+                                <div className="compare-duel-head">
+                                    <span
+                                        className="compare-entity-dot"
+                                        style={{ background: ENTITY_COLORS[index % ENTITY_COLORS.length] }}
+                                    />
+                                    <span className="compare-duel-name" title={entity.name}>
+                                        {entity.name}
+                                    </span>
+                                    <span className="compare-skeleton" style={{ width: 74, height: 10 }} />
+                                </div>
+                                <ul className="compare-duel-list">
+                                    {SKELETON_KEYS.map((key, row) => (
+                                        <li className="compare-duel-row" key={key}>
+                                            <span className="compare-skeleton compare-skeleton-rank" />
+                                            <div className="compare-duel-body">
+                                                <div className="compare-duel-line">
+                                                    <span className="compare-duel-item">
+                                                        <span
+                                                            className="compare-skeleton compare-skeleton-line"
+                                                            style={{ width: `${52 + ((row * 17) % 34)}%` }}
+                                                        />
+                                                    </span>
+                                                    <span className="compare-skeleton compare-skeleton-tag" />
+                                                    <strong className="compare-duel-value">
+                                                        <span
+                                                            className="compare-skeleton compare-skeleton-line"
+                                                            style={{ width: 56 }}
+                                                        />
+                                                    </strong>
+                                                </div>
+                                                <div className="compare-duel-bar-line">
+                                                    <span
+                                                        className="compare-skeleton compare-skeleton-bar"
+                                                        style={{ width: 44 + ((row * 11) % 34) }}
+                                                    />
+                                                    <span
+                                                        className="compare-skeleton compare-skeleton-line"
+                                                        style={{ width: 26 }}
+                                                    />
+                                                    <span
+                                                        className="compare-skeleton compare-skeleton-line"
+                                                        style={{ width: 96 }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="compare-duel-legend">
+                        <span className="compare-skeleton compare-skeleton-line" style={{ width: 118 }} />
+                        <span className="compare-skeleton compare-skeleton-line" style={{ width: 152 }} />
+                    </div>
+                    <div className="compare-duel-summary">
+                        {SUMMARY_KEYS.slice(0, entities.length + 1).map((key, index) => (
+                            <span
+                                className="compare-skeleton compare-skeleton-line"
+                                key={key}
+                                style={{ width: index === 0 ? 92 : 170 }}
+                            />
+                        ))}
+                    </div>
+                </div>
             ) : (
                 <>
                     <div className={`compare-duel${rankings.length > 2 ? ' cols-3' : ''}`}>
