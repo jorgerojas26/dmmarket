@@ -89,21 +89,18 @@ async function clientDashboard(transaction, access, query) {
   };
   const revenues = async (range) => {
     const { base, slave, invoice } = documents(range);
-    const rows = bounded(
-      await base
-        .leftJoin(`${slave} as sf`, `sf.${invoice}`, `mf.${invoice}`)
-        .select({
-          clientId: "mf.IdCliente",
-          total_usd: transaction.raw("ROUND(COALESCE(SUM(sf.Precio * sf.Cantidad), 0), 2)"),
-          invoice_count: transaction.raw("COUNT(DISTINCT ??)", [`mf.${invoice}`]),
-          ...(financial
-            ? { utilidad: transaction.raw("ROUND(COALESCE(SUM((sf.Precio - sf.Costo) * sf.Cantidad), 0), 2)") }
-            : {}),
-        })
-        .groupByRaw("BINARY mf.IdCliente")
-        .limit(5001),
-      5000,
-    );
+    const grouped = base
+      .leftJoin(`${slave} as sf`, `sf.${invoice}`, `mf.${invoice}`)
+      .select({
+        clientId: "mf.IdCliente",
+        total_usd: transaction.raw("ROUND(COALESCE(SUM(sf.Precio * sf.Cantidad), 0), 2)"),
+        invoice_count: transaction.raw("COUNT(DISTINCT ??)", [`mf.${invoice}`]),
+        ...(financial
+          ? { utilidad: transaction.raw("ROUND(COALESCE(SUM((sf.Precio - sf.Costo) * sf.Cantidad), 0), 2)") }
+          : {}),
+      })
+      .groupByRaw("BINARY mf.IdCliente");
+    const rows = bounded(await transaction.from(grouped.as("revenues")).select("*").limit(5001), 5000);
     return rows.map((row) => ({
       ...row,
       name: catalogById.get(key(row.clientId))?.name || missingName("Cliente", row.clientId),

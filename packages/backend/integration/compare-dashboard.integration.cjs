@@ -446,3 +446,71 @@ test("parámetros inválidos y permisos ajenos se rechazan", async () => {
   expect((await noProfile.request(`${base}&dimension=ruta&explainBy=producto&id=R&id=R2`)).status).toBe(403);
   expect((await noProfile.request(`/api/dashboard/compare/options?${range}&dimension=ruta`)).status).toBe(403);
 });
+
+test("rutas con volumen alto conservan todos los clientes y el desglose completo", async () => {
+  const clients = Array.from({ length: 60 }, (_, index) => ({
+    IdCliente: `BC${String(index).padStart(2, "0")}`,
+    Empresa: `Cliente bulk ${index}`,
+    Ruta: "R3",
+  }));
+  const invoices = clients.map((client, index) => ({
+    IdFactura: `bulk-${index}`,
+    IdVend: "A",
+    IdCliente: client.IdCliente,
+    Fecha: "2026-01-10",
+    Anulada: false,
+  }));
+  const lines = [];
+  for (let index = 0; index < clients.length; index += 1)
+    for (let line = 0; line < 100; line += 1)
+      lines.push({ IdFactura: `bulk-${index}`, IdProducto: "P", Precio: 2, Costo: 1, Cantidad: 1 });
+  await environment.db("rutas").insert({ Id_Ruta: "R3", Nombre: "Ruta bulk" });
+  await environment.db("clientes").insert(clients);
+  await environment.db("masterfact").insert(invoices);
+  for (let offset = 0; offset < lines.length; offset += 500)
+    await environment.db("slavefact").insert(lines.slice(offset, offset + 500));
+
+  const client = await reader([
+    grant("sales.dashboard.read"),
+    grant("sales.dashboard.financial"),
+    grant("clients.dashboard.read"),
+    grant("sales.others.read"),
+  ]);
+  const comparison = await client.request(
+    `/api/dashboard/compare?${range}&dimension=ruta&explainBy=producto&id=R&id=R3`,
+  );
+  expect(comparison.status).toBe(200);
+  const bulk = comparison.body.entities.find((entity) => entity.id === "R3");
+  expect(bulk.kpis).toEqual({
+    sales: 12000,
+    profit: 6000,
+    quantity: 6000,
+    weight: 12000,
+    invoices: 60,
+    clients: 60,
+    avgTicket: 200,
+    avgMarginPercent: 50,
+  });
+  expect(comparison.body.breakdown.find((row) => row.id === "P").values.R3).toEqual({
+    sales: 12000,
+    profit: 6000,
+    quantity: 6000,
+    invoices: 60,
+    clients: 60,
+  });
+  expect(comparison.body.clients.filter((row) => row.current?.R3).length).toBe(60);
+  expect(comparison.body.clients.find((row) => row.id === "BC00").current.R3).toEqual({
+    sales: 200,
+    invoices: 1,
+  });
+
+  const dashboard = await client.request(`/api/clients/dashboard?${range}&ruta=R3`);
+  expect(dashboard.status).toBe(200);
+  expect(dashboard.body.kpis).toMatchObject({
+    totalClients: 60,
+    activeClients: 60,
+    activePercent: 100,
+    sinFacturar: 0,
+    avgFrequency: 1,
+  });
+});

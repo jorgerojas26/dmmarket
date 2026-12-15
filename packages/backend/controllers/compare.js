@@ -124,9 +124,12 @@ async function clientPortfolio(transaction, access, query, ids, previousRange) {
   });
   const loadRows = async (periodQuery) => {
     const { base } = salesBase(transaction, access, periodQuery);
-    const rows = await filterEntities(base, entity.column, ids)
+    const grouped = filterEntities(base, entity.column, ids)
       .select(columns())
-      .groupByRaw("BINARY ??, BINARY ??", ["mf.IdCliente", entity.column])
+      .groupByRaw("BINARY ??, BINARY ??", ["mf.IdCliente", entity.column]);
+    const rows = await transaction
+      .from(grouped.as("client_portfolio"))
+      .select("*")
       .limit(MAX_BREAKDOWN_ROWS + 1);
     if (rows.length > MAX_BREAKDOWN_ROWS) fail(413);
     return rows;
@@ -216,13 +219,16 @@ async function compare(transaction, access, query) {
     days.set(day, entry);
   }
 
-  const breakdownRows = await filterEntities(base.clone(), entity.column, ids)
+  const groupedBreakdown = filterEntities(base.clone(), entity.column, ids)
     .select({
       id: explain.column,
       entityId: entity.column,
       ...metricColumns(transaction, invoice, financial, { clients: true }),
     })
-    .groupByRaw("BINARY ??, BINARY ??", [explain.column, entity.column])
+    .groupByRaw("BINARY ??, BINARY ??", [explain.column, entity.column]);
+  const breakdownRows = await transaction
+    .from(groupedBreakdown.as("breakdown"))
+    .select("*")
     .limit(MAX_BREAKDOWN_ROWS + 1);
   if (breakdownRows.length > MAX_BREAKDOWN_ROWS) fail(413);
   const explainIds = [...new Set(breakdownRows.map((row) => normalizeId(row.id)))];
