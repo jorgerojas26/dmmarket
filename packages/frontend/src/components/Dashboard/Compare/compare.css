@@ -976,6 +976,10 @@
     min-width: 2px;
 }
 
+.compare-duel.cols-3 .compare-duel-bar {
+    width: 56px;
+}
+
 .compare-duel-share {
     color: #9ca3af;
     font-size: 0.68rem;
@@ -1003,6 +1007,11 @@
 
 .compare-duel-legend .compare-tag {
     font-size: 0.58rem;
+}
+
+.compare-legend-key {
+    color: #9ca3af;
+    font-weight: 600;
 }
 
 .compare-duel-summary {

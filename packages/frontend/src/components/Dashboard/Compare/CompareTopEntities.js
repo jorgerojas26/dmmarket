@@ -53,6 +53,11 @@ const CompareTopEntities = ({
 
     const plural = EXPLAIN_PLURALS[explainBy];
     const singular = DIMENSION_LABELS[dimension]?.singular || 'entidad';
+    const metricWord = metricLabel.toLowerCase();
+    const metricNoun = metric === 'profit' ? 'la utilidad' : 'las ventas';
+    const rowNoun = explainBy === 'categoria' ? 'esta categoría' : 'este producto';
+    const showClientStats =
+        explainBy !== 'cliente' && rankings.some((ranking) => (Number(ranking.entity.kpis?.clients) || 0) > 1);
     const title = `Mejores ${plural} de cada ${singular}`;
     const labels = OTHER_LABELS[dimension] || { single: 'la otra columna', plural: 'las otras columnas' };
     const otherLabel = rankings.length > 2 ? labels.plural : labels.single;
@@ -105,8 +110,8 @@ const CompareTopEntities = ({
                 <PanelHelpTitle
                     title={title}
                     help={{
-                        que: `Top ${TOP_N} de ${plural} por ${metricLabel.toLowerCase()} en cada entidad, comparados por participación (%) dentro de su propia entidad.`,
-                        leer: `Las barras muestran la participación de cada fila en el total de su entidad, así se comparan entidades de distinto tamaño. El punto de color con # indica el puesto de la fila en ${otherLabel}; «Solo aquí» significa que no tiene ventas en ${otherLabel}. Pasa el cursor por una fila para ubicar sus pares en las otras columnas.`,
+                        que: `Top ${TOP_N} de ${plural} por ${metricWord} en cada ${singular}, comparados por participación (%) dentro de su propia ${singular}.`,
+                        leer: `La barra y «% ${metricWord}» muestran el peso de la fila en ${metricNoun} de su ${singular}. «% clientes» es la parte de clientes activos de esa ${singular} que compraron la fila, con compradores/clientes activos entre paréntesis. «Top ${TOP_N}» es cuánto concentran los ${TOP_N} primeros en ${metricNoun} de la ${singular}. El punto de color con # indica el puesto de la fila en ${otherLabel}; «Solo aquí» significa que no tiene ventas en ${otherLabel}. Pasa el cursor por una fila para ubicar sus pares en las otras columnas.`,
                         servir: `Ver qué ${plural} empujan cada entidad y cuáles son oportunidad de surtido o venta cruzada.`,
                         accion: `Llevar las filas «Solo aquí» a la entidad que no las vende y reforzar las que aparecen en varias pero en puesto bajo.`,
                     }}
@@ -144,7 +149,7 @@ const CompareTopEntities = ({
                                     <span className="compare-duel-name" title={entity.name}>
                                         {entity.name}
                                     </span>
-                                    <span className="compare-skeleton" style={{ width: 74, height: 10 }} />
+                                    <span className="compare-skeleton" style={{ width: 116, height: 10 }} />
                                 </div>
                                 <ul className="compare-duel-list">
                                     {SKELETON_KEYS.map((key, row) => (
@@ -173,11 +178,11 @@ const CompareTopEntities = ({
                                                     />
                                                     <span
                                                         className="compare-skeleton compare-skeleton-line"
-                                                        style={{ width: 26 }}
+                                                        style={{ width: 52 }}
                                                     />
                                                     <span
                                                         className="compare-skeleton compare-skeleton-line"
-                                                        style={{ width: 96 }}
+                                                        style={{ width: 106 }}
                                                     />
                                                 </div>
                                             </div>
@@ -216,8 +221,13 @@ const CompareTopEntities = ({
                                         <span className="compare-duel-name" title={ranking.entity.name}>
                                             {ranking.entity.name}
                                         </span>
-                                        <span className="compare-duel-conc">
-                                            Top {TOP_N}: {formatPercent(concentration)}
+                                        <span
+                                            className="compare-duel-conc"
+                                            title={`Los ${TOP_N} ${plural} con más ${metricWord} acumulan ${formatPercent(
+                                                concentration,
+                                            )} del total de ${metricWord} de ${ranking.entity.name}.`}
+                                        >
+                                            Top {TOP_N}: {formatPercent(concentration)} de {metricWord}
                                         </span>
                                     </div>
                                     {top.length === 0 ? (
@@ -231,6 +241,10 @@ const CompareTopEntities = ({
                                                 const entityClients = Number(ranking.entity.kpis?.clients) || 0;
                                                 const showClients =
                                                     explainBy !== 'cliente' && entityClients > 1 && row.clients != null;
+                                                const penetration =
+                                                    entityClients > 0
+                                                        ? Math.round((row.clients / entityClients) * 100)
+                                                        : 0;
                                                 const presentInOthers = otherRankings.filter((other) =>
                                                     other.rankById.has(row.id),
                                                 );
@@ -327,16 +341,18 @@ const CompareTopEntities = ({
                                                                         }}
                                                                     />
                                                                 </div>
-                                                                <span className="compare-duel-share">
-                                                                    {formatPercent(share)}
+                                                                <span
+                                                                    className="compare-duel-share"
+                                                                    title={`Participación en ${metricWord} de ${ranking.entity.name}.`}
+                                                                >
+                                                                    {formatPercent(share)} {metricWord}
                                                                 </span>
                                                                 {showClients && (
-                                                                    <span className="compare-duel-clients">
-                                                                        {row.clients} de {entityClients} clientes (
-                                                                        {Math.round(
-                                                                            (row.clients / entityClients) * 100,
-                                                                        )}
-                                                                        %)
+                                                                    <span
+                                                                        className="compare-duel-clients"
+                                                                        title={`${row.clients} de ${entityClients} clientes activos de ${ranking.entity.name} compraron ${rowNoun} (${penetration}%).`}
+                                                                    >
+                                                                        {`${penetration}% clientes (${row.clients}/${entityClients})`}
                                                                     </span>
                                                                 )}
                                                             </div>
@@ -351,6 +367,16 @@ const CompareTopEntities = ({
                         })}
                     </div>
                     <div className="compare-duel-legend">
+                        <span className="compare-legend-item">
+                            <span className="compare-legend-key">% {metricWord}</span>
+                            peso en {metricNoun} de su {singular}
+                        </span>
+                        {showClientStats && (
+                            <span className="compare-legend-item">
+                                <span className="compare-legend-key">% clientes</span>
+                                clientes activos que compraron (compradores/total)
+                            </span>
+                        )}
                         <span className="compare-legend-item">
                             <span className="compare-tag other-rank">
                                 <span className="compare-tag-dot compare-tag-dot-both" />
