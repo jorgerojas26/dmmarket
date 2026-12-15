@@ -680,12 +680,25 @@
     white-space: nowrap;
 }
 
+.compare-duel-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
 .compare-duel-row {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
     gap: 6px;
-    padding: 5px 0;
+    padding: 5px 4px;
+    margin: 0 -4px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    transition: background 0.12s;
+}
+
+.compare-duel-row.is-highlighted {
+    background: rgba(255, 255, 255, 0.06);
 }
 
 .compare-duel-row:last-child {
@@ -739,10 +752,26 @@
     border: 1px solid transparent;
 }
 
-.compare-tag.shared {
-    color: #9ca3af;
+.compare-tag.other-rank {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #cbd5e1;
     background: rgba(255, 255, 255, 0.04);
     border-color: #343a42;
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-tag-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.compare-tag-dot-both {
+    background: linear-gradient(135deg, #3b82f6 50%, #f97316 50%);
 }
 
 .compare-tag.exclusive {
@@ -797,12 +826,37 @@
     text-overflow: ellipsis;
 }
 
-.compare-duel-summary {
+.compare-duel-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
     margin-top: 10px;
+    color: #6b7280;
+    font-size: 0.68rem;
+}
+
+.compare-duel-legend .compare-tag {
+    font-size: 0.58rem;
+}
+
+.compare-duel-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid #2d3138;
     color: #9ca3af;
     font-size: 0.74rem;
+}
+
+.compare-duel-stat strong {
+    color: #e4e6ea;
+}
+
+.compare-duel-stat-amount {
+    color: #6b7280;
 }
 
 /* ── Clientes para llamar ── */
