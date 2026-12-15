@@ -7,7 +7,7 @@ const isBusinessPath = (path) =>
   /^\/(dashboard|clients|providers|purchases|sales|groups|products|invoices|employees|sellers)(\/|$)/i.test(path);
 
 const isDashboardPath = (path) =>
-  /^\/(dashboard\/(sales|pareto)|clients\/(dashboard|sin-facturar)|purchases\/(dashboard|pareto)|sellers\/dashboard)\/?$/i.test(
+  /^\/(dashboard\/(sales|pareto|compare(?:\/options)?)|clients\/(dashboard|sin-facturar)|purchases\/(dashboard|pareto)|sellers\/dashboard)\/?$/i.test(
     path,
   );
 

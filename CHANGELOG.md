@@ -7,6 +7,21 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.20.1] - 2026-12-12
+
+### Correcciones
+
+- **Ventas y utilidad que cuadran en el desglose de proveedores**: las columnas de
+  Total Ventas, Utilidad y # Ventas contaban solo una parte de las ventas del período,
+  así que las cifras salían cortas, cambiaban al mover el rango de fechas y el orden por
+  utilidad no era el real. Ahora cada proveedor muestra sus ventas completas y el pie de
+  la tabla suma el total del período, igual que el detalle del proveedor.
+
+- **Proveedores con códigos con letras, espacios o barras ya abren su detalle**: al hacer
+  clic en un proveedor cuyo código no es solo números —por ejemplo "ITC DISTR", "PRIN 02"
+  o "19/10/21"— la ventana de detalle se quedaba sin cargar. Ahora abre con sus ventas,
+  compras, clientes, vendedores y productos.
+
 ## [v1.20.0] - 2026-12-12
 
 ### Nuevas funciones

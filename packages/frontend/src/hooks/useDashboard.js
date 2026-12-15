@@ -1,4 +1,4 @@
-import { fetchDashboardPareto, fetchDashboardSales } from 'api/dashboard';
+import { fetchCompareOptions, fetchDashboardCompare, fetchDashboardPareto, fetchDashboardSales } from 'api/dashboard';
 import useSWR from 'hooks/swr-wrapper';
 import { DateTime } from 'luxon';
 import { useMemo } from 'react';
@@ -131,5 +131,39 @@ export function useDashboardParetoRaw(
         {
             keepPreviousData: true,
         },
+    );
+}
+
+export function useDashboardCompare({ dateRange, showNoe, dimension, explainBy, ids, enabled = true }) {
+    const key =
+        enabled && dateRange?.from && dateRange?.to && dimension && explainBy && ids?.length
+            ? ['dashboard-compare', dateRange.from, dateRange.to, showNoe, dimension, explainBy, ...ids]
+            : null;
+    return useSWR(
+        key,
+        () => {
+            const previous = buildCompareRange(dateRange);
+            return fetchDashboardCompare({
+                from: dateRange.from,
+                to: dateRange.to,
+                showNoe,
+                dimension,
+                explainBy,
+                ids,
+                previousFrom: previous.compareFrom,
+                previousTo: previous.compareTo,
+            });
+        },
+        { keepPreviousData: true },
+    );
+}
+
+export function useCompareOptions({ dateRange, showNoe, dimension, search, enabled = true }) {
+    const key =
+        enabled && dateRange?.from && dateRange?.to && dimension
+            ? ['compare-options', dateRange.from, dateRange.to, showNoe, dimension, search]
+            : null;
+    return useSWR(key, () =>
+        fetchCompareOptions({ from: dateRange.from, to: dateRange.to, showNoe, dimension, search }),
     );
 }

@@ -21,6 +21,7 @@ const DonutOverview = ({
     detailsSubtitle,
     tooltip,
     onSliceClick,
+    onCompare,
     emptyMessage = 'Sin datos para el periodo seleccionado',
 }) => {
     const [showDetails, setShowDetails] = useState(false);
@@ -78,13 +79,31 @@ const DonutOverview = ({
                         </div>
                     </div>
                     <ul className="donut-overview-legend" aria-label={ariaLabel}>
-                        {legend.map((item) => (
-                            <li key={item.id} title={`${item.label}: ${formatCurrency(item.value)}`}>
-                                <span className="donut-overview-swatch" style={{ background: item.color }} />
-                                <span className="donut-overview-label">{item.label}</span>
-                                <strong>{share(item.value)}</strong>
-                            </li>
-                        ))}
+                        {legend.map((item) => {
+                            const comparable = onCompare && item.id !== '__remaining';
+                            return (
+                                <li
+                                    key={item.id}
+                                    title={`${item.label}: ${formatCurrency(item.value)}`}
+                                    className={comparable ? 'has-compare' : undefined}
+                                >
+                                    <span className="donut-overview-swatch" style={{ background: item.color }} />
+                                    <span className="donut-overview-label">{item.label}</span>
+                                    <strong>{share(item.value)}</strong>
+                                    {comparable && (
+                                        <button
+                                            type="button"
+                                            className="donut-overview-compare"
+                                            aria-label={`Comparar ${item.label}`}
+                                            title={`Comparar ${item.label}`}
+                                            onClick={() => onCompare(item)}
+                                        >
+                                            +
+                                        </button>
+                                    )}
+                                </li>
+                            );
+                        })}
                     </ul>
                 </div>
             )}
@@ -103,11 +122,21 @@ const DonutOverview = ({
                     <p className="text-muted small">{detailsSubtitle}</p>
                     <ul className="donut-overview-details-list">
                         {slices.map((item) => (
-                            <li key={item.id}>
+                            <li key={item.id} className={onCompare ? 'has-compare' : undefined}>
                                 <span className="donut-overview-swatch" style={{ background: item.color }} />
                                 <span>{item.label}</span>
                                 <strong>{formatCurrency(item.value)}</strong>
                                 <span className="text-muted">{share(item.value)}</span>
+                                {onCompare && (
+                                    <button
+                                        type="button"
+                                        className="donut-overview-compare"
+                                        aria-label={`Comparar ${item.label}`}
+                                        onClick={() => onCompare(item)}
+                                    >
+                                        Comparar
+                                    </button>
+                                )}
                             </li>
                         ))}
                     </ul>

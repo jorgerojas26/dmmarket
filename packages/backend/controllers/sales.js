@@ -25,6 +25,11 @@ function parameters(query, { range = true, compare = false, keys = null } = {}) 
     "ruta",
     "proveedorId",
     "productId",
+    "dimension",
+    "explainBy",
+    "id",
+    "previousFrom",
+    "previousTo",
   ];
   if (
     keys &&
@@ -32,9 +37,13 @@ function parameters(query, { range = true, compare = false, keys = null } = {}) 
   )
     fail(400);
   if (compare) allowed.push("compareFrom", "compareTo");
+  const validValue = (key, value) =>
+    key === "id"
+      ? (Array.isArray(value) ? value : [value]).every((item) => typeof item === "string" && item.length <= 128)
+      : typeof value === "string" && value.length <= 128;
   if (
     Object.keys(query).some((key) => !allowed.includes(key)) ||
-    Object.values(query).some((value) => typeof value !== "string" || value.length > 128)
+    Object.entries(query).some(([key, value]) => !validValue(key, value))
   )
     fail(400);
   if (query.showNoe !== undefined && !["false", "true"].includes(query.showNoe)) fail(400);
@@ -199,19 +208,26 @@ async function listSales(transaction, access, query, kind) {
     .from(base.clone().select({ id: group }).groupByRaw("BINARY ??", [group]).as("i"))
     .count("* as total")
     .first();
-  const data = await base
+  const grouped = base
     .clone()
-    .select({ ...columns, ...metrics })
-    .groupByRaw("BINARY ??", [group])
-    .orderBy(sort[sortBy], query.sortDir)
-    .orderBy(group)
+    .select({
+      ...columns,
+      ...metrics,
+      ...(sortBy === "rif" ? { _rif: "mf.Rif" } : {}),
+    })
+    .groupByRaw("BINARY ??", [group]);
+  const data = await transaction
+    .from(grouped.as("sales_rows"))
+    .select("*")
+    .orderBy(sortBy === "rif" ? "_rif" : sort[sortBy], query.sortDir)
+    .orderBy(products ? "productId" : "invoiceId")
     .limit(query.limit)
     .offset((query.page - 1) * query.limit);
   const totals = await base.clone().select(metrics).first();
   return {
     data: products
       ? data
-      : data.map(({ sellerId, sellerCount, ...row }) => ({
+      : data.map(({ sellerId, sellerCount, _rif, ...row }) => ({
           ...row,
           exportAllowed:
             access.hasGlobal("export") || (Number(sellerCount) === 1 && access.canRecord("export", sellerId)),
@@ -609,5 +625,6 @@ module.exports = {
   groupSales,
   dashboard,
   kpis,
+  lookupNames,
   fail,
 };
