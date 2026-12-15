@@ -19,12 +19,14 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const [metric, setMetric] = useState('profit');
     const [compareId, setCompareId] = useState(null);
     const [detailOpen, setDetailOpen] = useState(false);
+    const [previous, setPrevious] = useState(null);
 
     useEffect(() => {
         setExplainBy(DIMENSION_LABELS[dimension]?.defaultExplainBy || 'producto');
         setMetric('profit');
         setCompareId(null);
         setDetailOpen(false);
+        setPrevious(null);
     }, [dimension]);
 
     const { data, error, isLoading, mutate } = useDashboardCompare({
@@ -36,7 +38,20 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
         enabled: show && ids.length >= 2,
     });
 
-    const entities = data?.entities || [];
+    const cacheKey = [
+        dimension || '',
+        dateRange?.from || '',
+        dateRange?.to || '',
+        showNoe ? '1' : '0',
+        ids.join(','),
+    ].join('|');
+    useEffect(() => {
+        if (data) setPrevious({ key: cacheKey, data });
+    }, [data, cacheKey]);
+    const cachedData = previous?.key === cacheKey ? previous.data : null;
+    const view = data || cachedData;
+
+    const entities = view?.entities || [];
     const baseEntity = entities[0];
     const targetEntity = entities.find((entity) => entity.id === compareId) || entities[1];
     const targetIndex = entities.findIndex((entity) => entity.id === targetEntity?.id);
@@ -48,7 +63,7 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
     const options = explainOptions(dimension);
     const activeExplainBy = options.includes(explainBy) ? explainBy : options[0];
     const breakdown = data && data.explainBy === activeExplainBy ? data.breakdown : null;
-    const breakdownLoading = isLoading || (!!data && data.explainBy !== activeExplainBy);
+    const breakdownLoading = !data || (!!view && view.explainBy !== activeExplainBy);
     const title = entities.length
         ? entities.map((entity) => entity.name).join(' vs ')
         : items.map((item) => item.name).join(' vs ');
@@ -73,12 +88,12 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                         </button>
                     </Alert>
                 )}
-                {!data && isLoading && !error && (
+                {!view && isLoading && !error && (
                     <div className="compare-loading">
                         <span className="spinner-border" role="status" aria-hidden="true" />
                     </div>
                 )}
-                {data && (
+                {view && (
                     <>
                         <CompareSummary entities={entities} financial={financial} dimension={dimension} />
                         <div className="compare-toolbar">
@@ -132,11 +147,11 @@ const CompareModal = ({ show, onClose, comparison, dateRange, showNoe }) => {
                             onExplainByChange={setExplainBy}
                         />
                         {dimension === 'ruta' && (
-                            <CompareClients entities={entities} clients={data.clients || []} dateRange={dateRange} />
+                            <CompareClients entities={entities} clients={view.clients || []} dateRange={dateRange} />
                         )}
                         <CompareTrend
                             entities={entities}
-                            series={data.series}
+                            series={view.series}
                             metric={selectedMetric}
                             metricLabel={metricLabel}
                             dateRange={dateRange}
