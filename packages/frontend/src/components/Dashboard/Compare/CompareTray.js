@@ -102,7 +102,9 @@ const CompareTray = ({ comparison, onAdd, onRemove, onClear, onOpen, dateRange, 
                             style={{ background: ENTITY_COLORS[index % ENTITY_COLORS.length] }}
                         />
                         {index === 0 && <span className="compare-chip-base">Base</span>}
-                        <span className="compare-chip-name">{item.name}</span>
+                        <span className="compare-chip-name" title={item.name}>
+                            {item.name}
+                        </span>
                         <button
                             type="button"
                             className="compare-chip-remove"

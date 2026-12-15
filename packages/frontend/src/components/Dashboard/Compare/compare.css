@@ -10,11 +10,11 @@
     transform: translateX(-50%);
     z-index: 1030;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px 16px;
-    width: min(1040px, calc(100vw - 24px));
+    gap: 10px 12px;
+    width: min(1200px, calc(100vw - 24px));
     padding: 10px 14px;
     background: #1a1d21;
     border: 1px solid #2f3338;
@@ -26,13 +26,16 @@
 
 .compare-tray-chips {
     display: flex;
-    flex-wrap: wrap;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
+    overflow: hidden;
 }
 
 .compare-tray-label {
+    flex-shrink: 0;
     color: #9ca3af;
     font-size: 0.75rem;
     white-space: nowrap;
@@ -42,11 +45,13 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 4px 6px 4px 10px;
     background: #23272d;
     border: 1px solid #343a42;
     border-radius: 999px;
-    max-width: 260px;
+    max-width: 240px;
 }
 
 .compare-chip-dot,
@@ -56,6 +61,12 @@
     border-radius: 50%;
     flex-shrink: 0;
     display: inline-block;
+}
+
+.compare-chip-dot,
+.compare-chip-base,
+.compare-chip-remove {
+    flex-shrink: 0;
 }
 
 .compare-chip-base {
@@ -70,6 +81,8 @@
 }
 
 .compare-chip-name {
+    min-width: 0;
+    flex: 0 1 auto;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -96,9 +109,10 @@
 
 .compare-tray-actions {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .compare-btn {
@@ -1385,6 +1399,26 @@
     .compare-duel,
     .compare-duel.cols-3 {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 900px) {
+    .compare-tray-label {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .compare-tray {
+        flex-wrap: wrap;
+    }
+    .compare-tray-chips {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+    .compare-tray-actions {
+        width: 100%;
+        justify-content: flex-end;
     }
 }
 
