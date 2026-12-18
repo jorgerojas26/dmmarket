@@ -642,13 +642,13 @@ it('preserves unsaved payment fields when a background account refresh fails', (
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '35.0001' } });
     useReceivableClient.mockReturnValue({ data: detail, error: new Error('Conexión perdida'), mutate: refresh });
     rerender(<ClientModal client={client} onClose={jest.fn()} onChanged={refresh} />);
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(35.0001);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('3.500,01');
     expect(screen.getByRole('alert')).toHaveTextContent('Saldos sin actualizar');
     expect(screen.getByRole('button', { name: 'Revisar abono' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancelar' })).not.toBeDisabled();
     useReceivableClient.mockReturnValue({ data: detail, mutate: refresh });
     rerender(<ClientModal client={client} onClose={jest.fn()} onChanged={refresh} />);
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(35.0001);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('3.500,01');
     expect(screen.getByRole('button', { name: 'Revisar abono' })).not.toBeDisabled();
 });
 
@@ -678,7 +678,7 @@ it('focuses the safe discard choice and retains the draft when continuing', () =
     expect(screen.getByRole('button', { name: 'Seguir editando' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Revisar abono', hidden: true })).toBeDisabled();
     userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(35);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('0,35');
     expect(close).not.toHaveBeenCalled();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
 });
@@ -850,7 +850,8 @@ it('shows a local bolivar estimate but reviews and saves only the server convers
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     userEvent.click(screen.getByRole('button', { name: 'Bolívares' }));
     expect(screen.getByRole('button', { name: 'Bolívares' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '5000' } });
+    fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '500000' } });
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('5.000,00');
     expect(screen.getByRole('region', { name: 'Estimación del abono' })).toHaveTextContent('$50,00');
     expect(previewReceivableOperation).not.toHaveBeenCalled();
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
@@ -865,10 +866,31 @@ it('shows a local bolivar estimate but reviews and saves only the server convers
         'C1',
         expect.objectContaining({
             currency: 'BsS',
-            amount: '5000',
+            amount: '5000.00',
             requestId: expect.any(String),
         }),
     );
+});
+
+it('formats bolivar amounts live as cents with Venezuelan separators and leaves USD untouched', () => {
+    render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
+    const amount = screen.getByLabelText('Importe recibido');
+    expect(amount).toHaveAttribute('type', 'text');
+    userEvent.type(amount, '2');
+    expect(amount).toHaveValue('0,02');
+    userEvent.type(amount, '1');
+    expect(amount).toHaveValue('0,21');
+    userEvent.type(amount, '3');
+    expect(amount).toHaveValue('2,13');
+    userEvent.type(amount, '5200');
+    expect(amount).toHaveValue('21.352,00');
+    userEvent.click(screen.getByRole('button', { name: 'USD' }));
+    expect(amount).toHaveValue(21352);
+    expect(amount).toHaveAttribute('type', 'number');
+    fireEvent.change(amount, { target: { value: '1234.5678' } });
+    expect(amount).toHaveValue(1234.5678);
+    userEvent.click(screen.getByRole('button', { name: 'Bolívares' }));
+    expect(amount).toHaveValue('1.234,57');
 });
 
 it('blocks unavailable REF in the drawer without blocking a USD payment', () => {
@@ -905,18 +927,18 @@ it('requires a safe discard before changing clients and clears the previous draf
     userEvent.click(screen.getByRole('button', { name: 'Cambiar cliente' }));
     expect(screen.getByRole('button', { name: 'Seguir editando' })).toHaveFocus();
     userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(35);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('0,35');
     userEvent.click(screen.getByRole('button', { name: 'Cambiar cliente' }));
     userEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }));
     useReceivableClient.mockReturnValue({ data: { ...detail, client: otherClient }, mutate: refresh });
     userEvent.click(screen.getByLabelText('Cliente'));
     userEvent.click(await screen.findByText('Cliente Dos · C2'));
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(null);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('');
     expect(useReceivableClient).toHaveBeenLastCalledWith('C2', expect.any(Object));
     fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '15' } });
     userEvent.click(screen.getByRole('button', { name: 'Revisar abono' }));
     await screen.findByRole('button', { name: 'Registrar para aprobación' });
-    expect(previewReceivableOperation).toHaveBeenLastCalledWith('C2', expect.objectContaining({ amount: '15' }));
+    expect(previewReceivableOperation).toHaveBeenLastCalledWith('C2', expect.objectContaining({ amount: '0.15' }));
 });
 
 it('keeps the saved result after refresh errors and retries queries without registering again', async () => {
@@ -1007,7 +1029,7 @@ it('defaults drawer payments to bolivars on the left with reference and bank vis
     await screen.findByRole('button', { name: 'Registrar para aprobación' });
     expect(previewReceivableOperation).toHaveBeenLastCalledWith(
         'C1',
-        expect.objectContaining({ currency: 'BsS', amount: '10000', bank: 'Banco Uno' }),
+        expect.objectContaining({ currency: 'BsS', amount: '100.00', bank: 'Banco Uno' }),
     );
 });
 
@@ -1064,7 +1086,7 @@ it('confirms discard in an overlay while keeping the draft in place and inert', 
     expect(screen.getByLabelText('Importe recibido')).toBe(amount);
     userEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
     expect(content).not.toHaveAttribute('inert');
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(3500);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('35,00');
 });
 
 it('reports a missing bank catalog and retries its query without clearing the payment', () => {
@@ -1080,7 +1102,7 @@ it('reports a missing bank catalog and retries its query without clearing the pa
     rerender(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
     expect(screen.getByRole('combobox', { name: 'Banco' })).not.toBeDisabled();
     expect(screen.getByRole('option', { name: 'BANCO DE VENEZUELA' })).toHaveValue('BANCO DE VENEZUELA');
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(3500);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('35,00');
 });
 
 it('shows a date input defaulting to today and preserves changes through review and edit', async () => {
@@ -1128,7 +1150,7 @@ it('keeps empty or future dates invalid and lets the operator correct them direc
 
 it('keeps the compact estimate concise and warns about excess before review', () => {
     render(<PaymentDrawer client={client} onClose={jest.fn()} onChanged={refresh} />);
-    fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '12000' } });
+    fireEvent.change(screen.getByLabelText('Importe recibido'), { target: { value: '1200000' } });
     const estimate = screen.getByRole('region', { name: 'Estimación del abono' });
     expect(estimate).toHaveTextContent('Equivale a $120,00 USD · Quedarían $0,00 USD');
     expect(within(estimate).queryByRole('definition')).not.toBeInTheDocument();
@@ -1331,7 +1353,7 @@ it('returns focus to the amount when editing a reviewed drawer payment', async (
     await waitFor(() => expect(confirm).toHaveFocus());
     userEvent.click(screen.getByRole('button', { name: 'Editar datos' }));
     expect(screen.getByLabelText('Importe recibido')).toHaveFocus();
-    expect(screen.getByLabelText('Importe recibido')).toHaveValue(3500);
+    expect(screen.getByLabelText('Importe recibido')).toHaveValue('35,00');
 });
 
 it('usa métodos del catálogo y envía métodos nuevos al revisar un abono', async () => {

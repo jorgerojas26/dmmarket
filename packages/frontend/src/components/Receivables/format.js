@@ -11,6 +11,30 @@ export const money = (value, currency = 'USD', precision = 2) => {
     const symbol = currency === 'USD' ? '$' : currency === 'BsS' ? 'Bs ' : `${currency} `;
     return `${symbol}${sign}${whole},${rounded.slice(-precision)}`;
 };
+const amountDigits = 14;
+
+export function formatAmountInput(value) {
+    const digits = String(value ?? '')
+        .replace(/\D/g, '')
+        .replace(/^0+(?=\d)/, '')
+        .slice(0, amountDigits);
+    if (!digits || digits === '0') return '';
+    const padded = digits.padStart(3, '0');
+    const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${whole},${padded.slice(-2)}`;
+}
+
+export const amountValue = (text) => {
+    const digits = String(text ?? '').replace(/\D/g, '');
+    return digits ? `${digits.slice(0, -2) || '0'}.${digits.slice(-2).padStart(2, '0')}` : '';
+};
+
+export const formatAmountDisplay = (raw) => {
+    const text = String(raw ?? '');
+    if (text === '' || !Number.isFinite(Number(text))) return '';
+    return formatAmountInput(String(Math.round(Number(text) * 100)));
+};
+
 const rateFormatter = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const rateLabel = (value) =>
     Number(value) > 0 && Number.isFinite(Number(value)) ? rateFormatter.format(Number(value)) : '—';

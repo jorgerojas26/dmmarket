@@ -10,7 +10,17 @@ import InputGroup from 'react-bootstrap/InputGroup';
 import Spinner from 'react-bootstrap/Spinner';
 import { useReceivablesAccess } from './access';
 import BankSelect from './BankSelect';
-import { dateLabel, money, rateLabel, requestId, shortDate, today } from './format';
+import {
+    amountValue,
+    dateLabel,
+    formatAmountDisplay,
+    formatAmountInput,
+    money,
+    rateLabel,
+    requestId,
+    shortDate,
+    today,
+} from './format';
 
 const IconCheck = () => (
     <svg
@@ -63,6 +73,9 @@ export default function OperationForm({
         notes: initial?.notes || '',
         reason: '',
     });
+    const [amountText, setAmountText] = useState(() =>
+        initial ? formatAmountDisplay(String(Number(initial.amount))) : '',
+    );
     const [preview, setPreview] = useState(null);
     const [showNotes, setShowNotes] = useState(false);
     const [rateOpen, setRateOpen] = useState(false);
@@ -163,6 +176,19 @@ export default function OperationForm({
         setPreview(null);
         setError('');
         id.current = requestId();
+    };
+    const changeAmount = (raw) => {
+        setAmountText(formatAmountDisplay(raw));
+        change('amount', raw);
+    };
+    const typeAmount = (value) => {
+        const text = formatAmountInput(value);
+        setAmountText(text);
+        change('amount', amountValue(text));
+    };
+    const changeCurrency = (currency) => {
+        if (currency === 'BsS') setAmountText(formatAmountDisplay(fields.amount));
+        change('currency', currency);
     };
     const edit = () => {
         setPreview(null);
@@ -543,7 +569,7 @@ export default function OperationForm({
                                                     <Button
                                                         variant="link"
                                                         className="cxc-fill-balance"
-                                                        onClick={() => change('amount', String(Number(balance)))}
+                                                        onClick={() => changeAmount(String(Number(balance)))}
                                                     >
                                                         Usar saldo completo
                                                     </Button>
@@ -556,14 +582,23 @@ export default function OperationForm({
                                                 <Form.Control
                                                     ref={amountInput}
                                                     autoFocus={compact && !disabled}
-                                                    type="number"
                                                     inputMode="decimal"
-                                                    min="0.0001"
-                                                    step="0.0001"
+                                                    autoComplete="off"
                                                     placeholder="0,00"
                                                     required
-                                                    value={fields.amount}
-                                                    onChange={(event) => change('amount', event.target.value)}
+                                                    {...(fields.currency === 'BsS'
+                                                        ? {
+                                                              type: 'text',
+                                                              value: amountText,
+                                                              onChange: (event) => typeAmount(event.target.value),
+                                                          }
+                                                        : {
+                                                              type: 'number',
+                                                              min: '0.0001',
+                                                              step: '0.0001',
+                                                              value: fields.amount,
+                                                              onChange: (event) => change('amount', event.target.value),
+                                                          })}
                                                 />
                                             </InputGroup>
                                         </Form.Group>
@@ -581,7 +616,7 @@ export default function OperationForm({
                                                             fields.currency === 'BsS' ? 'primary' : 'outline-secondary'
                                                         }
                                                         aria-pressed={fields.currency === 'BsS'}
-                                                        onClick={() => change('currency', 'BsS')}
+                                                        onClick={() => changeCurrency('BsS')}
                                                     >
                                                         Bolívares
                                                     </Button>
@@ -590,7 +625,7 @@ export default function OperationForm({
                                                             fields.currency === 'USD' ? 'primary' : 'outline-secondary'
                                                         }
                                                         aria-pressed={fields.currency === 'USD'}
-                                                        onClick={() => change('currency', 'USD')}
+                                                        onClick={() => changeCurrency('USD')}
                                                     >
                                                         USD
                                                     </Button>
@@ -598,7 +633,7 @@ export default function OperationForm({
                                             ) : (
                                                 <Form.Select
                                                     value={fields.currency}
-                                                    onChange={(event) => change('currency', event.target.value)}
+                                                    onChange={(event) => changeCurrency(event.target.value)}
                                                 >
                                                     <option value="BsS">Bolívares · Bs</option>
                                                     <option value="USD">Dólares · USD</option>
@@ -627,7 +662,7 @@ export default function OperationForm({
                                                         variant="link"
                                                         className="cxc-fill-balance"
                                                         disabled={fields.currency !== 'USD'}
-                                                        onClick={() => change('amount', String(Number(balance)))}
+                                                        onClick={() => changeAmount(String(Number(balance)))}
                                                     >
                                                         Usar saldo completo
                                                     </Button>
