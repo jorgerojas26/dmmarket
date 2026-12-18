@@ -326,6 +326,59 @@ test("el respaldo automático acepta la referencia del abono como sufijo del ext
   });
 });
 
+test("guarda todos los créditos y devuelve como sobrantes las líneas sin abono", async () => {
+  const run = (await upload(reconciliation, statement())).body.run;
+  const stored = await environment.db("dmmarket_bank_statement_lines").orderBy("Id");
+  expect(stored).toHaveLength(6);
+  expect(stored.some((line) => line.Referencia === "000126")).toBe(false);
+
+  const detail = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(detail.body.unused).toHaveLength(6);
+  expect(detail.body.unused.map((line) => line.reference).sort()).toEqual([
+    "000123",
+    "000124",
+    "000125",
+    "000450",
+    "000700",
+    "000900",
+  ]);
+
+  const matched = abono({ Referencia: "000123", MontoPago: 500, MontoBase: 500, FechaPago: "2026-02-10" });
+  await environment.db("dmmarket_payment_submissions").insert(matched);
+  const after = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(after.body.data.find((row) => row.id === matched.OperacionId)).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+  });
+  expect(after.body.unused).toHaveLength(5);
+  expect(after.body.unused.find((line) => line.reference === "000123")).toBeUndefined();
+  expect(after.body.unused[0]).toMatchObject({
+    date: "2026-02-11",
+    reference: "000124",
+    amount: "1000.0000",
+    currency: "BsS",
+  });
+});
+
+test("una línea sobrante pasa a match verde al registrar un abono que coincide", async () => {
+  const run = (await upload(reconciliation, statement())).body.run;
+  const before = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(before.body.unused.find((line) => line.reference === "000124")).toBeTruthy();
+
+  const { response } = await registerPayment(operator, { amount: "1000", reference: "00124" });
+  const id = response.body.submission.id;
+  expect(response.body.submission.backing).toMatchObject({ runId: run, reference: "000124" });
+
+  const after = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  expect(after.body.data.find((row) => row.id === id)).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "000124" },
+  });
+  expect(after.body.unused.find((line) => line.reference === "000124")).toBeUndefined();
+  expect(after.body.unused).toHaveLength(before.body.unused.length - 1);
+});
+
 test("la referencia del abono coincide con el sufijo del extracto en todos los largos", async () => {
   const lines = [
     { date: "15/12/2026", reference: "9876", amount: 10 },

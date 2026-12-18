@@ -127,7 +127,7 @@ function reconcile(abonos, lines) {
         : null,
     };
   });
-  return { data, unused: lines.filter((line) => !used.has(line.Id) && !line.claim) };
+  return { data, unused: lines.filter((line) => !used.has(line.Id)) };
 }
 
 function createConciliation({ db, now = () => new Date(), actorId = null }) {
@@ -413,6 +413,13 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
         to: dateOnly(statement.Hasta),
       })),
       data: reconciled.data,
+      unused: reconciled.unused.map((line) => ({
+        id: line.Id,
+        date: dateOnly(line.Fecha),
+        reference: line.Referencia || null,
+        amount: fixed(line.Monto),
+        currency: line.Moneda,
+      })),
       approvals: approvals.map((item) => ({
         ...item,
         date: stamp(item.date),

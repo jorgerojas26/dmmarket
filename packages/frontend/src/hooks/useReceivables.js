@@ -53,5 +53,6 @@ export function useConciliationRuns(filters) {
 export function useConciliationRun(id) {
     return useSWR(id ? ['conciliation-run', id] : null, () => fetchConciliationRun(id), {
         revalidateOnFocus: true,
+        dedupingInterval: 0,
     });
 }

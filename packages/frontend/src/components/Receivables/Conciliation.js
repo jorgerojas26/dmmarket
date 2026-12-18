@@ -138,6 +138,7 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
     const amounts = can('amounts');
     const canReview = can('receivables.review');
     const rows = conciliationRows(run);
+    const unused = run.unused || [];
     const confirmed = rows.filter((row) => row.result === 'VERIFIED').length;
     const unconfirmed = rows.length - confirmed;
     const currencies = new Set(rows.flatMap((row) => [row.currency, bankOf(row)?.currency]).filter(Boolean));
@@ -206,7 +207,7 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
             </div>
 
             <div className="table-container cxc-conciliation-rows">
-                {rows.length === 0 ? (
+                {rows.length === 0 && unused.length === 0 ? (
                     <p className="cxc-empty">No hay abonos pendientes con fecha en este período.</p>
                 ) : (
                     <table className="data-table cxc-conciliation-compare">
@@ -303,6 +304,32 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
                                     </tr>
                                 );
                             })}
+                            {unused.map((line) => (
+                                <tr key={`unused-${line.id}`} className="cxc-conciliation-bad">
+                                    <td
+                                        className="cxc-conciliation-mark"
+                                        title="El extracto no tiene un abono registrado"
+                                    >
+                                        ✗
+                                    </td>
+                                    <td className="cxc-conciliation-date">—</td>
+                                    <td className="cxc-muted">Sin abono registrado</td>
+                                    <td className="cxc-conciliation-ref">—</td>
+                                    {amounts && <td className="cxc-numeric">—</td>}
+                                    <td className="cxc-conciliation-date cxc-conciliation-split cxc-conciliation-bankcol">
+                                        {dateLabel(line.date)}
+                                    </td>
+                                    <td className="cxc-conciliation-ref cxc-conciliation-bankcol">
+                                        {marked(line.reference, 'diff')}
+                                    </td>
+                                    {amounts && (
+                                        <td className="cxc-numeric cxc-conciliation-bankcol">
+                                            {amount(line.amount, line.currency)}
+                                        </td>
+                                    )}
+                                    {canReview && <td className="cxc-conciliation-action" />}
+                                </tr>
+                            ))}
                         </tbody>
                     </table>
                 )}

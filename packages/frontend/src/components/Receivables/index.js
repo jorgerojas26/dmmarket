@@ -93,9 +93,10 @@ export default function Receivables() {
     const [reviewVersion, setReviewVersion] = useState(0);
     const refreshReview = useCallback(() => {
         setReviewVersion((version) => version + 1);
+        const reviewKeys = ['payment-submissions', 'conciliation-run', 'conciliation-runs'];
         return Promise.all([
             pending.mutate(),
-            globalMutate((key) => Array.isArray(key) && key[0] === 'payment-submissions'),
+            globalMutate((key) => Array.isArray(key) && reviewKeys.includes(key[0])),
         ]);
     }, [pending, globalMutate]);
     useEffect(() => {
@@ -615,7 +616,7 @@ export default function Receivables() {
                             (trigger || pageElement.current?.querySelector('.table-search-input'))?.focus();
                         }, 0);
                     }}
-                    onChanged={() => mutate()}
+                    onChanged={() => Promise.all([mutate(), refreshReview()])}
                 />
             )}
         </section>
