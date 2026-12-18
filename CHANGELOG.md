@@ -7,6 +7,48 @@ El formato sigue la convención: `## [vX.Y.Z] - AAAA-MM-DD` con las categorías
 Este archivo es la fuente única del resumen de producto que aparece al inicio de cada
 release en GitHub. Después, `scripts/release.mjs` agrega la lista de commits incluidos.
 
+## [v1.22.0] - 2026-12-18
+
+### Nuevas funciones
+
+- **Los extractos ya conciliados respaldan los abonos nuevos**: si primero subiste el
+  extracto del banco y después registras un abono que coincide en moneda, importe y
+  referencia con un crédito de esa conciliación, el abono queda respaldado automáticamente.
+  Quien revisa los abonos ve que está «Respaldado por conciliación» y puede abrir el detalle
+  de la conciliación desde ahí, sin salir de la revisión; la aprobación sigue siendo manual.
+  Cada crédito del extracto respalda un solo abono y, si el abono se rechaza, vuelve a quedar
+  disponible. Al revisar una conciliación, los créditos que todavía no tienen abono se
+  muestran al final en rojo y pasan a verde en cuanto se registra su abono.
+
+### Mejoras
+
+- **Importe en bolívares con formato automático al escribir**: el campo de importe recibido
+  en bolívares ahora funciona como céntimos y da formato venezolano mientras escribes —al
+  teclear 2, 1 y 3 ves 0,02, 0,21 y 2,13 con puntos de miles y coma decimal—. Los abonos en
+  dólares mantienen la entrada numérica de siempre.
+
+- **Cartera con deuda actual ordenada por fecha de registro**: la primera columna ahora
+  muestra la fecha de registro del cliente —la factura pendiente más antigua— y la lista se
+  abre ordenada por esa fecha, de la más reciente a la más antigua. Puedes cambiar el orden
+  desde la columna.
+
+- **Revisión del abono más clara**: la confirmación previa ahora destaca el importe recibido,
+  presenta la tasa aplicada, el equivalente en dólares y lo aplicado a la deuda en un resumen
+  compacto, ordena los datos del pago en columnas legibles y muestra la distribución por
+  factura en filas separadas, con el saldo resultante al final.
+
+### Correcciones
+
+- **Referencias bancarias que coinciden aunque cambien ceros o prefijos**: al conciliar, una
+  referencia del extracto como 00039942744 no reconocía al abono 39942744 y lo marcaba sin
+  respaldo. Ahora se comparan por el final de la referencia desde cuatro caracteres, así que
+  coinciden aunque una tenga ceros iniciales o texto adicional.
+
+- **No se repiten referencias entre abonos**: ya no se permite registrar ni revisar un abono
+  cuya referencia ya esté usada por otro abono pendiente o aprobado. Si intentas hacerlo, el
+  aviso ofrece abrir el abono existente en una ventana para consultarlo, sin cerrar el
+  formulario ni perder los datos que llevabas escritos.
+
 ## [v1.21.0] - 2026-12-15
 
 ### Nuevas funciones
