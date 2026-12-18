@@ -14,7 +14,7 @@ import Button from 'react-bootstrap/Button';
 import Dropdown from 'react-bootstrap/Dropdown';
 import Spinner from 'react-bootstrap/Spinner';
 import conciliationPdf from './conciliation-pdf';
-import { bankOf, comparisonOf, conciliationRows, referenceOf } from './conciliation-rows';
+import { bankOf, comparisonOf, conciliationRows, suffixLength } from './conciliation-rows';
 import { dateLabel, dateTimeLabel, money, monthDay } from './format';
 import './Conciliation.css';
 
@@ -272,7 +272,9 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
                                             {marked(
                                                 bank?.reference,
                                                 refTone,
-                                                confirmed && compare.partial ? referenceOf(row.reference).length : 0,
+                                                confirmed && compare.partial
+                                                    ? suffixLength(bank?.reference, row.reference)
+                                                    : 0,
                                             )}
                                         </td>
                                         {amounts && (

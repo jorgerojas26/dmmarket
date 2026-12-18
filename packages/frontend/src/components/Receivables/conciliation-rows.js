@@ -20,6 +20,18 @@ export const referenceOf = (value) =>
         .toUpperCase()
         .replace(/[^0-9A-Z]/g, '');
 
+export const suffixLength = (value, reference) => {
+    const raw = String(value ?? '');
+    const target = referenceOf(reference);
+    if (target.length < 4 || !referenceOf(raw).endsWith(target) || referenceOf(raw).length <= target.length) return 0;
+    let matched = 0;
+    for (let index = raw.length - 1; index >= 0; index -= 1) {
+        if (/[0-9A-Za-z]/.test(raw[index])) matched += 1;
+        if (matched === target.length) return raw.length - index;
+    }
+    return 0;
+};
+
 export const comparisonOf = (row, bank) => {
     const abono = referenceOf(row.reference);
     const banco = referenceOf(bank?.reference);

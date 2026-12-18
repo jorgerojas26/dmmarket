@@ -61,6 +61,45 @@ function statement(totalCredito = "3.850,00") {
   ]);
 }
 
+function statementOf(lines) {
+  const cents = (value) => Math.round(value * 100);
+  const initial = 10000;
+  const total = lines.reduce((sum, line) => sum + cents(line.amount), 0);
+  let balance = initial;
+  const rows = [
+    HEADER,
+    [
+      "15",
+      "",
+      "SALDO INICIAL",
+      "15/12/2026",
+      "SI",
+      "0,00",
+      "0,00",
+      bs(initial / 100),
+      bs(initial / 100),
+      bs((initial + total) / 100),
+      bs(total / 100),
+      "0,00",
+      "0,00",
+    ],
+  ];
+  for (const line of lines) {
+    balance += cents(line.amount);
+    rows.push([
+      line.date.slice(0, 2),
+      line.reference,
+      line.description || "TRANSFERENCIA RECIBIDA",
+      line.date,
+      "NC",
+      bs(cents(line.amount) / 100),
+      "0,00",
+      bs(balance / 100),
+    ]);
+  }
+  return workbook(rows);
+}
+
 function march() {
   const row = (date, reference, description, type, credit, debit, balance) => [
     date.slice(0, 2),
@@ -285,6 +324,166 @@ test("el respaldo automático acepta la referencia del abono como sufijo del ext
     reference: "000450",
     amount: "450.0000",
   });
+});
+
+test("la referencia del abono coincide con el sufijo del extracto en todos los largos", async () => {
+  const lines = [
+    { date: "15/12/2026", reference: "9876", amount: 10 },
+    { date: "15/12/2026", reference: "000123", amount: 20 },
+    { date: "15/12/2026", reference: "0001234", amount: 30 },
+    { date: "15/12/2026", reference: "00039942744", amount: 40 },
+    { date: "15/12/2026", reference: "1740394506930123456789", amount: 50 },
+    { date: "15/12/2026", reference: "REF-ABC-12345", amount: 60 },
+    { date: "15/12/2026", reference: "0007001", amount: 70 },
+    { date: "15/12/2026", reference: "1234567", amount: 80 },
+    { date: "15/12/2026", reference: "1234", amount: 90 },
+    { date: "15/12/2026", reference: "5555", amount: 100 },
+    { date: "15/12/2026", reference: "11111111", amount: 140 },
+    { date: "15/12/2026", reference: "22222222", amount: 140 },
+    { date: "10/12/2026", reference: "0001111", amount: 150 },
+    { date: "15/12/2026", reference: "9991111", amount: 150 },
+    { date: "15/12/2026", reference: "00123", amount: 160 },
+  ];
+  const cases = [
+    ["exacta", { Referencia: "9876", MontoPago: 10, MontoBase: 10 }],
+    ["sufijo de 4", { Referencia: "0123", MontoPago: 20, MontoBase: 20 }],
+    ["sufijo de 5", { Referencia: "01234", MontoPago: 30, MontoBase: 30 }],
+    ["ceros a la izquierda 8 vs 11", { Referencia: "39942744", MontoPago: 40, MontoBase: 40 }],
+    ["sufijo largo", { Referencia: "930123456789", MontoPago: 50, MontoBase: 50 }],
+    ["normaliza mayúsculas y separadores", { Referencia: "abc-12345", MontoPago: 60, MontoBase: 60 }],
+    ["menos de 4 no coincide", { Referencia: "001", MontoPago: 70, MontoBase: 70 }],
+    ["subcadena que no es sufijo", { Referencia: "2345", MontoPago: 80, MontoBase: 80 }],
+    ["referencia más larga que el banco", { Referencia: "001234", MontoPago: 90, MontoBase: 90 }],
+    ["sin referencia", { Referencia: null, MontoPago: 100, MontoBase: 100 }],
+    ["prefiere la que coincide entre varias del mismo monto", { Referencia: "2222", MontoPago: 140, MontoBase: 140 }],
+    [
+      "prefiere la fecha más cercana entre sufijos",
+      { Referencia: "1111", MontoPago: 150, MontoBase: 150, FechaPago: "2026-12-14" },
+    ],
+    ["normaliza a menos de 4", { Referencia: "1-2-3", MontoPago: 160, MontoBase: 160 }],
+  ];
+  const submissions = cases.map(([, overrides]) => abono({ FechaPago: "2026-12-15", ...overrides }));
+  await environment.db("dmmarket_payment_submissions").insert(submissions);
+  const run = (await upload(reconciliation, statementOf(lines))).body.run;
+  const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  const result = (label) => {
+    const index = cases.findIndex(([name]) => name === label);
+    return body.data.find((row) => row.id === submissions[index].OperacionId);
+  };
+  expect(result("exacta")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "9876" },
+  });
+  expect(result("sufijo de 4")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "000123" },
+  });
+  expect(result("sufijo de 5")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "0001234" },
+  });
+  expect(result("ceros a la izquierda 8 vs 11")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "00039942744" },
+  });
+  expect(result("sufijo largo")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "1740394506930123456789" },
+  });
+  expect(result("normaliza mayúsculas y separadores")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "REF-ABC-12345" },
+  });
+  expect(result("menos de 4 no coincide")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
+  expect(result("subcadena que no es sufijo")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "MISMATCH" });
+  expect(result("referencia más larga que el banco")).toMatchObject({
+    result: "UNCONFIRMED",
+    referenceMatch: "MISMATCH",
+  });
+  expect(result("sin referencia")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
+  expect(result("prefiere la que coincide entre varias del mismo monto")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "22222222" },
+  });
+  expect(result("prefiere la fecha más cercana entre sufijos")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "9991111" },
+  });
+  expect(result("normaliza a menos de 4")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
+});
+
+test("la pista de referencia también busca por sufijo y respeta el mínimo de 4", async () => {
+  const lines = [
+    { date: "15/12/2026", reference: "00077777777", amount: 180 },
+    { date: "15/12/2026", reference: "0004321", amount: 170 },
+    { date: "15/12/2026", reference: "000999", amount: 101 },
+  ];
+  const cases = [
+    ["sufijo con monto distinto", { Referencia: "7777777", MontoPago: 9921, MontoBase: 9921 }],
+    ["sufijo de 4 con monto distinto", { Referencia: "4321", MontoPago: 9922, MontoBase: 9922 }],
+    ["menos de 4 sin pista", { Referencia: "432", MontoPago: 9923, MontoBase: 9923 }],
+    ["coincidencia exacta con monto distinto", { Referencia: "00999", MontoPago: 9924, MontoBase: 9924 }],
+    ["sin coincidencia", { Referencia: "55555", MontoPago: 9925, MontoBase: 9925 }],
+  ];
+  const submissions = cases.map(([, overrides]) => abono({ FechaPago: "2026-12-15", ...overrides }));
+  await environment.db("dmmarket_payment_submissions").insert(submissions);
+  const run = (await upload(reconciliation, statementOf(lines))).body.run;
+  const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  const result = (label) => {
+    const index = cases.findIndex(([name]) => name === label);
+    return body.data.find((row) => row.id === submissions[index].OperacionId);
+  };
+  expect(result("sufijo con monto distinto")).toMatchObject({
+    result: "UNVERIFIED",
+    referenceMatch: null,
+    referenceFound: { reference: "00077777777", amount: "180.0000" },
+  });
+  expect(result("sufijo de 4 con monto distinto")).toMatchObject({
+    result: "UNVERIFIED",
+    referenceFound: { reference: "0004321", amount: "170.0000" },
+  });
+  expect(result("menos de 4 sin pista")).toMatchObject({ result: "UNVERIFIED", referenceFound: null });
+  expect(result("coincidencia exacta con monto distinto")).toMatchObject({
+    result: "UNVERIFIED",
+    referenceFound: { reference: "000999", amount: "101.0000" },
+  });
+  expect(result("sin coincidencia")).toMatchObject({ result: "UNVERIFIED", referenceFound: null });
+});
+
+test("el respaldo automático acepta sufijos de cualquier largo y normaliza la referencia", async () => {
+  const lines = [
+    { date: "15/12/2026", reference: "00039942744", amount: 40 },
+    { date: "15/12/2026", reference: "0001234", amount: 30 },
+    { date: "15/12/2026", reference: "REF-ABC-12345", amount: 60 },
+    { date: "15/12/2026", reference: "0007001", amount: 70 },
+    { date: "15/12/2026", reference: "1234567", amount: 80 },
+    { date: "15/12/2026", reference: "1234", amount: 90 },
+    { date: "15/12/2026", reference: "0004321", amount: 170 },
+    { date: "15/12/2026", reference: "0005555", amount: 180 },
+  ];
+  const run = (await upload(reconciliation, statementOf(lines))).body.run;
+  const backingOf = async (overrides) => (await registerPayment(operator, overrides)).response.body.submission.backing;
+  expect(await backingOf({ amount: "40", reference: "39942744" })).toMatchObject({
+    runId: run,
+    reference: "00039942744",
+    amount: "40.0000",
+  });
+  expect(await backingOf({ amount: "30", reference: "01234" })).toMatchObject({ reference: "0001234" });
+  expect(await backingOf({ amount: "60", reference: "abc-12345" })).toMatchObject({ reference: "REF-ABC-12345" });
+  expect(await backingOf({ amount: "170", reference: "4321" })).toMatchObject({ reference: "0004321" });
+  expect(await backingOf({ amount: "70", reference: "001" })).toBeNull();
+  expect(await backingOf({ amount: "80", reference: "2345" })).toBeNull();
+  expect(await backingOf({ amount: "90", reference: "001234" })).toBeNull();
+  expect(await backingOf({ amount: "181", reference: "5555" })).toBeNull();
+  expect(await backingOf({ amount: "40", reference: "39942744" })).toBeNull();
 });
 
 test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", async () => {
