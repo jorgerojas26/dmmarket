@@ -490,6 +490,7 @@ function createReceivablesService({
         ),
       )
       .select(db.raw(`SUM(CASE WHEN ${valid} AND d.SaldoActual > 0 THEN 1 ELSE 0 END) as pendingCount`))
+      .select(db.raw(`MIN(CASE WHEN ${valid} AND d.SaldoActual > 0 THEN d.FechaEmision END) as registeredAt`))
       .groupByRaw("BINARY d.IdCliente");
     const lastPayment = db("cxc_movimientos as m")
       .leftJoin("cxc_operaciones as v", function () {
@@ -519,6 +520,7 @@ function createReceivablesService({
         "a.overdue",
         "a.pendingCount",
         "p.lastPayment",
+        "a.registeredAt as registeredAt",
       );
   }
 
@@ -538,6 +540,7 @@ function createReceivablesService({
       overdue: "a.overdue",
       pendingCount: "a.pendingCount",
       lastPayment: "p.lastPayment",
+      registeredAt: "a.registeredAt",
     }[filters.sortBy || "overdue"];
     if (typeof sort !== "string" || (filters.sortDir && !["asc", "desc"].includes(filters.sortDir)))
       fail("Orden de cartera no válido.");
@@ -596,6 +599,7 @@ function createReceivablesService({
         overdue: fixed(row.overdue),
         pendingCount: Number(row.pendingCount),
         lastPayment: dateOnly(row.lastPayment),
+        registeredAt: dateOnly(row.registeredAt),
       })),
       total: Number(count.count),
       page,

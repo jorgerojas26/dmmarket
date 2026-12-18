@@ -68,7 +68,16 @@ const registered = (value) => ({
     proposal: { ...value },
 });
 const portfolio = {
-    data: [{ ...client, balance: '100.0000', overdue: '50.0000', pendingCount: 1, lastPayment: null }],
+    data: [
+        {
+            ...client,
+            balance: '100.0000',
+            overdue: '50.0000',
+            pendingCount: 1,
+            lastPayment: null,
+            registeredAt: '2026-09-15',
+        },
+    ],
     total: 1,
     routes: [{ id: 'R1' }],
     summary: { balance: '100.0000', overdue: '50.0000', debtors: 1, received: '30.0000' },
@@ -443,9 +452,10 @@ it('shows one value per portfolio column without stacked client metadata', () =>
     render(<Receivables />);
     const row = screen.getByRole('button', { name: 'Cliente Uno' }).closest('tr');
     const cells = within(row).getAllByRole('cell');
-    expect(cells).toHaveLength(6);
-    expect(cells[0]).toHaveTextContent(/^Cliente Uno$/);
-    expect(cells[0].querySelector('small')).toBeNull();
+    expect(cells).toHaveLength(7);
+    expect(cells[0]).toHaveTextContent(dateLabel('2026-09-15'));
+    expect(cells[1]).toHaveTextContent(/^Cliente Uno$/);
+    expect(cells[1].querySelector('small')).toBeNull();
     expect(row).not.toHaveTextContent('Ruta R1');
     expect(row).not.toHaveTextContent('C1');
 });

@@ -63,7 +63,7 @@ export default function Receivables() {
     const [ruta, setRuta] = useState('');
     const [due, setDue] = useState('all');
     const [page, setPage] = useState(1);
-    const [sort, setSort] = useState({ sortBy: can('amounts') ? 'overdue' : 'name', sortDir: 'desc' });
+    const [sort, setSort] = useState({ sortBy: 'registeredAt', sortDir: 'desc' });
     const [reviewState, setReviewState] = useState('pending');
     const [reviewRange, setReviewRange] = useState({ from: '', to: '' });
     const [rangeKey, setRangeKey] = useState(0);
@@ -121,6 +121,15 @@ export default function Receivables() {
     const columns = useMemo(
         () =>
             [
+                ...(isHistory
+                    ? []
+                    : [
+                          {
+                              Header: 'Registro',
+                              accessor: 'registeredAt',
+                              Cell: ({ value }) => dateLabel(value),
+                          },
+                      ]),
                 {
                     Header: 'Cliente',
                     accessor: 'name',
@@ -244,6 +253,7 @@ export default function Receivables() {
                     },
                     pendingCount: { width: 90, render: (row) => row.pendingCount },
                     lastPayment: { width: 90, render: (row) => dateLabel(row.lastPayment) },
+                    registeredAt: { width: 90, render: (row) => dateLabel(row.registeredAt) },
                 };
                 const selectedColumns = config.columns.map((column) => columnsByAccessor[column.accessor]);
                 const orderedRows = sortRows(rows, config.sortBy, { accountState }).map((row) =>
@@ -310,11 +320,7 @@ export default function Receivables() {
         if (!next || next === view) return;
         setView(next);
         setPage(1);
-        setSort(
-            next === 'history' || !can('amounts')
-                ? { sortBy: 'name', sortDir: 'asc' }
-                : { sortBy: 'overdue', sortDir: 'desc' },
-        );
+        setSort(next === 'history' ? { sortBy: 'name', sortDir: 'asc' } : { sortBy: 'registeredAt', sortDir: 'desc' });
     };
     if (error?.code === 'CXC_SCHEMA_UNAVAILABLE') {
         return (
