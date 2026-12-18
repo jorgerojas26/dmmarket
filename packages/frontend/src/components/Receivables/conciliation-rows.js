@@ -23,11 +23,11 @@ export const referenceOf = (value) =>
 export const comparisonOf = (row, bank) => {
     const abono = referenceOf(row.reference);
     const banco = referenceOf(bank?.reference);
-    const partial = abono.length === 4 && banco.length > abono.length && banco.endsWith(abono);
+    const reference = Boolean(abono.length >= 4 && banco && banco.endsWith(abono));
     return {
-        reference: Boolean(abono && banco && abono === banco),
-        partial,
-        referenceDiffers: Boolean(bank) && (!abono || !banco || abono !== banco),
+        reference,
+        partial: reference && banco.length > abono.length,
+        referenceDiffers: Boolean(bank) && !reference,
         amountDiffers: Boolean(bank) && Number(row.amount) !== Number(bank.amount),
     };
 };

@@ -256,6 +256,37 @@ test("el detalle clasifica los abonos del período de esa conciliación", async 
   expect(hint.referenceFound).toMatchObject({ reference: "000900", amount: "900.0000" });
 });
 
+test("la referencia del abono coincide con el sufijo del extracto desde 4 caracteres", async () => {
+  await environment
+    .db("dmmarket_payment_submissions")
+    .insert([
+      abono({ Referencia: "00450", MontoPago: 450, MontoBase: 450, FechaPago: "2026-02-12" }),
+      abono({ Referencia: "450", MontoPago: 700, MontoBase: 700, FechaPago: "2026-02-12" }),
+      abono({ Referencia: "55555", MontoPago: 900, MontoBase: 900, FechaPago: "2026-02-12" }),
+    ]);
+  const run = (await upload(reconciliation, statement())).body.run;
+  const { body } = await reconciliation.client.request(`/api/receivables/conciliation/runs/${run}`);
+  const row = (reference) => body.data.find((item) => item.reference === reference);
+  expect(row("00450")).toMatchObject({
+    result: "VERIFIED",
+    referenceMatch: "MATCH",
+    evidence: { reference: "000450" },
+  });
+  expect(row("450")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "ABSENT" });
+  expect(row("55555")).toMatchObject({ result: "UNCONFIRMED", referenceMatch: "MISMATCH" });
+});
+
+test("el respaldo automático acepta la referencia del abono como sufijo del extracto", async () => {
+  const run = (await upload(reconciliation, statement())).body.run;
+  const { response } = await registerPayment(operator, { amount: "450", reference: "00450" });
+  expect(response.body.submission.state).toBe("PENDING");
+  expect(response.body.submission.backing).toMatchObject({
+    runId: run,
+    reference: "000450",
+    amount: "450.0000",
+  });
+});
+
 test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", async () => {
   const suelto = abono({ Referencia: "7777", MontoPago: 150, MontoBase: 150, FechaPago: "2026-02-12" });
   await environment.db("dmmarket_payment_submissions").insert(suelto);

@@ -37,8 +37,7 @@ const reference = (value) =>
     .replace(/[^0-9A-Z]/g, "");
 
 function sameReference(target, found) {
-  if (target.length < 4 || !found) return false;
-  return target.length === 4 ? found.endsWith(target) : found === target;
+  return target.length >= 4 && Boolean(found) && found.endsWith(target);
 }
 
 const compare = (left, right) => {
@@ -66,15 +65,10 @@ function pick(abono, candidates) {
 
 function reconcile(abonos, lines) {
   const index = new Map();
-  const byReference = new Map();
   for (const line of lines) {
     const key = `${line.Moneda}|${fixed(line.Monto)}`;
     if (!index.has(key)) index.set(key, []);
     index.get(key).push(line);
-    const target = reference(line.Referencia);
-    if (target.length < 5) continue;
-    if (!byReference.has(target)) byReference.set(target, []);
-    byReference.get(target).push(line);
   }
   const used = new Set();
   const available = (line, operacionId) => !line.claim || line.claim === operacionId;
@@ -89,11 +83,14 @@ function reconcile(abonos, lines) {
     const matched = line ? sameReference(target, reference(line.Referencia)) : false;
     const result = line ? (matched ? "VERIFIED" : "UNCONFIRMED") : "UNVERIFIED";
     const found =
-      !line && result === "UNVERIFIED" && target.length > 4
+      !line && result === "UNVERIFIED" && target.length >= 4
         ? pick(
             abono,
-            (byReference.get(target) || []).filter(
-              (candidate) => !used.has(candidate.Id) && available(candidate, abono.OperacionId),
+            lines.filter(
+              (candidate) =>
+                !used.has(candidate.Id) &&
+                available(candidate, abono.OperacionId) &&
+                sameReference(target, reference(candidate.Referencia)),
             ),
           )
         : null;
