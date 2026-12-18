@@ -127,6 +127,7 @@ function authErrorHandler(error, req, res, next) {
   const exposedCodes = {
     RECENT_AUTH_REQUIRED: 403,
     CXC_SCHEMA_UNAVAILABLE: 503,
+    CXC_REFERENCE_IN_USE: 409,
     TEMPORARY_CREDENTIAL_EXPIRED: 401,
     SESSION_IDLE_EXPIRED: 401,
     SESSION_ABSOLUTE_EXPIRED: 401,
@@ -134,6 +135,9 @@ function authErrorHandler(error, req, res, next) {
     SESSION_CREDENTIALS_RESET: 401,
     SESSION_ACCOUNT_CHANGED: 401,
     MFA_ENROLLMENT_EXPIRED: 403,
+  };
+  const exposedMessages = {
+    CXC_REFERENCE_IN_USE: "Esa referencia ya está registrada en otro abono.",
   };
   const knownStatus = Object.hasOwn(messages, error.status);
   const status = knownStatus ? Number(error.status) : 503;
@@ -185,7 +189,7 @@ function authErrorHandler(error, req, res, next) {
           ? temporaryCredentialMessage
           : code === "MFA_ENROLLMENT_EXPIRED"
             ? mfaEnrollmentExpiredMessage
-            : messages[status] || "El servicio de acceso no está disponible.",
+            : exposedMessages[code] || messages[status] || "El servicio de acceso no está disponible.",
       ...(code ? { code } : {}),
     },
   });

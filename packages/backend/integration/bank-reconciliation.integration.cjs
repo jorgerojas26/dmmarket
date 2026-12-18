@@ -389,7 +389,7 @@ test("la referencia del abono coincide con el sufijo del extracto en todos los l
     { date: "15/12/2026", reference: "REF-ABC-12345", amount: 60 },
     { date: "15/12/2026", reference: "0007001", amount: 70 },
     { date: "15/12/2026", reference: "1234567", amount: 80 },
-    { date: "15/12/2026", reference: "1234", amount: 90 },
+    { date: "15/12/2026", reference: "5678", amount: 90 },
     { date: "15/12/2026", reference: "5555", amount: 100 },
     { date: "15/12/2026", reference: "11111111", amount: 140 },
     { date: "15/12/2026", reference: "22222222", amount: 140 },
@@ -534,9 +534,9 @@ test("el respaldo automático acepta sufijos de cualquier largo y normaliza la r
   expect(await backingOf({ amount: "170", reference: "4321" })).toMatchObject({ reference: "0004321" });
   expect(await backingOf({ amount: "70", reference: "001" })).toBeNull();
   expect(await backingOf({ amount: "80", reference: "2345" })).toBeNull();
-  expect(await backingOf({ amount: "90", reference: "001234" })).toBeNull();
+  expect(await backingOf({ amount: "90", reference: "0015678" })).toBeNull();
   expect(await backingOf({ amount: "181", reference: "5555" })).toBeNull();
-  expect(await backingOf({ amount: "40", reference: "39942744" })).toBeNull();
+  expect(await backingOf({ amount: "40", reference: "2744" })).toBeNull();
 });
 
 test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", async () => {
@@ -565,18 +565,19 @@ test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", 
 });
 
 test("registrar un abono vincula solo el respaldo de una línea libre y el revisor lo ve", async () => {
-  const run = (await upload(reconciliation, statement())).body.run;
-  const cash = await registerPayment(operator, { method: "TARJETA" });
+  const lines = [{ date: "10/02/2026", reference: "123456", amount: 500 }];
+  const run = (await upload(reconciliation, statementOf(lines))).body.run;
+  const cash = await registerPayment(operator, { method: "TARJETA", reference: "" });
   expect(cash.response.body.submission.backing).toBeNull();
   expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(0);
-  const first = await registerPayment(operator);
+  const first = await registerPayment(operator, { reference: "123456" });
   expect(first.response.body.submission.state).toBe("PENDING");
   expect(first.response.body.submission.backing).toMatchObject({
     runId: run,
     bank: "BANCO DE VENEZUELA",
     currency: "BsS",
     date: "2026-02-10",
-    reference: "000123",
+    reference: "123456",
     amount: "500.0000",
   });
   const claims = await environment.db("dmmarket_bank_statement_claims");
@@ -585,9 +586,9 @@ test("registrar un abono vincula solo el respaldo de una línea libre y el revis
 
   const detail = await reviewer.client.request(`/api/receivables/payments/${first.id}`);
   expect(detail.status).toBe(200);
-  expect(detail.body.submission.backing).toMatchObject({ runId: run, reference: "000123" });
+  expect(detail.body.submission.backing).toMatchObject({ runId: run, reference: "123456" });
 
-  const second = await registerPayment(operator);
+  const second = await registerPayment(operator, { reference: "3456" });
   expect(second.response.body.submission.backing).toBeNull();
   expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(1);
 
@@ -596,7 +597,7 @@ test("registrar un abono vincula solo el respaldo de una línea libre y el revis
     body: { snapshot: detail.body.proposal.snapshot },
   });
   expect(approve.status).toBe(200);
-  expect(approve.body.submission.backing).toMatchObject({ runId: run, reference: "000123" });
+  expect(approve.body.submission.backing).toMatchObject({ runId: run, reference: "123456" });
   expect(
     await environment.db("dmmarket_conciliation_approvals").where({ IdRun: run, OperacionId: first.id }).first(),
   ).toMatchObject({ OperacionId: first.id });

@@ -25,6 +25,49 @@ const STATE = Object.freeze({
 });
 
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const referenceKey = (value) =>
+  String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "")
+    .replace(/^0+(?=[0-9A-Z])/, "");
+
+async function referenceInUse(connection, reference, locking = false) {
+  const key = referenceKey(reference);
+  if (!key) return false;
+  const pendingQuery = connection("dmmarket_payment_submissions")
+    .where("Estado", STATE.pending)
+    .whereNotNull("Referencia");
+  const pending = await (locking ? pendingQuery.forUpdate() : pendingQuery).pluck("Referencia");
+  if (pending.some((value) => referenceKey(value) === key)) return true;
+  const movementQuery = connection("cxc_movimientos as m")
+    .leftJoin("cxc_operaciones as v", function () {
+      this.on("v.Referencia", "m.IdMov").andOnVal("v.Tipo", "ANULACION");
+    })
+    .whereNull("v.IdOperacion")
+    .whereNotNull("m.Referencia");
+  const movements = await (locking ? movementQuery.forUpdate() : movementQuery).pluck("m.Referencia");
+  return movements.some((value) => referenceKey(value) === key);
+}
+
+async function assertReferenceAvailable(connection, reference, locking = false) {
+  if (await referenceInUse(connection, reference, locking))
+    throw Object.assign(new Error("Esa referencia ya está registrada en otro abono."), {
+      status: 409,
+      code: "CXC_REFERENCE_IN_USE",
+    });
+}
+
+async function lockReference(connection, reference) {
+  const key = referenceKey(reference);
+  if (!key) return;
+  const lockKey = hash(`reference|${key}`);
+  await connection.raw(
+    "INSERT INTO dmmarket_receivables_locks (ClientKey) VALUES (?) ON DUPLICATE KEY UPDATE ClientKey = VALUES(ClientKey)",
+    [lockKey],
+  );
+  await connection("dmmarket_receivables_locks").where("ClientKey", lockKey).forUpdate().first();
+}
 const missingTable = (error) => ["ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"].includes(error.code);
 const parseJson = (value) => (typeof value === "string" ? JSON.parse(value) : value);
 const stamp = (value) =>
@@ -214,6 +257,8 @@ function createPaymentApprovals({
         if (await connection("dmmarket_payment_submissions").where("CorrigeA", target.Id).first())
           fail("Ese abono ya tiene una corrección registrada.", 409);
       }
+      await lockReference(connection, payload.reference);
+      await assertReferenceAvailable(connection, payload.reference, true);
       try {
         await connection("dmmarket_payment_submissions").insert({
           OperacionId: body.requestId,
@@ -431,4 +476,4 @@ function createPaymentApprovals({
   return { register, list, detail, approve, reject, available };
 }
 
-module.exports = { createPaymentApprovals, STATE };
+module.exports = { createPaymentApprovals, assertReferenceAvailable, STATE };

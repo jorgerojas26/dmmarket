@@ -13,6 +13,12 @@ const payment = (amount = "150") => ({
   date: "2026-01-10",
   method: "EFECTIVO",
 });
+const transfer = (reference, amount = "150") => ({
+  ...payment(amount),
+  method: "TRANSFERENCIA",
+  bank: "Banco sintético",
+  reference,
+});
 async function actor(permissions) {
   const user = await environment.seedUser({ permissions, enrolled: true });
   const client = environment.client();
@@ -363,4 +369,88 @@ test("operador y esquema preparados permiten abonar sin interruptores de configu
   } finally {
     await prepared.close();
   }
+});
+
+test("rechaza registrar o previsualizar un abono con una referencia ya usada", async () => {
+  expect((await register(operator, transfer("000770011"))).response.status).toBe(200);
+  const duplicate = await register(operator, transfer("770011"));
+  expect(duplicate.response.status).toBe(409);
+  expect(duplicate.response.body.error.message).toMatch(/referencia ya está registrada/i);
+  const normalized = await register(operator, transfer("77-0011"));
+  expect(normalized.response.status).toBe(409);
+  const previewDuplicate = await operator.client.request("/api/receivables/C/preview", {
+    method: "POST",
+    body: transfer("77-0011"),
+  });
+  expect(previewDuplicate.status).toBe(409);
+  expect((await register(operator, transfer("770012"))).response.status).toBe(200);
+});
+
+test("bloquea la referencia de un abono aprobado y la libera al rechazarlo o anularlo", async () => {
+  const approved = await run(operator, transfer("APR-3003"));
+  expect(approved.response.status).toBe(200);
+  expect((await register(operator, transfer("apr3003"))).response.status).toBe(409);
+
+  const rejected = await register(operator, transfer("REJ-1001"));
+  const reject = await approver.client.request(
+    `/api/receivables/payments/${rejected.response.body.submission.id}/reject`,
+    {
+      method: "POST",
+      body: { reason: "Referencia incorrecta" },
+    },
+  );
+  expect(reject.status).toBe(200);
+  expect((await register(operator, transfer("REJ-1001"))).response.status).toBe(200);
+
+  const paid = await run(operator, transfer("VOID-2002", "50"));
+  expect(paid.response.status).toBe(200);
+  const reversed = await run(operator, {
+    type: "void",
+    id: paid.response.body.result.movementId,
+    reason: "Anular para reutilizar la referencia",
+  });
+  expect(reversed.response.status).toBe(200);
+  expect((await register(operator, transfer("VOID-2002", "50"))).response.status).toBe(200);
+});
+
+test("bloquea referencias de movimientos históricos no anulados", async () => {
+  await environment.db("cxc_movimientos").insert({
+    IdMov: 77,
+    Fecha: "2026-01-05 10:00:00",
+    IdCliente: "C",
+    MonedaPago: "USD",
+    TasaCambio: 1,
+    MontoPago: 5,
+    MontoBase: 5,
+    FormaPago: "TRANSFERENCIA",
+    Referencia: "LEGACY-77",
+    Banco: "Banco sintético",
+    Observaciones: null,
+  });
+  expect((await register(operator, transfer("legacy77"))).response.status).toBe(409);
+  await environment.db("cxc_operaciones").insert({
+    IdOperacion: randomUUID(),
+    IdCliente: "C",
+    Tipo: "ANULACION",
+    Referencia: 77,
+    Huella: randomUUID().replace(/-/g, "").repeat(2),
+    Motivo: "Anulación histórica",
+    Datos: "{}",
+    FechaRegistro: "2026-01-06 10:00:00",
+  });
+  expect((await register(operator, transfer("LEGACY-77"))).response.status).toBe(200);
+});
+
+test("serializa dos registros simultáneos con la misma referencia", async () => {
+  const [first, second] = await Promise.all([
+    register(operator, transfer("RACE-5005")),
+    register(operator, transfer("RACE-5005")),
+  ]);
+  expect([first.response.status, second.response.status].sort()).toEqual([200, 409]);
+  expect(await environment.db("dmmarket_payment_submissions").where("Referencia", "RACE-5005")).toHaveLength(1);
+});
+
+test("permite registrar varios abonos sin referencia", async () => {
+  expect((await register(operator, payment("10"))).response.status).toBe(200);
+  expect((await register(operator, payment("20"))).response.status).toBe(200);
 });

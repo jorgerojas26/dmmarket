@@ -9,7 +9,7 @@ const {
   requireReceivablesReview,
   requireReceivablesReconcile,
 } = require("../controllers/receivables-policy");
-const { createPaymentApprovals } = require("../payment-approvals");
+const { createPaymentApprovals, assertReferenceAvailable } = require("../payment-approvals");
 const { createConciliation } = require("../conciliation");
 const { assertWritableReceivables } = require("../receivables-storage");
 const { appendEvent } = require("../auth/identity");
@@ -460,6 +460,7 @@ function createReceivablesRoutes({ sessions, security }) {
                 },
               });
               const id = clientId(req.params.clientId);
+              if (type === "payment") await assertReferenceAvailable(transaction, body.reference);
               return commit ? service.execute(id, body) : service.preview(id, body);
             },
           ),
