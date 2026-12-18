@@ -791,7 +791,7 @@ export default function OperationForm({
                                     </p>
                                     <details className="cxc-closure-documents">
                                         <summary>Facturas afectadas ({preview.applications.length})</summary>
-                                        <ul className="cxc-review-applications" aria-label="Importes por factura">
+                                        <ul className="cxc-preview-applications" aria-label="Importes por factura">
                                             {preview.applications.map((application) => (
                                                 <li key={application.id}>
                                                     <span>Factura {application.sale}</span>
@@ -809,50 +809,51 @@ export default function OperationForm({
                             <h4 ref={reviewTitle} tabIndex={-1}>
                                 Revisa antes de confirmar
                             </h4>
-                            <dl className="cxc-review-values">
+                            <div className="cxc-preview-summary">
                                 {payment ? (
                                     <>
-                                        <div className="cxc-review-received">
-                                            <dt>Importe recibido</dt>
-                                            <dd>
-                                                {money(preview.amount, preview.currency)}{' '}
-                                                <small>{preview.currency === 'USD' ? 'USD' : 'Bs'}</small>
-                                            </dd>
+                                        <div className="cxc-preview-received">
+                                            <span className="cxc-preview-label">Importe recibido</span>
+                                            <strong>{money(preview.amount, preview.currency)}</strong>
                                         </div>
-                                        {preview.currency === 'BsS' && (
-                                            <>
-                                                <div>
-                                                    <dt>Tasa aplicada · Bs/USD</dt>
-                                                    <dd>
-                                                        {rateLabel(preview.rate)}
-                                                        {preview.rateSource === 'MANUAL' && <small> · indicada</small>}
-                                                    </dd>
-                                                </div>
-                                                <div>
-                                                    <dt>Equivalente en USD</dt>
-                                                    <dd>{money(preview.base)}</dd>
-                                                </div>
-                                            </>
-                                        )}
-                                        <div>
-                                            <dt>Aplicado a la deuda</dt>
-                                            <dd>{money(preview.applied)}</dd>
-                                        </div>
+                                        <dl className="cxc-preview-figures">
+                                            {preview.currency === 'BsS' && (
+                                                <>
+                                                    <div>
+                                                        <dt>Tasa aplicada · Bs/USD</dt>
+                                                        <dd>
+                                                            {rateLabel(preview.rate)}
+                                                            {preview.rateSource === 'MANUAL' && (
+                                                                <span className="cxc-preview-tag">Manual</span>
+                                                            )}
+                                                        </dd>
+                                                    </div>
+                                                    <div>
+                                                        <dt>Equivalente en USD</dt>
+                                                        <dd>{money(preview.base)}</dd>
+                                                    </div>
+                                                </>
+                                            )}
+                                            <div>
+                                                <dt>Aplicado a la deuda</dt>
+                                                <dd>{money(preview.applied)}</dd>
+                                            </div>
+                                        </dl>
                                     </>
                                 ) : (
-                                    <div>
-                                        <dt>Importe de la acción · USD</dt>
-                                        <dd>{money(preview.base)}</dd>
+                                    <div className="cxc-preview-received">
+                                        <span className="cxc-preview-label">Importe de la acción · USD</span>
+                                        <strong>{money(preview.base)}</strong>
                                     </div>
                                 )}
-                            </dl>
+                            </div>
                             {rateDrift > 0.25 && (
-                                <p className="cxc-muted">
+                                <p className="cxc-preview-note">
                                     La tasa indicada difiere de la REF actual ({rateLabel(rate)} Bs/USD). Verifica la
                                     fecha del pago.
                                 </p>
                             )}
-                            <dl className="cxc-review-meta">
+                            <dl className="cxc-preview-meta">
                                 {payment ? (
                                     <>
                                         <div>
@@ -876,21 +877,21 @@ export default function OperationForm({
                                             </div>
                                         )}
                                         {fields.notes && (
-                                            <div>
+                                            <div className="cxc-preview-meta-wide">
                                                 <dt>Observaciones</dt>
                                                 <dd>{fields.notes}</dd>
                                             </div>
                                         )}
                                     </>
                                 ) : (
-                                    <div>
+                                    <div className="cxc-preview-meta-wide">
                                         <dt>Motivo</dt>
                                         <dd>{fields.reason}</dd>
                                     </div>
                                 )}
                             </dl>
                             <h5>{payment ? 'Distribución del abono' : 'Facturas afectadas'}</h5>
-                            <ul className="cxc-review-applications" aria-label="Importes por factura">
+                            <ul className="cxc-preview-applications" aria-label="Importes por factura">
                                 {preview.applications.map((application) => (
                                     <li key={application.id}>
                                         <span>Factura {application.sale}</span>
@@ -899,11 +900,11 @@ export default function OperationForm({
                                 ))}
                             </ul>
                             {payment && preview.residualAmount && (
-                                <p className="cxc-muted">
+                                <p className="cxc-preview-note">
                                     Queda un saldo residual de {money(preview.residualAmount, 'USD', 4)} USD.
                                 </p>
                             )}
-                            <div className="cxc-resulting-balance">
+                            <div className="cxc-preview-result">
                                 <span>
                                     {payment ? 'Saldo del cliente si se aprueba' : 'Saldo del cliente después'}{' '}
                                     <small>USD</small>

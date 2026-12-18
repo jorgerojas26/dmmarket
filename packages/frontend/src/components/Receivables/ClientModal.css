@@ -603,61 +603,6 @@
     padding: 0;
     margin: 0;
 }
-.cxc-account .cxc-review-values,
-.cxc-account .cxc-review-meta {
-    margin: 1rem 0;
-}
-.cxc-account .cxc-review-values > :where(div),
-.cxc-account .cxc-review-meta > :where(div) {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.4rem 0;
-}
-.cxc-account .cxc-review-values :where(dt),
-.cxc-account .cxc-review-meta :where(dt) {
-    font-size: 0.8rem;
-    font-weight: 400;
-    color: #adb5bd;
-}
-.cxc-account .cxc-review-values :where(dd),
-.cxc-account .cxc-review-meta :where(dd) {
-    margin: 0;
-    font-size: 0.85rem;
-    overflow-wrap: anywhere;
-    text-align: right;
-    white-space: pre-wrap;
-    font-variant-numeric: tabular-nums;
-}
-.cxc-account .cxc-review-received :where(dd) {
-    font-size: 1.3rem;
-    font-weight: 600;
-}
-.cxc-account .cxc-preview :where(h5) {
-    font-size: 0.8rem;
-    margin: 1.25rem 0 0.5rem;
-}
-.cxc-account .cxc-review-applications {
-    list-style: none;
-    padding: 0;
-    max-height: 180px;
-    overflow-y: auto;
-}
-.cxc-account .cxc-review-applications :where(li),
-.cxc-account .cxc-resulting-balance {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 1rem;
-    padding: 0.6rem 0;
-    border-top: 1px solid #3a4756;
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
-}
-.cxc-account .cxc-resulting-balance :where(strong) {
-    font-size: 1.3rem;
-}
 .cxc-account .cxc-preview :where(.alert) {
     margin-top: 0.75rem;
     font-size: 0.8rem;
@@ -840,7 +785,7 @@
     outline: 2px solid #e9ecef;
     outline-offset: 3px;
 }
-.cxc-closure-documents .cxc-review-applications {
+.cxc-closure-documents .cxc-preview-applications {
     max-height: 140px;
     margin: 0.5rem 0 0;
 }
