@@ -22,6 +22,7 @@ import { dateLabel, money, today } from './format';
 import PaymentAvailability from './PaymentAvailability';
 import PaymentDrawer from './PaymentDrawer';
 import PaymentReview from './PaymentReview';
+import SubmissionInspectModal from './SubmissionInspectModal';
 import Summary from './Summary';
 import './styles.css';
 
@@ -68,6 +69,7 @@ export default function Receivables() {
     const [reviewRange, setReviewRange] = useState({ from: '', to: '' });
     const [rangeKey, setRangeKey] = useState(0);
     const [selected, setSelected] = useState(null);
+    const [inspectSubmission, setInspectSubmission] = useState(null);
     const [lastSummary, setLastSummary] = useState(null);
     const pageElement = useRef(null);
     const paymentTrigger = useRef(null);
@@ -323,6 +325,7 @@ export default function Receivables() {
         setPage(1);
         setSort(next === 'history' ? { sortBy: 'name', sortDir: 'asc' } : { sortBy: 'registeredAt', sortDir: 'desc' });
     };
+    const openSubmissionFromError = (submissionId) => setInspectSubmission(submissionId);
     if (error?.code === 'CXC_SCHEMA_UNAVAILABLE') {
         return (
             <section className="cxc-page cxc-page-unavailable" ref={pageElement}>
@@ -601,6 +604,7 @@ export default function Receivables() {
                         }, 0);
                     }}
                     onChanged={() => Promise.all([mutate(), refreshReview()])}
+                    onViewSubmission={openSubmissionFromError}
                 />
             )}
             {selected && (
@@ -617,7 +621,11 @@ export default function Receivables() {
                         }, 0);
                     }}
                     onChanged={() => Promise.all([mutate(), refreshReview()])}
+                    onViewSubmission={openSubmissionFromError}
                 />
+            )}
+            {inspectSubmission && (
+                <SubmissionInspectModal id={inspectSubmission} onClose={() => setInspectSubmission(null)} />
             )}
         </section>
     );

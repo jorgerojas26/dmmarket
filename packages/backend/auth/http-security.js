@@ -182,6 +182,13 @@ function authErrorHandler(error, req, res, next) {
     res.set("Retry-After", String(seconds));
   }
   const code = exposedCodes[error.code] === status ? error.code : null;
+  const reference =
+    code === "CXC_REFERENCE_IN_USE" && typeof error.reference?.id === "string" && error.reference.id
+      ? {
+          id: error.reference.id,
+          state: typeof error.reference.state === "string" ? error.reference.state : null,
+        }
+      : null;
   return res.status(status).json({
     error: {
       message:
@@ -191,6 +198,7 @@ function authErrorHandler(error, req, res, next) {
             ? mfaEnrollmentExpiredMessage
             : exposedMessages[code] || messages[status] || "El servicio de acceso no está disponible.",
       ...(code ? { code } : {}),
+      ...(reference ? { reference } : {}),
     },
   });
 }

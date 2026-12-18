@@ -29,6 +29,7 @@ export default function ClientModal({
     client,
     onClose,
     onChanged,
+    onViewSubmission,
     initialAction = null,
     initialDocuments = 'pending',
 }) {
@@ -394,6 +395,7 @@ export default function ClientModal({
                         onSuccess={success}
                         onBusyChange={setBusy}
                         onDirtyChange={setDirty}
+                        onViewSubmission={onViewSubmission}
                     />
                 </fieldset>
                 {(data.client.unregistered || error || isValidating) && (
@@ -770,6 +772,7 @@ export default function ClientModal({
             {paymentOpen && (
                 <PaymentDrawer
                     client={client}
+                    onViewSubmission={onViewSubmission}
                     onClose={() => {
                         setAction(null);
                         setTimeout(restoreActionFocus, 0);

@@ -58,6 +58,7 @@ export default function OperationForm({
     compact = false,
     disabled: parentDisabled = false,
     initial = null,
+    onViewSubmission,
 }) {
     const { can, runPrivileged } = useAuth();
     const { canOperate } = useReceivablesAccess();
@@ -82,6 +83,7 @@ export default function OperationForm({
     const [rateDraft, setRateDraft] = useState('');
     const [rateError, setRateError] = useState('');
     const [error, setError] = useState('');
+    const [errorReference, setErrorReference] = useState(null);
     const [busy, setBusy] = useState(false);
     const inFlight = useRef(false);
     const mounted = useRef(true);
@@ -166,6 +168,10 @@ export default function OperationForm({
     useEffect(() => {
         if (error && !busy && !disabled) errorElement.current?.focus();
     }, [error, busy, disabled]);
+    const clearError = () => {
+        setError('');
+        setErrorReference(null);
+    };
     const change = (key, value) => {
         onDirtyChange(true);
         setFields((current) => ({
@@ -174,7 +180,7 @@ export default function OperationForm({
             ...(key === 'method' && value === 'EFECTIVO' ? { reference: '', bank: '' } : {}),
         }));
         setPreview(null);
-        setError('');
+        clearError();
         id.current = requestId();
     };
     const changeAmount = (raw) => {
@@ -192,7 +198,7 @@ export default function OperationForm({
     };
     const edit = () => {
         setPreview(null);
-        setError('');
+        clearError();
         id.current = requestId();
     };
     const openRate = () => {
@@ -276,7 +282,7 @@ export default function OperationForm({
         inFlight.current = true;
         setBusy(true);
         onBusyChange(true);
-        setError('');
+        clearError();
         try {
             if (!preview) {
                 onDirtyChange(true);
@@ -310,6 +316,9 @@ export default function OperationForm({
             }
         } catch (failure) {
             setError(failure.message);
+            setErrorReference(
+                failure.code === 'CXC_REFERENCE_IN_USE' && failure.reference?.id ? failure.reference : null,
+            );
             if (failure.status === 409) {
                 setPreview(null);
                 id.current = requestId();
@@ -913,15 +922,42 @@ export default function OperationForm({
                     )}
                 </fieldset>
                 {error && (
-                    <Alert ref={errorElement} tabIndex={-1} variant="danger" role="alert">
-                        {error}
-                        {preview && (
-                            <p className="mt-2 mb-0">
-                                Si se interrumpió la respuesta, reintenta la misma confirmación. El reintento mantiene
-                                la protección contra duplicados.
-                            </p>
-                        )}
-                    </Alert>
+                    <div ref={errorElement} tabIndex={-1} className="cxc-form-error" role="alert">
+                        <span className="cxc-form-error-icon" aria-hidden="true">
+                            !
+                        </span>
+                        <div className="cxc-form-error-body">
+                            <span>{error}</span>
+                            {errorReference?.id && onViewSubmission && can('receivables.review') && (
+                                <button
+                                    type="button"
+                                    className="cxc-form-error-action"
+                                    onClick={() => onViewSubmission(errorReference.id)}
+                                >
+                                    Ver abono registrado
+                                    <svg
+                                        width="13"
+                                        height="13"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M5 12h14M13 6l6 6-6 6" />
+                                    </svg>
+                                </button>
+                            )}
+                            {preview && (
+                                <span className="cxc-form-error-note">
+                                    Si se interrumpió la respuesta, reintenta la misma confirmación. El reintento
+                                    mantiene la protección contra duplicados.
+                                </span>
+                            )}
+                        </div>
+                    </div>
                 )}
                 <div className="cxc-operation-footer">
                     {preview && !clientClosure && (

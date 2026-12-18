@@ -12,7 +12,7 @@ import OperationForm from './OperationForm';
 import PaymentClientPicker from './PaymentClientPicker';
 import './PaymentDrawer.css';
 
-export default function PaymentDrawer({ client = null, correction = null, onClose, onChanged }) {
+export default function PaymentDrawer({ client = null, correction = null, onClose, onChanged, onViewSubmission }) {
     const { can } = useAuth();
     const { canOperate } = useReceivablesAccess();
     const [selected, setSelected] = useState(client);
@@ -231,6 +231,7 @@ export default function PaymentDrawer({ client = null, correction = null, onClos
                                         onSuccess={success}
                                         onBusyChange={setBusy}
                                         onDirtyChange={setDirty}
+                                        onViewSubmission={onViewSubmission}
                                     />
                                 </>
                             )}

@@ -34,27 +34,35 @@ const referenceKey = (value) =>
 
 async function referenceInUse(connection, reference, locking = false) {
   const key = referenceKey(reference);
-  if (!key) return false;
+  if (!key) return null;
   const pendingQuery = connection("dmmarket_payment_submissions")
+    .select("OperacionId", "Estado", "Referencia")
     .where("Estado", STATE.pending)
     .whereNotNull("Referencia");
-  const pending = await (locking ? pendingQuery.forUpdate() : pendingQuery).pluck("Referencia");
-  if (pending.some((value) => referenceKey(value) === key)) return true;
+  const pending = await (locking ? pendingQuery.forUpdate() : pendingQuery);
+  const pendingMatch = pending.find((row) => referenceKey(row.Referencia) === key);
+  if (pendingMatch) return { id: pendingMatch.OperacionId, state: pendingMatch.Estado };
   const movementQuery = connection("cxc_movimientos as m")
     .leftJoin("cxc_operaciones as v", function () {
       this.on("v.Referencia", "m.IdMov").andOnVal("v.Tipo", "ANULACION");
     })
+    .leftJoin("dmmarket_payment_submissions as s", "s.MovimientoId", "m.IdMov")
     .whereNull("v.IdOperacion")
-    .whereNotNull("m.Referencia");
-  const movements = await (locking ? movementQuery.forUpdate() : movementQuery).pluck("m.Referencia");
-  return movements.some((value) => referenceKey(value) === key);
+    .whereNotNull("m.Referencia")
+    .select("m.IdMov", "m.Referencia", "s.OperacionId", "s.Estado");
+  const movements = await (locking ? movementQuery.forUpdate() : movementQuery);
+  const movementMatch = movements.find((row) => referenceKey(row.Referencia) === key);
+  if (!movementMatch) return null;
+  return { id: movementMatch.OperacionId || null, state: movementMatch.Estado || null };
 }
 
 async function assertReferenceAvailable(connection, reference, locking = false) {
-  if (await referenceInUse(connection, reference, locking))
+  const existing = await referenceInUse(connection, reference, locking);
+  if (existing)
     throw Object.assign(new Error("Esa referencia ya está registrada en otro abono."), {
       status: 409,
       code: "CXC_REFERENCE_IN_USE",
+      reference: existing,
     });
 }
 

@@ -9,6 +9,7 @@ async function request(path, options) {
         );
         error.status = response.status;
         error.code = body?.error?.code;
+        error.reference = body?.error?.reference;
         throw error;
     }
     if (!body) throw new Error('La respuesta de cuentas por cobrar no es válida.');

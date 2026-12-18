@@ -372,24 +372,42 @@ test("operador y esquema preparados permiten abonar sin interruptores de configu
 });
 
 test("rechaza registrar o previsualizar un abono con una referencia ya usada", async () => {
-  expect((await register(operator, transfer("000770011"))).response.status).toBe(200);
+  const original = await register(operator, transfer("000770011"));
+  expect(original.response.status).toBe(200);
   const duplicate = await register(operator, transfer("770011"));
   expect(duplicate.response.status).toBe(409);
   expect(duplicate.response.body.error.message).toMatch(/referencia ya está registrada/i);
+  expect(duplicate.response.body.error.reference).toEqual({
+    id: original.response.body.submission.id,
+    state: "PENDING",
+  });
   const normalized = await register(operator, transfer("77-0011"));
   expect(normalized.response.status).toBe(409);
+  expect(normalized.response.body.error.reference).toEqual({
+    id: original.response.body.submission.id,
+    state: "PENDING",
+  });
   const previewDuplicate = await operator.client.request("/api/receivables/C/preview", {
     method: "POST",
     body: transfer("77-0011"),
   });
   expect(previewDuplicate.status).toBe(409);
+  expect(previewDuplicate.body.error.reference).toEqual({
+    id: original.response.body.submission.id,
+    state: "PENDING",
+  });
   expect((await register(operator, transfer("770012"))).response.status).toBe(200);
 });
 
 test("bloquea la referencia de un abono aprobado y la libera al rechazarlo o anularlo", async () => {
   const approved = await run(operator, transfer("APR-3003"));
   expect(approved.response.status).toBe(200);
-  expect((await register(operator, transfer("apr3003"))).response.status).toBe(409);
+  const duplicateApproved = await register(operator, transfer("apr3003"));
+  expect(duplicateApproved.response.status).toBe(409);
+  expect(duplicateApproved.response.body.error.reference).toEqual({
+    id: approved.submissionId,
+    state: "APPROVED",
+  });
 
   const rejected = await register(operator, transfer("REJ-1001"));
   const reject = await approver.client.request(
@@ -427,7 +445,9 @@ test("bloquea referencias de movimientos históricos no anulados", async () => {
     Banco: "Banco sintético",
     Observaciones: null,
   });
-  expect((await register(operator, transfer("legacy77"))).response.status).toBe(409);
+  const legacyDuplicate = await register(operator, transfer("legacy77"));
+  expect(legacyDuplicate.response.status).toBe(409);
+  expect(legacyDuplicate.response.body.error.reference).toBeUndefined();
   await environment.db("cxc_operaciones").insert({
     IdOperacion: randomUUID(),
     IdCliente: "C",

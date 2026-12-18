@@ -393,3 +393,28 @@
     border-color: #dc3545;
     box-shadow: none;
 }
+
+.cxc-inspect-modal .modal-content {
+    background: #191e24;
+    border: 1px solid #35404d;
+    border-radius: 14px;
+    color: #e9ecef;
+}
+.cxc-inspect-modal .modal-header {
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid #2f3843;
+}
+.cxc-inspect-modal .modal-title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+.cxc-inspect-modal .btn-close {
+    filter: invert(1);
+}
+.cxc-inspect-modal .modal-body {
+    padding: 1.15rem;
+}
+.cxc-inspect-modal .modal-footer {
+    padding: 0.75rem 1.15rem;
+    border-top: 1px solid #2f3843;
+}
