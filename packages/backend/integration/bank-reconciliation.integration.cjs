@@ -108,6 +108,7 @@ let environment;
 let reconciliation;
 let reviewer;
 let outsider;
+let operator;
 
 async function login(permissions) {
   const account = await environment.seedUser({ permissions, enrolled: true });
@@ -119,6 +120,28 @@ async function login(permissions) {
   });
   expect(mfa.status).toBe(200);
   return { user: account, client };
+}
+
+const payment = (overrides = {}) => ({
+  type: "payment",
+  amount: "500",
+  currency: "BsS",
+  date: "2026-02-10",
+  method: "TRANSFERENCIA",
+  reference: "000123",
+  bank: "Banco sintético",
+  rate: "1.000000",
+  ...overrides,
+});
+
+async function registerPayment(who, overrides = {}) {
+  const requestId = randomUUID();
+  const response = await who.client.request("/api/receivables/C/payments", {
+    method: "POST",
+    body: { ...payment(overrides), requestId },
+  });
+  expect(response.status).toBe(200);
+  return { response, id: response.body.submission.id };
 }
 
 const upload = (who, buffer, { filename = "extracto.xlsx", run } = {}) =>
@@ -136,6 +159,7 @@ beforeAll(async () => {
   reconciliation = await login([grant("receivables.read"), grant("receivables.reconcile")]);
   reviewer = await login([grant("receivables.read"), grant("receivables.reconcile"), grant("receivables.review")]);
   outsider = await login([grant("receivables.read")]);
+  operator = await login([grant("receivables.read"), grant("receivables.payment")]);
 });
 
 afterAll(async () => {
@@ -145,6 +169,7 @@ afterAll(async () => {
 beforeEach(async () => {
   for (const table of [
     "dmmarket_conciliation_approvals",
+    "dmmarket_bank_statement_claims",
     "dmmarket_bank_statement_lines",
     "dmmarket_bank_statements",
     "dmmarket_conciliation_runs",
@@ -256,6 +281,61 @@ test("aprueba un abono suelto desde la conciliación aunque no tenga respaldo", 
   });
 });
 
+test("registrar un abono vincula solo el respaldo de una línea libre y el revisor lo ve", async () => {
+  const run = (await upload(reconciliation, statement())).body.run;
+  const cash = await registerPayment(operator, { method: "TARJETA" });
+  expect(cash.response.body.submission.backing).toBeNull();
+  expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(0);
+  const first = await registerPayment(operator);
+  expect(first.response.body.submission.state).toBe("PENDING");
+  expect(first.response.body.submission.backing).toMatchObject({
+    runId: run,
+    bank: "BANCO DE VENEZUELA",
+    currency: "BsS",
+    date: "2026-02-10",
+    reference: "000123",
+    amount: "500.0000",
+  });
+  const claims = await environment.db("dmmarket_bank_statement_claims");
+  expect(claims).toHaveLength(1);
+  expect(claims[0]).toMatchObject({ OperacionId: first.id, IdRun: run, ActorId: operator.user.id });
+
+  const detail = await reviewer.client.request(`/api/receivables/payments/${first.id}`);
+  expect(detail.status).toBe(200);
+  expect(detail.body.submission.backing).toMatchObject({ runId: run, reference: "000123" });
+
+  const second = await registerPayment(operator);
+  expect(second.response.body.submission.backing).toBeNull();
+  expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(1);
+
+  const approve = await reviewer.client.request(`/api/receivables/payments/${first.id}/approve`, {
+    method: "POST",
+    body: { snapshot: detail.body.proposal.snapshot },
+  });
+  expect(approve.status).toBe(200);
+  expect(approve.body.submission.backing).toMatchObject({ runId: run, reference: "000123" });
+  expect(
+    await environment.db("dmmarket_conciliation_approvals").where({ IdRun: run, OperacionId: first.id }).first(),
+  ).toMatchObject({ OperacionId: first.id });
+  expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(1);
+});
+
+test("rechazar un abono libera su respaldo para un registro posterior", async () => {
+  const run = (await upload(reconciliation, statement())).body.run;
+  const first = await registerPayment(operator);
+  expect(first.response.body.submission.backing).toMatchObject({ runId: run });
+  const reject = await reviewer.client.request(`/api/receivables/payments/${first.id}/reject`, {
+    method: "POST",
+    body: { reason: "Referencia incorrecta" },
+  });
+  expect(reject.status).toBe(200);
+  expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(0);
+
+  const second = await registerPayment(operator);
+  expect(second.response.body.submission.backing).toMatchObject({ runId: run, reference: "000123" });
+  expect(await environment.db("dmmarket_bank_statement_claims")).toHaveLength(1);
+});
+
 test("lee un extracto de Banesco con monto con signo y sin totales", async () => {
   const csv = [
     "Fecha;Referencia;Concepto;Monto;Saldo",
@@ -352,6 +432,12 @@ test("aprueba en masa solo lo verificado y lo registra en la conciliación", asy
     Aplicado: "300.0000",
     Excedente: "200.0000",
   });
+  expect(
+    await environment.db("dmmarket_bank_statement_claims").where("OperacionId", verified.OperacionId).first(),
+  ).toMatchObject({ IdRun: run });
+  expect(
+    await environment.db("dmmarket_bank_statement_claims").where("OperacionId", unconfirmed.OperacionId).first(),
+  ).toBeUndefined();
   expect(
     await environment
       .db("dmmarket_auth_events")

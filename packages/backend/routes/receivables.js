@@ -217,7 +217,7 @@ function createReceivablesRoutes({ sessions, security }) {
           )
             throw Object.assign(new Error("La aprobación masiva no es válida."), { status: 400 });
           const ids = batch(req.body.ids);
-          const conciliation = createConciliation({ db: transaction });
+          const conciliation = createConciliation({ db: transaction, actorId: user.id });
           const run = req.body.run === undefined || req.body.run === null ? null : Number(req.body.run);
           if (run === null || !Number.isSafeInteger(run) || run < 1)
             throw Object.assign(new Error("Indica la conciliación que respalda los abonos."), { status: 400 });
@@ -252,7 +252,8 @@ function createReceivablesRoutes({ sessions, security }) {
                 excess: result?.excess || null,
               };
               approved.push(item);
-              if (run !== null) await conciliation.recordApproval(run, item);
+              if (run !== null)
+                await conciliation.recordApproval(run, { ...item, lineId: outcome.evidence?.lineId || null });
               await appendEvent(transaction, {
                 actorId: user.id,
                 action: "receivables.approved",
@@ -334,6 +335,9 @@ function createReceivablesRoutes({ sessions, security }) {
               if (run !== null && (!Number.isSafeInteger(run) || run < 1))
                 throw Object.assign(new Error("La conciliación indicada no es válida."), { status: 400 });
               if (run !== null) requireReceivablesReconcile(access);
+              const conciliation = createConciliation({ db: transaction, actorId: user.id });
+              const lineId =
+                run !== null ? (await conciliation.outcomes(run)).get(req.params.id)?.evidence?.lineId : null;
               const result = await reviews(transaction, access, user.id)[endpoint](
                 req.params.id,
                 endpoint === "approve" ? { snapshot: body.snapshot } : { reason: body.reason },
@@ -342,11 +346,12 @@ function createReceivablesRoutes({ sessions, security }) {
                 const submission = await transaction("dmmarket_payment_submissions")
                   .where("OperacionId", req.params.id)
                   .first("MonedaPago");
-                await createConciliation({ db: transaction }).recordApproval(run, {
+                await conciliation.recordApproval(run, {
                   id: req.params.id,
                   currency: submission?.MonedaPago || null,
                   applied: result?.applied || null,
                   excess: result?.excess || null,
+                  lineId,
                 });
               }
               await appendEvent(transaction, {

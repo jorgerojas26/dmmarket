@@ -309,7 +309,7 @@ function RunBody({ run, onPrint, onApproveRow, approvingRow }) {
     );
 }
 
-function ConciliationModal({ initialRun = null, onClose, onChanged }) {
+export function ConciliationModal({ initialRun = null, onClose, onChanged }) {
     const { can, runPrivileged } = useAuth();
     const picker = useRef(null);
     const zone = useRef(null);

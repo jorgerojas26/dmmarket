@@ -8,6 +8,7 @@ const ACTA_VERSION = 2;
 const TABLES = [
   "dmmarket_bank_statements",
   "dmmarket_bank_statement_lines",
+  "dmmarket_bank_statement_claims",
   "dmmarket_conciliation_runs",
   "dmmarket_conciliation_approvals",
 ];
@@ -76,9 +77,10 @@ function reconcile(abonos, lines) {
     byReference.get(target).push(line);
   }
   const used = new Set();
+  const available = (line, operacionId) => !line.claim || line.claim === operacionId;
   const data = abonos.map((abono) => {
     const candidates = (index.get(`${abono.MonedaPago}|${fixed(abono.MontoPago)}`) || []).filter(
-      (line) => !used.has(line.Id),
+      (line) => !used.has(line.Id) && available(line, abono.OperacionId),
     );
     const line = pick(abono, candidates);
     if (line) used.add(line.Id);
@@ -90,7 +92,9 @@ function reconcile(abonos, lines) {
       !line && result === "UNVERIFIED" && target.length > 4
         ? pick(
             abono,
-            (byReference.get(target) || []).filter((candidate) => !used.has(candidate.Id)),
+            (byReference.get(target) || []).filter(
+              (candidate) => !used.has(candidate.Id) && available(candidate, abono.OperacionId),
+            ),
           )
         : null;
     return {
@@ -108,6 +112,7 @@ function reconcile(abonos, lines) {
       referenceMatch: line ? (matched ? "MATCH" : target.length < 4 ? "ABSENT" : "MISMATCH") : null,
       evidence: line
         ? {
+            lineId: line.Id,
             date: dateOnly(line.Fecha),
             reference: line.Referencia || null,
             amount: fixed(line.Monto),
@@ -125,7 +130,7 @@ function reconcile(abonos, lines) {
         : null,
     };
   });
-  return { data, unused: lines.filter((line) => !used.has(line.Id)) };
+  return { data, unused: lines.filter((line) => !used.has(line.Id) && !line.claim) };
 }
 
 function createConciliation({ db, now = () => new Date(), actorId = null }) {
@@ -162,10 +167,61 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     if (!statementIds.length) return [];
     return db("dmmarket_bank_statement_lines as l")
       .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
+      .leftJoin("dmmarket_bank_statement_claims as c", "c.IdLine", "l.Id")
       .whereIn("l.IdStatement", statementIds)
       .orderBy("l.Fecha")
       .orderBy("l.Id")
-      .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda");
+      .select("l.Id", "l.Fecha", "l.Referencia", "l.Descripcion", "l.Monto", "f.Moneda", "c.OperacionId as claim");
+  }
+
+  const backing = (line) => ({
+    runId: line.IdRun ?? null,
+    bank: line.Banco || null,
+    currency: line.Moneda,
+    date: dateOnly(line.Fecha),
+    reference: line.Referencia || null,
+    description: line.Descripcion || null,
+    amount: fixed(line.Monto),
+  });
+
+  async function findBacking({ currency, amount, reference: targetRef, date }) {
+    const target = reference(targetRef);
+    if (target.length < 4) return null;
+    const candidates = await db("dmmarket_bank_statement_lines as l")
+      .join("dmmarket_bank_statements as f", "f.Id", "l.IdStatement")
+      .leftJoin("dmmarket_bank_statement_claims as c", "c.IdLine", "l.Id")
+      .whereNull("c.Id")
+      .where("f.Moneda", currency)
+      .where("l.Monto", fixed(amount))
+      .orderBy("l.Fecha")
+      .orderBy("l.Id")
+      .select("l.Id", "l.Fecha", "l.Referencia", "l.Monto", "l.Descripcion", "f.Banco", "f.Moneda", "f.IdRun");
+    const matches = candidates.filter((line) => sameReference(target, reference(line.Referencia)));
+    if (!matches.length) return null;
+    return pick({ Referencia: targetRef, FechaPago: date }, matches);
+  }
+
+  async function claimBacking({ operacionId, currency, amount, reference: targetRef, date, method }) {
+    if (CASH_METHODS.includes(method)) return null;
+    const line = await findBacking({ currency, amount, reference: targetRef, date });
+    if (!line) return null;
+    try {
+      await db("dmmarket_bank_statement_claims").insert({
+        IdLine: line.Id,
+        OperacionId: operacionId,
+        IdRun: line.IdRun ?? null,
+        ActorId: typeof actorId === "string" ? actorId : null,
+        FechaRegistro: stampNow(),
+      });
+    } catch (error) {
+      if (error.code === "ER_DUP_ENTRY") return null;
+      throw error;
+    }
+    return backing(line);
+  }
+
+  async function releaseClaim(operacionId) {
+    await db("dmmarket_bank_statement_claims").where("OperacionId", operacionId).del();
   }
 
   async function importStatement(buffer, filename, runId = null) {
@@ -383,8 +439,27 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
   }
 
   async function recordApproval(runId, item) {
+    const existing = await db("dmmarket_conciliation_approvals").where("OperacionId", item.id).first();
+    if (existing) return;
+    const id = integer(runId, null, 2147483647);
+    if (item.lineId) {
+      const claim = await db("dmmarket_bank_statement_claims").where("OperacionId", item.id).first();
+      if (!claim) {
+        try {
+          await db("dmmarket_bank_statement_claims").insert({
+            IdLine: integer(item.lineId, null, 2147483647),
+            OperacionId: item.id,
+            IdRun: id,
+            ActorId: typeof actorId === "string" ? actorId : null,
+            FechaRegistro: stampNow(),
+          });
+        } catch (error) {
+          if (error.code !== "ER_DUP_ENTRY") throw error;
+        }
+      }
+    }
     await db("dmmarket_conciliation_approvals").insert({
-      IdRun: integer(runId, null, 2147483647),
+      IdRun: id,
       OperacionId: item.id,
       Moneda: item.currency || null,
       Aplicado: item.applied || null,
@@ -394,7 +469,16 @@ function createConciliation({ db, now = () => new Date(), actorId = null }) {
     });
   }
 
-  return { available, importStatement, runs, run, outcomes, recordApproval };
+  return {
+    available,
+    importStatement,
+    runs,
+    run,
+    outcomes,
+    recordApproval,
+    claimBacking,
+    releaseClaim,
+  };
 }
 
 module.exports = { createConciliation };

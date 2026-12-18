@@ -1,6 +1,7 @@
 const { createHash } = require("node:crypto");
 const { Money, fail, fixed } = require("./utils/receivables-money");
 const { createReceivablesService, input, localDate, timestamp, dateOnly } = require("./receivables");
+const { createConciliation } = require("./conciliation");
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const SNAPSHOT = /^[a-f0-9]{64}$/;
@@ -24,6 +25,7 @@ const STATE = Object.freeze({
 });
 
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const missingTable = (error) => ["ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"].includes(error.code);
 const parseJson = (value) => (typeof value === "string" ? JSON.parse(value) : value);
 const stamp = (value) =>
   value instanceof Date
@@ -86,12 +88,23 @@ function createPaymentApprovals({
       .leftJoin("clientes as c", "c.IdCliente", "s.IdCliente")
       .leftJoin("dmmarket_payment_submissions as o", "o.Id", "s.CorrigeA")
       .leftJoin("dmmarket_payment_submissions as n", "n.CorrigeA", "s.Id")
+      .leftJoin("dmmarket_bank_statement_claims as bc", "bc.OperacionId", "s.OperacionId")
+      .leftJoin("dmmarket_bank_statement_lines as bl", "bl.Id", "bc.IdLine")
+      .leftJoin("dmmarket_bank_statements as bs", "bs.Id", "bl.IdStatement")
       .select(
         "s.*",
         "c.Empresa as clientName",
         "o.OperacionId as correctsId",
         "o.IdCliente as correctsClient",
         "n.OperacionId as correctedById",
+        "bc.IdLine as backingLineId",
+        "bc.IdRun as backingRunId",
+        "bs.Banco as backingBank",
+        "bs.Moneda as backingCurrency",
+        "bl.Fecha as backingDate",
+        "bl.Referencia as backingReference",
+        "bl.Descripcion as backingDescription",
+        "bl.Monto as backingAmount",
       );
   }
 
@@ -118,6 +131,17 @@ function createPaymentApprovals({
       movementId: row.MovimientoId || null,
       corrects: row.correctsId ? { id: row.correctsId, client: row.correctsClient } : null,
       correctedBy: row.correctedById ? { id: row.correctedById } : null,
+      backing: row.backingLineId
+        ? {
+            runId: row.backingRunId ?? null,
+            bank: row.backingBank || null,
+            currency: row.backingCurrency || null,
+            date: dateOnly(row.backingDate),
+            reference: row.backingReference || null,
+            description: row.backingDescription || null,
+            amount: row.backingAmount != null ? fixed(row.backingAmount) : null,
+          }
+        : null,
     };
   }
 
@@ -214,6 +238,18 @@ function createPaymentApprovals({
       } catch (error) {
         if (error.code === "ER_DUP_ENTRY") fail("Ese abono ya tiene una corrección registrada.", 409);
         throw error;
+      }
+      try {
+        await createConciliation({ db: connection, actorId, now }).claimBacking({
+          operacionId: body.requestId,
+          currency: preview.currency,
+          amount: preview.amount,
+          reference: payload.reference,
+          date: payload.date,
+          method: payload.method,
+        });
+      } catch (error) {
+        if (!missingTable(error)) throw error;
       }
       return {
         submission: await load(connection, body.requestId),
@@ -346,6 +382,20 @@ function createPaymentApprovals({
           DecididoPor: actorId,
           FechaDecision: timestamp(now()),
         });
+      const claim = await connection("dmmarket_bank_statement_claims")
+        .where("OperacionId", row.OperacionId)
+        .first()
+        .catch((error) => {
+          if (missingTable(error)) return null;
+          throw error;
+        });
+      if (claim?.IdRun)
+        await createConciliation({ db: connection, actorId, now }).recordApproval(claim.IdRun, {
+          id: row.OperacionId,
+          currency: row.MonedaPago,
+          applied: result?.applied || null,
+          excess: result?.excess || null,
+        });
       return { submission: await load(connection, id), result };
     });
   }
@@ -367,6 +417,12 @@ function createPaymentApprovals({
           MotivoRechazo: reason,
           DecididoPor: actorId,
           FechaDecision: timestamp(now()),
+        });
+      await connection("dmmarket_bank_statement_claims")
+        .where("OperacionId", row.OperacionId)
+        .del()
+        .catch((error) => {
+          if (!missingTable(error)) throw error;
         });
       return { submission: await load(connection, id) };
     });

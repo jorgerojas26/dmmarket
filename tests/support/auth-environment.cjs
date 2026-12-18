@@ -221,6 +221,7 @@ async function startEnvironment({
     await backend("./migrations/20261112_add_system_identity").up(db);
     await backend("./migrations/20261113_add_bank_statements").up(db);
     await backend("./migrations/20261114_add_conciliation_runs").up(db);
+    await backend("./migrations/20261216_add_bank_statement_claims").up(db);
     environment.db = db;
     environment.configuration = configuration;
     environment.mfa = createMfa(configuration.AUTH_MFA_KEY);

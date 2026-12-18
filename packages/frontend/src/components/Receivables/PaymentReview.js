@@ -1,5 +1,6 @@
 import { approvePaymentSubmission, rejectPaymentSubmission } from 'api/receivables';
 import { useAuth } from 'auth/context';
+import { modalManager } from 'components/Modal';
 import { usePaymentSubmission, usePaymentSubmissions } from 'hooks/useReceivables';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
@@ -8,6 +9,7 @@ import Form from 'react-bootstrap/Form';
 import Modal from 'react-bootstrap/Modal';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
+import { ConciliationModal } from './Conciliation';
 import { dateLabel, dateTimeLabel, money } from './format';
 import './PaymentReview.css';
 
@@ -120,7 +122,17 @@ function RejectionModal({ busy, error, onCancel, onConfirm }) {
     );
 }
 
-function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect, canReview, canCorrect }) {
+function SubmissionDetail({
+    account,
+    busy,
+    error,
+    onApprove,
+    onReject,
+    onCorrect,
+    onViewBacking,
+    canReview,
+    canCorrect,
+}) {
     const [rejecting, setRejecting] = useState(false);
     const { submission, proposal, proposalError } = account;
     const pending = submission.state === 'PENDING';
@@ -142,6 +154,46 @@ function SubmissionDetail({ account, busy, error, onApprove, onReject, onCorrect
                     {submission.currency === 'BsS' && <span>{money(submission.base)} USD</span>}
                 </div>
             </header>
+            {submission.backing && (
+                <button
+                    type="button"
+                    className="cxc-review-backing"
+                    onClick={() => onViewBacking?.(submission.backing.runId)}
+                    title={`Ver conciliación #${submission.backing.runId}`}
+                >
+                    <span className="cxc-review-backing-icon" aria-hidden="true">
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <title>Respaldo bancario</title>
+                            <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z" />
+                            <path d="m9 12 2 2 4-4" />
+                        </svg>
+                    </span>
+                    <span className="cxc-review-backing-info">
+                        <strong>Respaldado por conciliación #{submission.backing.runId}</strong>
+                        <span>
+                            {[
+                                submission.backing.bank,
+                                submission.backing.date && dateLabel(submission.backing.date),
+                                submission.backing.reference && `Ref. ${submission.backing.reference}`,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                        </span>
+                    </span>
+                    <span className="cxc-review-backing-action" aria-hidden="true">
+                        Ver conciliación →
+                    </span>
+                </button>
+            )}
             <dl className="cxc-review-values">
                 <div>
                     <dt>Fecha del pago</dt>
@@ -251,6 +303,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [selectedId, setSelectedId] = useState(null);
+    const [conciliationRun, setConciliationRun] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const list = usePaymentSubmissions({ from, to, state, search: term, page, limit: 30 });
@@ -287,6 +340,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
             setBusy(false);
         }
     };
+    const refreshFromConciliation = () => Promise.allSettled([list.mutate(), account.mutate(), onChanged?.()]);
     const approve = async (submission, snapshot) => {
         setBusy(true);
         setError('');
@@ -406,6 +460,14 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
                                         <span className={`cxc-badge cxc-badge-${row.state.toLowerCase()}`}>
                                             {stateLabels[row.state]}
                                         </span>
+                                        {row.backing && (
+                                            <span
+                                                className="cxc-badge cxc-badge-backed"
+                                                title={`Respaldado por conciliación #${row.backing.runId}`}
+                                            >
+                                                Respaldado
+                                            </span>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -445,6 +507,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
             {selectedId && (
                 <Offcanvas
                     show
+                    manager={modalManager}
                     placement="end"
                     onHide={() => setSelectedId(null)}
                     className="cxc-review-drawer"
@@ -467,6 +530,7 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
                                 account={account.data}
                                 busy={busy}
                                 error={error}
+                                onViewBacking={(runId) => setConciliationRun(runId)}
                                 onApprove={approve}
                                 onReject={reject}
                                 onCorrect={onCorrect}
@@ -480,6 +544,13 @@ export default function PaymentReview({ from, to, state, onChanged, onCorrect, r
                         )}
                     </Offcanvas.Body>
                 </Offcanvas>
+            )}
+            {conciliationRun != null && (
+                <ConciliationModal
+                    initialRun={conciliationRun}
+                    onChanged={refreshFromConciliation}
+                    onClose={() => setConciliationRun(null)}
+                />
             )}
         </div>
     );
