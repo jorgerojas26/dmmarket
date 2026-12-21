@@ -59,6 +59,16 @@ const DEFINITIONS = [
   ],
   ["inventory", "Inventario", [["stock", "Desglose", ["amounts"], ["export"]]]],
   [
+    "expenses",
+    "Gastos",
+    [
+      ["summary", "Utilidad", [], []],
+      ["list", "Gastos", [], ["manage"]],
+      ["recurring", "Recurrentes", [], ["manage"]],
+      ["categories", "Categorías", [], ["manage"]],
+    ],
+  ],
+  [
     "settings",
     "Configuración",
     [
@@ -99,6 +109,7 @@ const LABELS = {
   clear: "Vaciar caché",
   payment: "Registrar abonos",
   void: "Anular abonos",
+  manage: "Registrar y editar",
   close: "Cerrar deuda",
   reopen: "Reabrir deuda",
   review: "Revisar abonos",
@@ -115,6 +126,7 @@ const PRIVILEGED = [
   "clear",
   "payment",
   "void",
+  "manage",
   "close",
   "reopen",
   "review",
@@ -127,6 +139,7 @@ const NAVIGATION = {
   sellers: ["dashboard", "directory"],
   providers: ["directory"],
   inventory: ["stock"],
+  expenses: ["summary", "list", "recurring", "categories"],
   settings: ["preferences", "currency", "rates", "backups", "updates", "cache"],
   access: ["users", "roles", "profile", "recovery"],
   audit: ["events"],
