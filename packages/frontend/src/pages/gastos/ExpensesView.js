@@ -1,0 +1,305 @@
+import DateRangePicker from 'components/DateRangePicker';
+import { useExpensesAccess } from 'components/Expenses/access';
+import ExpenseDrawer from 'components/Expenses/ExpenseDrawer';
+import { amountLabel, dateLabel, groupNames } from 'components/Expenses/format';
+import { darkSelectStyles } from 'components/selectStyles';
+import Table from 'components/Table';
+import { useExpenseCategories, useExpenses, useExpenseVendors, useRefreshExpenses } from 'hooks/useExpenses';
+import { useMemo, useState } from 'react';
+import Alert from 'react-bootstrap/Alert';
+import Button from 'react-bootstrap/Button';
+import Select from 'react-select';
+import { formatCurrency } from 'utils/format';
+
+const PAGE_SIZE = 20;
+
+const stateOptions = [
+    { value: 'vigente', label: 'Vigentes' },
+    { value: 'anulado', label: 'Anulados' },
+    { value: 'all', label: 'Todos' },
+];
+
+const columns = [
+    {
+        Header: 'Fecha',
+        accessor: 'fecha',
+        Cell: ({ value }) => dateLabel(value),
+    },
+    {
+        Header: 'Proveedor',
+        accessor: 'proveedor',
+        disableSortBy: true,
+        Cell: ({ row }) => row.original.proveedor?.nombre || <span className="exp-muted">—</span>,
+    },
+    {
+        Header: 'Categorías',
+        id: 'categorias',
+        disableSortBy: true,
+        Cell: ({ row }) => {
+            const lines = row.original.lineas || [];
+            if (!lines.length) return <span className="exp-muted">—</span>;
+            const names = lines.map((line) => line.categoria);
+            return (
+                <span title={names.join(', ')}>
+                    {names[0]}
+                    {lines.length > 1 && <span className="exp-muted"> +{lines.length - 1}</span>}
+                </span>
+            );
+        },
+    },
+    {
+        Header: 'Descripción',
+        accessor: 'descripcion',
+        disableSortBy: true,
+        Cell: ({ value }) =>
+            value ? (
+                <span className="exp-muted exp-clip" title={value}>
+                    {value}
+                </span>
+            ) : (
+                <span className="exp-muted">—</span>
+            ),
+    },
+    {
+        Header: 'Monto',
+        accessor: 'montoUsd',
+        Cell: ({ row }) => (
+            <span className="exp-numeric exp-amount-cell">
+                <strong>{formatCurrency(row.original.montoUsd)}</strong>
+                {row.original.moneda !== 'USD' && <small>{amountLabel(row.original.monto, row.original.moneda)}</small>}
+            </span>
+        ),
+    },
+    {
+        Header: 'Estado',
+        id: 'estado',
+        disableSortBy: true,
+        Cell: ({ row }) => {
+            const { recurrencia, estado, motivoAnulacion } = row.original;
+            return (
+                <span className="exp-badges">
+                    {recurrencia && (
+                        <span
+                            className="exp-badge exp-badge-recurring"
+                            title={`Generado desde la recurrente «${recurrencia.nombre}»`}
+                        >
+                            <span aria-hidden="true">↻</span> Recurrente
+                        </span>
+                    )}
+                    {estado === 'anulado' && (
+                        <span className="exp-badge exp-badge-void" title={motivoAnulacion || undefined}>
+                            Anulado
+                        </span>
+                    )}
+                    {!recurrencia && estado !== 'anulado' && <span className="exp-muted">—</span>}
+                </span>
+            );
+        },
+    },
+];
+
+export default function ExpensesView({ range, onRangeChange }) {
+    const { canManageExpenses } = useExpensesAccess();
+    const [categoryId, setCategoryId] = useState('');
+    const [vendorId, setVendorId] = useState('');
+    const [estado, setEstado] = useState('vigente');
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [sort, setSort] = useState({ sortBy: 'fecha', sortDir: 'desc' });
+    const [drawer, setDrawer] = useState(null);
+    const refresh = useRefreshExpenses();
+    const { data: categoryCatalog } = useExpenseCategories();
+    const { data: vendors } = useExpenseVendors();
+    const filters = {
+        from: range.from,
+        to: range.to,
+        categoryId,
+        vendorId,
+        estado,
+        search,
+        page,
+        sortBy: sort.sortBy === 'montoUsd' ? 'monto' : 'fecha',
+        sortDir: sort.sortDir,
+    };
+    const { data, error, isValidating, mutate } = useExpenses(filters);
+
+    const groupLabels = useMemo(() => groupNames(categoryCatalog?.grupos || []), [categoryCatalog]);
+    const categoryOptions = useMemo(
+        () => [
+            { value: '', label: 'Todas las categorías' },
+            ...(categoryCatalog?.data || []).map((category) => ({
+                value: String(category.id),
+                label: `${groupLabels[category.grupo] || category.grupo} · ${category.nombre}${
+                    category.activa ? '' : ' (inactiva)'
+                }`,
+            })),
+        ],
+        [categoryCatalog, groupLabels],
+    );
+    const vendorOptions = useMemo(
+        () => [
+            { value: '', label: 'Todos los proveedores' },
+            ...(vendors?.data || []).map((vendor) => ({ value: String(vendor.id), label: vendor.nombre })),
+        ],
+        [vendors],
+    );
+
+    const hasFilters = Boolean(categoryId || vendorId || estado !== 'vigente' || search);
+
+    const openCreate = () => setDrawer({ key: `new-${Date.now()}`, expense: null });
+    const openEdit = (expense) => setDrawer({ key: `edit-${expense.id}-${Date.now()}`, expense });
+    const openDuplicate = (expense) =>
+        setDrawer({
+            key: `dup-${expense.id}-${Date.now()}`,
+            expense: { ...expense, id: null, recurrencia: null, estado: 'vigente', motivoAnulacion: null },
+        });
+
+    return (
+        <section className="d-flex flex-column gap-3 exp-view">
+            <header className="clients-content-wrapper report-page-header">
+                <h4 className="m-0 text-light">Gastos</h4>
+                <div className="report-page-filters">
+                    <DateRangePicker
+                        initialFrom={range.from}
+                        initialTo={range.to}
+                        onChange={(next) => {
+                            setPage(1);
+                            onRangeChange(next);
+                        }}
+                    />
+                    {canManageExpenses && <Button onClick={openCreate}>Registrar gasto</Button>}
+                </div>
+            </header>
+            <div className="exp-filters clients-content-wrapper">
+                <div className="exp-filter">
+                    <Select
+                        inputId="exp-filter-category"
+                        aria-label="Categoría"
+                        options={categoryOptions}
+                        value={categoryOptions.find((option) => option.value === categoryId) || categoryOptions[0]}
+                        onChange={(option) => {
+                            setCategoryId(option?.value ?? '');
+                            setPage(1);
+                        }}
+                        styles={darkSelectStyles}
+                        classNamePrefix="search-select"
+                        menuPortalTarget={document.body}
+                        menuPlacement="auto"
+                    />
+                </div>
+                <div className="exp-filter">
+                    <Select
+                        inputId="exp-filter-vendor"
+                        aria-label="Proveedor"
+                        options={vendorOptions}
+                        value={vendorOptions.find((option) => option.value === vendorId) || vendorOptions[0]}
+                        onChange={(option) => {
+                            setVendorId(option?.value ?? '');
+                            setPage(1);
+                        }}
+                        styles={darkSelectStyles}
+                        classNamePrefix="search-select"
+                        menuPortalTarget={document.body}
+                        menuPlacement="auto"
+                    />
+                </div>
+                <div className="exp-filter exp-filter-state">
+                    <Select
+                        inputId="exp-filter-state"
+                        aria-label="Estado del gasto"
+                        options={stateOptions}
+                        value={stateOptions.find((option) => option.value === estado) || stateOptions[0]}
+                        onChange={(option) => {
+                            setEstado(option?.value ?? 'vigente');
+                            setPage(1);
+                        }}
+                        isSearchable={false}
+                        styles={darkSelectStyles}
+                        classNamePrefix="search-select"
+                        menuPortalTarget={document.body}
+                        menuPlacement="auto"
+                    />
+                </div>
+            </div>
+            {error && (
+                <Alert variant="danger" role="alert">
+                    {error.message}
+                    <Button variant="link" onClick={() => mutate()}>
+                        Reintentar
+                    </Button>
+                </Alert>
+            )}
+            <div className="report-tab-content exp-table-panel clients-content-wrapper">
+                <Table
+                    data={error ? [] : data?.data || []}
+                    columns={columns}
+                    loading={!error && (!data || isValidating)}
+                    onRowClick={openEdit}
+                    maxHeight={520}
+                    search={{
+                        enabled: true,
+                        placeholder: 'Buscar por descripción o proveedor…',
+                        ariaLabel: 'Buscar gastos',
+                        initialValue: search,
+                        onSearch: (term) => {
+                            setSearch(term);
+                            setPage(1);
+                        },
+                    }}
+                    emptyMessage={
+                        error
+                            ? 'No se pudo consultar los gastos'
+                            : hasFilters
+                              ? 'No hay gastos para estos filtros'
+                              : 'Todavía no hay gastos en este período'
+                    }
+                    emptySubtitle={
+                        error
+                            ? 'Reintenta la consulta para ver los gastos.'
+                            : hasFilters
+                              ? 'Prueba con otro rango de fechas o quita filtros.'
+                              : 'Registra el primero con el botón «Registrar gasto».'
+                    }
+                    sorting={{
+                        enabled: true,
+                        sortBy: [{ id: sort.sortBy, desc: sort.sortDir === 'desc' }],
+                        resetOnDataChange: false,
+                        onSort: (value) => {
+                            if (value[0]) {
+                                setSort({ sortBy: value[0].id, sortDir: value[0].desc ? 'desc' : 'asc' });
+                                setPage(1);
+                            }
+                        },
+                    }}
+                    showFooter
+                    summaries={{
+                        montoUsd:
+                            estado !== 'anulado' && data && data.total > 0 ? formatCurrency(data.totalUsd) : undefined,
+                    }}
+                    pagination={{
+                        enabled: true,
+                        page,
+                        totalPages: Math.ceil((data?.total || 0) / PAGE_SIZE),
+                        totalRows: data?.total || 0,
+                        pageSize: PAGE_SIZE,
+                        onPageChange: setPage,
+                    }}
+                />
+            </div>
+            {drawer && (
+                <ExpenseDrawer
+                    key={drawer.key}
+                    expense={drawer.expense}
+                    onClose={() => setDrawer(null)}
+                    onDuplicate={openDuplicate}
+                    onSaved={(saved, { keepOpen }) => {
+                        mutate();
+                        refresh();
+                        if (!keepOpen) setDrawer(null);
+                        else setDrawer((current) => (current ? { ...current, expense: saved } : current));
+                    }}
+                />
+            )}
+        </section>
+    );
+}

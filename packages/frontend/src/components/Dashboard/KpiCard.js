@@ -4,6 +4,7 @@ import Popover from 'react-bootstrap/Popover';
 const ICONS = {
     money: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -19,6 +20,7 @@ const ICONS = {
     ),
     chart: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -35,6 +37,7 @@ const ICONS = {
     ),
     percent: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -51,6 +54,7 @@ const ICONS = {
     ),
     package: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -68,6 +72,7 @@ const ICONS = {
     ),
     receipt: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -88,6 +93,7 @@ const ICONS = {
     ),
     user: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -103,6 +109,7 @@ const ICONS = {
     ),
     ticket: (
         <svg
+            aria-hidden="true"
             width="20"
             height="20"
             viewBox="0 0 24 24"
@@ -114,6 +121,24 @@ const ICONS = {
         >
             <path d="M12 1v22" />
             <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+    ),
+    scale: (
+        <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+        >
+            <path d="M12 3v18" />
+            <path d="M5 7h14" />
+            <path d="M7 7l-3 6a3 3 0 0 0 6 0z" />
+            <path d="M17 7l-3 6a3 3 0 0 0 6 0z" />
         </svg>
     ),
 };
@@ -128,7 +153,7 @@ const ACCENT_COLORS = {
     orange: { border: '#f97316', bg: 'rgba(249,115,22,0.08)', icon: '#fb923c' },
 };
 
-const KpiCard = ({ label, value, comparison, icon, accent, loading, help }) => {
+const KpiCard = ({ label, value, comparison, icon, accent, loading, help, invertTrend = false }) => {
     const palette = ACCENT_COLORS[accent] || ACCENT_COLORS.blue;
 
     const helpLines = help
@@ -154,7 +179,7 @@ const KpiCard = ({ label, value, comparison, icon, accent, loading, help }) => {
     ) : null;
 
     const trendEl = comparison ? (
-        <span className={`dashboard-kpi-trend ${comparison.isPositive ? 'trend-up' : 'trend-down'}`}>
+        <span className={`dashboard-kpi-trend ${comparison.isPositive === invertTrend ? 'trend-down' : 'trend-up'}`}>
             <span className="trend-arrow">{comparison.isPositive ? '\u25B2' : '\u25BC'}</span>
             <span className="trend-pct">{comparison.pct}%</span>
             <span className="trend-label">vs anterior</span>

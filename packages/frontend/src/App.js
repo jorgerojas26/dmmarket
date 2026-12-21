@@ -9,6 +9,7 @@ import { useIdentity } from 'context/identity';
 import { ReportCurrencyGate } from 'context/report_settings';
 import { useSidebar } from 'context/sidebar';
 import { useCurrencyRates } from 'hooks/useCurrencyRates';
+import useFeatures from 'hooks/useFeatures';
 import { useContext, useEffect, useState } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
@@ -20,6 +21,7 @@ import Clients from './pages/clientes';
 import Purchases from './pages/compras';
 import Configuration from './pages/configuracion';
 import { DocumentPreferenceGate } from './pages/configuracion/PreferencesRecovery';
+import Expenses from './pages/gastos';
 import Inventory from './pages/inventario';
 import Providers from './pages/proveedores';
 import Sellers from './pages/vendedores';
@@ -32,11 +34,15 @@ export default function App({ onLogout, logoutError, pending = false }) {
     const { currencyRate, setCurrencyRate } = useContext(CurrencyRateContext);
     const { identity } = useIdentity();
     const { data: currencies } = useCurrencyRates(can('rates.read'));
+    const { expenses: expensesEnabled } = useFeatures();
     useEffect(() => {
         if (currencies?.status === 200) setCurrencyRate(currencies.data.find((currency) => currency.Simbolo === 'BsS'));
     }, [currencies, setCurrencyRate]);
     const [expanded, setExpanded] = useState(false);
-    const hasModule = (module) => !pending && modulePermissions(session?.permissions || [], module).length > 0;
+    const hasModule = (module) =>
+        !pending &&
+        (module !== 'expenses' || expensesEnabled) &&
+        modulePermissions(session?.permissions || [], module).length > 0;
     const configuration =
         can('preferences.read') ||
         can('settings.currency.read') ||
@@ -53,6 +59,7 @@ export default function App({ onLogout, logoutError, pending = false }) {
         { path: '/proveedores', label: 'Proveedores', allowed: hasModule('providers') },
         { path: '/vendedores', label: 'Vendedores', allowed: hasModule('sellers') },
         { path: '/inventario', label: 'Inventario', allowed: hasModule('inventory') },
+        { path: '/gastos', label: 'Gastos', allowed: hasModule('expenses') },
         { path: '/configuracion', label: 'Configuración', allowed: configuration },
         { path: '/acceso', label: 'Acceso', allowed: access },
     ].filter((module) => module.allowed);
@@ -67,6 +74,11 @@ export default function App({ onLogout, logoutError, pending = false }) {
         },
         { path: '/vendedores', allowed: hasModule('sellers'), content: <Sellers /> },
         { path: '/inventario', allowed: hasModule('inventory'), content: <Inventory /> },
+        {
+            path: '/gastos',
+            allowed: hasModule('expenses'),
+            content: <Expenses onLogout={onLogout} logoutError={logoutError} />,
+        },
         { path: '/configuracion', allowed: configuration, content: <Configuration /> },
         { path: '/auditoria', allowed: hasModule('audit'), content: <Redirect to="/acceso#auditoria" /> },
         { path: '/acceso', allowed: access, content: <AccessWorkspace /> },
@@ -96,6 +108,7 @@ export default function App({ onLogout, logoutError, pending = false }) {
                             '/proveedores',
                             '/vendedores',
                             '/inventario',
+                            '/gastos',
                             '/configuracion',
                             '/acceso',
                         ].some((route) => pathname.includes(route))
@@ -141,6 +154,7 @@ export default function App({ onLogout, logoutError, pending = false }) {
                                                         '/proveedores',
                                                         '/vendedores',
                                                         '/inventario',
+                                                        '/gastos',
                                                     ].includes(item.path)
                                                         ? item.label.toLowerCase()
                                                         : item.label}
@@ -208,6 +222,7 @@ export default function App({ onLogout, logoutError, pending = false }) {
                           '/clientes',
                           '/vendedores',
                           '/proveedores',
+                          '/gastos',
                           '/configuracion',
                           '/acceso',
                           '/auditoria',

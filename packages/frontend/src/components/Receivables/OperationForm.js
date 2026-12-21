@@ -8,19 +8,10 @@ import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import InputGroup from 'react-bootstrap/InputGroup';
 import Spinner from 'react-bootstrap/Spinner';
+import { amountValue, formatAmountDisplay, formatAmountInput } from 'utils/format';
 import { useReceivablesAccess } from './access';
 import BankSelect from './BankSelect';
-import {
-    amountValue,
-    dateLabel,
-    formatAmountDisplay,
-    formatAmountInput,
-    money,
-    rateLabel,
-    requestId,
-    shortDate,
-    today,
-} from './format';
+import { dateLabel, money, rateLabel, requestId, shortDate, today } from './format';
 
 const IconCheck = () => (
     <svg

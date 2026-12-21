@@ -32,9 +32,25 @@ _Avoid_: Revenue, gross revenue
 `SUM(Precio * Cantidad)` sobre `slavecomp` — inversión en inventario para un alcance dado (proveedor, grupo, producto, período). En compras `Precio` es el costo de adquisición; no existe margen.
 _Avoid_: Purchases, gasto de adquisición, procurement
 
-**Utilidad (Net Profit / Margin)**:
-`SUM((Precio - Costo) * Cantidad)` — ganancia neta después de restar costo de adquisición.
-_Avoid_: Ganancia, profit margin (usar solo al referirse al porcentaje)
+**Utilidad bruta (Gross Profit)** / **Utilidad** en ventas:
+`SUM((Precio - Costo) * Cantidad)` — ganancia después de restar el costo de adquisición, antes de los gastos del negocio. Es la cifra que muestran los reportes de ventas por vendedor, producto, cliente y proveedor.
+_Avoid_: Ganancia, profit margin (usar solo al referirse al porcentaje), Utilidad neta
+
+**Gasto (Expense)**:
+Costo operativo del negocio registrado a mano: fecha, proveedor opcional, moneda (USD o Bs), monto total con IVA y una o más líneas por categoría. Se edita o se anula con motivo; un gasto anulado no se borra ni cuenta en la utilidad. Pertenece al módulo Gastos (`/gastos`), habilitado con `FEATURE_EXPENSES=1`.
+_Avoid_: Egreso, factura de gasto, costo de ventas
+
+**Categoría de gasto (Expense Category)**:
+Clasificación editable de los gastos. Tiene un grupo (naturaleza en el estado de resultados: Personal, Local y servicios, Logística y transporte, Comercialización, Administración, Impuestos y tasas, Financieros, Otros) y un comportamiento: fijo, variable o mixto.
+_Avoid_: Cuenta contable, tipo de gasto
+
+**Gasto recurrente (Expense Recurrence)**:
+Plantilla mensual de un gasto repetitivo (alquiler, nómina, internet). No genera gastos sola: cada mes aparece en el checklist y se registra en un clic con los montos del mes.
+_Avoid_: Gasto fijo (fijo es el comportamiento de una categoría), suscripción
+
+**Utilidad neta (Net Profit)**:
+Utilidad bruta del período menos todos los gastos vigentes del período. La **utilidad operativa** resta solo los grupos operativos del estado de resultados; el **margen de contribución** resta solo los gastos variables y el **punto de equilibrio** son las ventas necesarias para cubrir los gastos fijos.
+_Avoid_: Ganancia, resultado
 
 **Vendedor (Salesperson)**:
 Persona que realiza ventas. Tabla `vendedores`. Referenciado en `masterfact.IdVend`.
