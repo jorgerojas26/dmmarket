@@ -199,7 +199,7 @@ test('registra un gasto con líneas desde el drawer y valida antes de guardar', 
     expect(screen.getByLabelText('Monto de la línea 1')).toHaveValue('150,00');
     userEvent.click(screen.getByLabelText('Categoría de la línea 1'));
     userEvent.click(screen.getByText('Electricidad'));
-    expect(screen.getByText('Local y servicios · Mixto')).toBeInTheDocument();
+    expect(await screen.findByText('Electricidad')).toBeInTheDocument();
 
     userEvent.click(screen.getByRole('button', { name: 'Guardar gasto' }));
     await waitFor(() =>

@@ -1,10 +1,9 @@
-import { useDarkSelectStyles } from 'components/selectStyles';
 import { useMemo } from 'react';
 import Button from 'react-bootstrap/Button';
 import Form from 'react-bootstrap/Form';
 import Select from 'react-select';
 import { amountValue, formatAmountDisplay, formatAmountInput } from 'utils/format';
-import { behaviorNames, groupNames } from './format';
+import { useExpenseSelectStyles } from './selectStyles';
 
 let lineSequence = 0;
 
@@ -27,15 +26,8 @@ export const linesTotal = (lines) => lines.reduce((sum, line) => sum + Number(am
 export const linesPayload = (lines) =>
     lines.map((line) => ({ idCategoria: line.idCategoria, monto: amountValue(line.amountText) }));
 
-const lineMeta = (category, groups, behaviors) =>
-    category
-        ? `${groups[category.grupo] || category.grupo} · ${behaviors[category.comportamiento] || category.comportamiento}`
-        : '';
-
-export default function ExpenseLinesField({ lines, onChange, categories, groups, behaviors }) {
-    const selectStyles = useDarkSelectStyles('form');
-    const groupLabels = useMemo(() => groupNames(groups), [groups]);
-    const behaviorLabels = useMemo(() => behaviorNames(behaviors), [behaviors]);
+export default function ExpenseLinesField({ lines, onChange, categories, groups, extraAction = null }) {
+    const selectStyles = useExpenseSelectStyles();
     const options = useMemo(() => {
         const selected = new Set(lines.map((line) => line.idCategoria).filter(Boolean));
         return groups
@@ -63,33 +55,26 @@ export default function ExpenseLinesField({ lines, onChange, categories, groups,
                 const category = categoryFor(line.idCategoria);
                 return (
                     <div className="exp-line" key={line.key}>
-                        <div className="exp-line-category">
-                            <Select
-                                inputId={`exp-line-category-${index}`}
-                                aria-label={`Categoría de la línea ${number}`}
-                                options={options}
-                                value={
-                                    category
-                                        ? {
-                                              value: category.id,
-                                              label: category.activa
-                                                  ? category.nombre
-                                                  : `${category.nombre} (inactiva)`,
-                                          }
-                                        : null
-                                }
-                                onChange={(option) => update(index, { idCategoria: option?.value ?? null })}
-                                placeholder="Categoría"
-                                styles={selectStyles}
-                                classNamePrefix="search-select"
-                                isClearable
-                                menuPortalTarget={document.body}
-                                menuPlacement="auto"
-                            />
-                            {category && (
-                                <span className="exp-line-meta">{lineMeta(category, groupLabels, behaviorLabels)}</span>
-                            )}
-                        </div>
+                        <Select
+                            inputId={`exp-line-category-${index}`}
+                            aria-label={`Categoría de la línea ${number}`}
+                            options={options}
+                            value={
+                                category
+                                    ? {
+                                          value: category.id,
+                                          label: category.activa ? category.nombre : `${category.nombre} (inactiva)`,
+                                      }
+                                    : null
+                            }
+                            onChange={(option) => update(index, { idCategoria: option?.value ?? null })}
+                            placeholder="Categoría"
+                            styles={selectStyles}
+                            classNamePrefix="search-select"
+                            isClearable
+                            menuPortalTarget={document.body}
+                            menuPlacement="auto"
+                        />
                         <Form.Control
                             className="exp-line-amount"
                             type="text"
@@ -114,15 +99,18 @@ export default function ExpenseLinesField({ lines, onChange, categories, groups,
                     </div>
                 );
             })}
-            <Button
-                variant="link"
-                size="sm"
-                className="exp-line-add"
-                disabled={lines.length >= 10}
-                onClick={() => onChange([...lines, emptyLine()])}
-            >
-                + Agregar línea
-            </Button>
+            <div className="exp-lines-actions">
+                <Button
+                    variant="link"
+                    size="sm"
+                    className="exp-line-add"
+                    disabled={lines.length >= 10}
+                    onClick={() => onChange([...lines, emptyLine()])}
+                >
+                    + Agregar línea
+                </Button>
+                {extraAction}
+            </div>
         </div>
     );
 }

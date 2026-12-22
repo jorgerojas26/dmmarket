@@ -1,6 +1,5 @@
 import { createExpenseRecurrence, createExpenseVendor, updateExpenseRecurrence } from 'api/expenses';
 import { modalManager } from 'components/Modal';
-import { useDarkSelectStyles } from 'components/selectStyles';
 import { useExpenseCategories, useExpenseVendors } from 'hooks/useExpenses';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
@@ -12,6 +11,7 @@ import CreatableSelect from 'react-select/creatable';
 import { amountValue, formatAmountDisplay } from 'utils/format';
 import ExpenseLinesField, { emptyLine, linesTotal, newLineKey } from './ExpenseLinesField';
 import { amountLabel, today } from './format';
+import { useExpenseSelectStyles } from './selectStyles';
 import './expenses.css';
 
 const fromRecurrence = (recurrence) =>
@@ -48,7 +48,7 @@ const fromRecurrence = (recurrence) =>
 export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }) {
     const editing = Boolean(recurrence?.id);
     const initial = useMemo(() => fromRecurrence(recurrence), [recurrence]);
-    const selectStyles = useDarkSelectStyles('form');
+    const selectStyles = useExpenseSelectStyles();
     const { data: catalog, error: catalogError, mutate: reloadCatalog } = useExpenseCategories();
     const { data: vendors, mutate: reloadVendors } = useExpenseVendors();
     const [nombre, setNombre] = useState(initial.nombre);
@@ -83,7 +83,6 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
 
     const categories = catalog?.data || [];
     const groups = catalog?.grupos || [];
-    const behaviors = catalog?.comportamientos || [];
     const vendorOptions = useMemo(
         () => (vendors?.data || []).map((vendor) => ({ value: vendor.id, label: vendor.nombre })),
         [vendors],
@@ -236,6 +235,7 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                     )}
                     {catalog && (
                         <Form
+                            className="exp-form"
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 submit();
@@ -254,11 +254,9 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                                     }}
                                 />
                             </Form.Group>
-                            <div className="exp-form-grid">
+                            <div className="exp-form-grid exp-form-grid-top">
                                 <Form.Group controlId="exp-recurrence-vendor">
-                                    <Form.Label>
-                                        Proveedor <span className="exp-optional">opcional</span>
-                                    </Form.Label>
+                                    <Form.Label>Proveedor</Form.Label>
                                     <CreatableSelect
                                         inputId="exp-recurrence-vendor"
                                         aria-label="Proveedor"
@@ -310,9 +308,7 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                                 </Form.Group>
                             </div>
                             <Form.Group controlId="exp-recurrence-description">
-                                <Form.Label>
-                                    Descripción <span className="exp-optional">opcional</span>
-                                </Form.Label>
+                                <Form.Label>Descripción</Form.Label>
                                 <Form.Control
                                     maxLength={255}
                                     value={descripcion}
@@ -323,21 +319,20 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                                     }}
                                 />
                             </Form.Group>
-                            <div className="exp-line-heading">
-                                <span className="form-label">Líneas y montos base</span>
+                            <div className="exp-section">
+                                <span className="exp-section-label">Detalle y montos base</span>
+                                <ExpenseLinesField
+                                    lines={lines}
+                                    onChange={(next) => {
+                                        setLines(next);
+                                        touch();
+                                    }}
+                                    categories={categories}
+                                    groups={groups}
+                                />
                             </div>
-                            <ExpenseLinesField
-                                lines={lines}
-                                onChange={(next) => {
-                                    setLines(next);
-                                    touch();
-                                }}
-                                categories={categories}
-                                groups={groups}
-                                behaviors={behaviors}
-                            />
                             <div className="exp-total">
-                                <span>Monto base</span>
+                                <span className="exp-total-label">Monto base</span>
                                 <strong>{amountLabel(total, moneda)}</strong>
                             </div>
                             <div className="exp-form-grid exp-form-grid-3">
@@ -368,9 +363,7 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                                     />
                                 </Form.Group>
                                 <Form.Group controlId="exp-recurrence-until">
-                                    <Form.Label>
-                                        Hasta <span className="exp-optional">opcional</span>
-                                    </Form.Label>
+                                    <Form.Label>Hasta</Form.Label>
                                     <Form.Control
                                         type="date"
                                         min={desde}

@@ -26,12 +26,6 @@ const columns = [
         Cell: ({ value }) => dateLabel(value),
     },
     {
-        Header: 'Proveedor',
-        accessor: 'proveedor',
-        disableSortBy: true,
-        Cell: ({ row }) => row.original.proveedor?.nombre || <span className="exp-muted">—</span>,
-    },
-    {
         Header: 'Categorías',
         id: 'categorias',
         disableSortBy: true,
@@ -51,14 +45,18 @@ const columns = [
         Header: 'Descripción',
         accessor: 'descripcion',
         disableSortBy: true,
-        Cell: ({ value }) =>
-            value ? (
-                <span className="exp-muted exp-clip" title={value}>
-                    {value}
+        Cell: ({ row }) => {
+            const { descripcion, proveedor } = row.original;
+            if (!descripcion && !proveedor) return <span className="exp-muted">—</span>;
+            return (
+                <span className="exp-description-cell">
+                    <span className="exp-clip" title={descripcion || proveedor.nombre}>
+                        {descripcion || proveedor.nombre}
+                    </span>
+                    {descripcion && proveedor && <small>{proveedor.nombre}</small>}
                 </span>
-            ) : (
-                <span className="exp-muted">—</span>
-            ),
+            );
+        },
     },
     {
         Header: 'Monto',

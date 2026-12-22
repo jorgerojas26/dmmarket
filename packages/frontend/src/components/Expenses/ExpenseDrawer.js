@@ -1,7 +1,6 @@
 import { createExpense, createExpenseVendor, updateExpense } from 'api/expenses';
 import { useAuth } from 'auth/context';
 import { modalManager } from 'components/Modal';
-import { useDarkSelectStyles } from 'components/selectStyles';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { useBcvRateByDate } from 'hooks/useBcvRates';
 import { useExpenseCategories, useExpenseVendors } from 'hooks/useExpenses';
@@ -13,8 +12,9 @@ import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
 import CreatableSelect from 'react-select/creatable';
 import { amountValue, formatAmountDisplay, formatAmountInput, formatCurrency } from 'utils/format';
-import ExpenseLinesField, { emptyLine, linesFrom, linesPayload, linesTotal } from './ExpenseLinesField';
+import ExpenseLinesField, { emptyLine, linesFrom, linesPayload, linesTotal, newLineKey } from './ExpenseLinesField';
 import { amountLabel, dateLabel, today } from './format';
+import { useExpenseSelectStyles } from './selectStyles';
 import VoidExpenseModal from './VoidExpenseModal';
 import './expenses.css';
 
@@ -41,6 +41,7 @@ const buildInitial = (expense, recurrence, recurrenceDate) => {
             tasa: '',
             lines: recurrence.lineas?.length
                 ? recurrence.lineas.map((line) => ({
+                      key: newLineKey(),
                       idCategoria: line.idCategoria,
                       amountText: formatAmountDisplay(String(line.montoBase)),
                   }))
@@ -79,7 +80,7 @@ export default function ExpenseDrawer({
     );
     const { can } = useAuth();
     const refRate = useContext(CurrencyRateContext)?.currencyRate?.Cambio;
-    const selectStyles = useDarkSelectStyles('form');
+    const selectStyles = useExpenseSelectStyles();
     const { data: catalog, error: catalogError, mutate: reloadCatalog } = useExpenseCategories();
     const { data: vendors, mutate: reloadVendors } = useExpenseVendors(!annulled);
     const [fecha, setFecha] = useState(initial.fecha);
@@ -130,7 +131,6 @@ export default function ExpenseDrawer({
 
     const categories = catalog?.data || [];
     const groups = catalog?.grupos || [];
-    const behaviors = catalog?.comportamientos || [];
     const vendorOptions = useMemo(
         () => (vendors?.data || []).map((vendor) => ({ value: vendor.id, label: vendor.nombre })),
         [vendors],
@@ -305,6 +305,23 @@ export default function ExpenseDrawer({
         </div>
     ) : null;
 
+    const ivaToggle = !showIva ? (
+        <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="exp-iva-toggle"
+            onClick={() => {
+                setShowIva(true);
+                touch();
+            }}
+        >
+            IVA incluido
+        </Button>
+    ) : null;
+
+    const rateHint = bcvRate ? `BCV · ${dateLabel(fecha)}` : ref ? 'REF · hoy' : 'Indica la tasa aplicada';
+
     const form = !annulled ? (
         <>
             {error && (
@@ -332,12 +349,13 @@ export default function ExpenseDrawer({
             )}
             {catalog && (
                 <Form
+                    className="exp-form"
                     onSubmit={(event) => {
                         event.preventDefault();
                         submit();
                     }}
                 >
-                    <div className="exp-form-grid">
+                    <div className="exp-form-grid exp-form-grid-top">
                         <Form.Group controlId="exp-expense-date">
                             <Form.Label>Fecha</Form.Label>
                             <Form.Control
@@ -373,99 +391,73 @@ export default function ExpenseDrawer({
                             </fieldset>
                         </Form.Group>
                     </div>
-                    <div className="exp-form-grid">
-                        <Form.Group controlId="exp-expense-vendor">
-                            <Form.Label>
-                                Proveedor <span className="exp-optional">opcional</span>
-                            </Form.Label>
-                            <CreatableSelect
-                                inputId="exp-expense-vendor"
-                                aria-label="Proveedor"
-                                isClearable
-                                isDisabled={busy || vendorBusy}
-                                isLoading={vendorBusy}
-                                options={vendorOptions}
-                                value={vendorValue}
-                                onChange={changeVendor}
-                                onCreateOption={createVendor}
-                                placeholder="Proveedor"
-                                formatCreateLabel={(input) => `Crear «${input.trim()}»`}
-                                isValidNewOption={(input) => input.trim().length > 0 && input.trim().length <= 120}
-                                styles={selectStyles}
-                                classNamePrefix="search-select"
-                                menuPortalTarget={document.body}
-                                menuPlacement="auto"
+                    {moneda === 'BsS' && (
+                        <Form.Group controlId="exp-expense-rate">
+                            <Form.Label>Tasa Bs/USD</Form.Label>
+                            <Form.Control
+                                type="number"
+                                inputMode="decimal"
+                                required
+                                min="0.000001"
+                                step="0.000001"
+                                value={tasaText}
+                                placeholder="0,00"
+                                onChange={(event) => {
+                                    setTasaText(event.target.value);
+                                    setManualRate(true);
+                                    touch();
+                                }}
                             />
+                            <Form.Text className="exp-hint">{rateHint}</Form.Text>
                         </Form.Group>
-                        {moneda === 'BsS' && (
-                            <Form.Group controlId="exp-expense-rate">
-                                <Form.Label>Tasa Bs/USD</Form.Label>
-                                <Form.Control
-                                    type="number"
-                                    inputMode="decimal"
-                                    required
-                                    min="0.000001"
-                                    step="0.000001"
-                                    value={tasaText}
-                                    placeholder="0,00"
-                                    onChange={(event) => {
-                                        setTasaText(event.target.value);
-                                        setManualRate(true);
-                                        touch();
-                                    }}
-                                />
-                                <Form.Text className="exp-hint">
-                                    {bcvRate
-                                        ? `Tasa BCV del ${dateLabel(fecha)}.`
-                                        : ref
-                                          ? 'Tasa de referencia (REF) de hoy.'
-                                          : 'Indica la tasa aplicada en bolívares por dólar.'}
-                                    {!manualRate && suggestedRate != null ? ' Puedes cambiarla.' : ''}
-                                </Form.Text>
-                            </Form.Group>
-                        )}
-                    </div>
+                    )}
+                    <Form.Group controlId="exp-expense-vendor">
+                        <Form.Label>Proveedor</Form.Label>
+                        <CreatableSelect
+                            inputId="exp-expense-vendor"
+                            aria-label="Proveedor"
+                            isClearable
+                            isDisabled={busy || vendorBusy}
+                            isLoading={vendorBusy}
+                            options={vendorOptions}
+                            value={vendorValue}
+                            onChange={changeVendor}
+                            onCreateOption={createVendor}
+                            placeholder="Selecciona o crea un proveedor"
+                            formatCreateLabel={(input) => `Crear «${input.trim()}»`}
+                            isValidNewOption={(input) => input.trim().length > 0 && input.trim().length <= 120}
+                            styles={selectStyles}
+                            classNamePrefix="search-select"
+                            menuPortalTarget={document.body}
+                            menuPlacement="auto"
+                        />
+                    </Form.Group>
                     <Form.Group controlId="exp-expense-description">
-                        <Form.Label>
-                            Descripción <span className="exp-optional">opcional</span>
-                        </Form.Label>
+                        <Form.Label>Descripción</Form.Label>
                         <Form.Control
                             maxLength={255}
                             value={descripcion}
-                            placeholder="Ej.: Factura N.º 00123 — alquiler de octubre"
+                            placeholder="Ej.: Alquiler de diciembre"
                             onChange={(event) => {
                                 setDescripcion(event.target.value);
                                 touch();
                             }}
                         />
                     </Form.Group>
-                    <div className="exp-line-heading">
-                        <span className="form-label">Líneas del gasto</span>
-                    </div>
-                    <ExpenseLinesField
-                        lines={lines}
-                        onChange={(next) => {
-                            setLines(next);
-                            touch();
-                        }}
-                        categories={categories}
-                        groups={groups}
-                        behaviors={behaviors}
-                    />
-                    {!showIva ? (
-                        <Button
-                            type="button"
-                            variant="link"
-                            size="sm"
-                            className="exp-iva-toggle"
-                            onClick={() => {
-                                setShowIva(true);
+                    <div className="exp-section">
+                        <span className="exp-section-label">Detalle del gasto</span>
+                        <ExpenseLinesField
+                            lines={lines}
+                            onChange={(next) => {
+                                setLines(next);
                                 touch();
                             }}
-                        >
-                            Agregar IVA (opcional)
-                        </Button>
-                    ) : (
+                            categories={categories}
+                            groups={groups}
+                            extraAction={ivaToggle}
+                        />
+                    </div>
+                    {showIva && (
                         <div className="exp-iva">
                             <Form.Group controlId="exp-expense-iva">
                                 <Form.Label>IVA incluido en el total</Form.Label>
@@ -494,12 +486,12 @@ export default function ExpenseDrawer({
                                     touch();
                                 }}
                             >
-                                Quitar IVA
+                                Quitar
                             </Button>
                         </div>
                     )}
                     <div className="exp-total" aria-live="polite">
-                        <span>
+                        <span className="exp-total-label">
                             Total
                             {moneda === 'BsS' && totalUsd != null && (
                                 <small>
@@ -603,7 +595,7 @@ export default function ExpenseDrawer({
                                         disabled={busy || vendorBusy || !catalog}
                                         onClick={() => submit({ keepOpen: true })}
                                     >
-                                        Guardar y otro
+                                        Guardar y registrar otro
                                     </Button>
                                 )}
                                 <Button

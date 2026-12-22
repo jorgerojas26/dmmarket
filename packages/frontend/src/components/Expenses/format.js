@@ -44,6 +44,3 @@ export const behaviorLabel = (key) => ({ fijo: 'Fijo', variable: 'Variable', mix
 export const behaviorTone = (key) => ({ fijo: 'fixed', variable: 'variable', mixto: 'mixed' })[key] || 'mixed';
 
 export const groupNames = (grupos = []) => Object.fromEntries(grupos.map((group) => [group.key, group.nombre]));
-
-export const behaviorNames = (comportamientos = []) =>
-    Object.fromEntries(comportamientos.map((behavior) => [behavior.key, behavior.nombre]));
