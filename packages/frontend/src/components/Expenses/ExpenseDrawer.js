@@ -92,13 +92,12 @@ export default function ExpenseDrawer({
     const [lines, setLines] = useState(initial.lines);
     const [ivaText, setIvaText] = useState(initial.iva);
     const [showIva, setShowIva] = useState(initial.showIva);
-    const [idRecurrencia, setIdRecurrencia] = useState(initial.idRecurrencia);
+    const idRecurrencia = initial.idRecurrencia;
     const [busy, setBusy] = useState(false);
     const [vendorBusy, setVendorBusy] = useState(false);
     const [error, setError] = useState('');
     const [dirty, setDirty] = useState(false);
     const [discard, setDiscard] = useState(false);
-    const [savedMessage, setSavedMessage] = useState('');
     const [voidOpen, setVoidOpen] = useState(false);
     const title = useRef(null);
     const errorElement = useRef(null);
@@ -151,7 +150,6 @@ export default function ExpenseDrawer({
     const touch = () => {
         setDirty(true);
         setError('');
-        setSavedMessage('');
     };
 
     const requestClose = () => {
@@ -229,7 +227,7 @@ export default function ExpenseDrawer({
         lineas: linesPayload(lines),
     });
 
-    const submit = async ({ keepOpen = false } = {}) => {
+    const submit = async () => {
         if (busy || annulled) return;
         const problem = validate();
         if (problem) {
@@ -238,26 +236,12 @@ export default function ExpenseDrawer({
         }
         setBusy(true);
         setError('');
-        setSavedMessage('');
         try {
             const saved = editing
                 ? await updateExpense(expense.id, buildPayload())
                 : await createExpense(buildPayload());
             setDirty(false);
-            if (keepOpen) {
-                setSavedMessage(`Gasto guardado · ${formatCurrency(saved.montoUsd)}`);
-                setIdProveedor(null);
-                setDescripcion('');
-                setLines([emptyLine()]);
-                setIvaText('');
-                setShowIva(false);
-                setTasaText('');
-                setManualRate(false);
-                setIdRecurrencia(null);
-                onSaved(saved, { keepOpen: true });
-            } else {
-                onSaved(saved, { keepOpen: false });
-            }
+            onSaved(saved, { keepOpen: false });
         } catch (failure) {
             setError(failure.message);
         } finally {
@@ -327,11 +311,6 @@ export default function ExpenseDrawer({
             {error && (
                 <Alert variant="danger" role="alert" tabIndex={-1} ref={errorElement} className="exp-form-error">
                     {error}
-                </Alert>
-            )}
-            {savedMessage && (
-                <Alert variant="success" role="status" className="exp-form-success">
-                    {savedMessage}
                 </Alert>
             )}
             {catalogError && (
@@ -586,16 +565,6 @@ export default function ExpenseDrawer({
                                         onClick={() => onDuplicate(expense)}
                                     >
                                         Duplicar
-                                    </Button>
-                                )}
-                                {!editing && !recurrence && (
-                                    <Button
-                                        type="button"
-                                        variant="outline-primary"
-                                        disabled={busy || vendorBusy || !catalog}
-                                        onClick={() => submit({ keepOpen: true })}
-                                    >
-                                        Guardar y registrar otro
                                     </Button>
                                 )}
                                 <Button
