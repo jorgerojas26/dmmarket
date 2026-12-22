@@ -9,68 +9,8 @@ import { useExpenseChecklist, useExpenseRecurrences, useRefreshExpenses } from '
 import { useMemo, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
-import Spinner from 'react-bootstrap/Spinner';
 
 const baseAmount = (lineas = []) => lineas.reduce((sum, line) => sum + Number(line.montoBase), 0);
-
-const columns = [
-    {
-        Header: 'Nombre',
-        accessor: 'nombre',
-    },
-    {
-        Header: 'Proveedor',
-        id: 'proveedor',
-        accessor: (row) => row.proveedor?.nombre || '',
-        Cell: ({ value }) => value || <span className="exp-muted">—</span>,
-    },
-    {
-        Header: 'Categorías',
-        id: 'categorias',
-        disableSortBy: true,
-        Cell: ({ row }) => {
-            const names = row.original.lineas.map((line) => line.categoria);
-            return (
-                <span title={names.join(', ')}>
-                    {names[0]}
-                    {names.length > 1 && <span className="exp-muted"> +{names.length - 1}</span>}
-                </span>
-            );
-        },
-    },
-    {
-        Header: 'Monto base',
-        id: 'montoBase',
-        accessor: (row) => baseAmount(row.lineas),
-        Cell: ({ row }) => (
-            <span className="exp-numeric">{amountLabel(baseAmount(row.original.lineas), row.original.moneda)}</span>
-        ),
-    },
-    {
-        Header: 'Día',
-        accessor: 'diaDelMes',
-        Cell: ({ value }) => <span className="exp-numeric">{value}</span>,
-    },
-    {
-        Header: 'Vigencia',
-        id: 'vigencia',
-        accessor: (row) => row.desde,
-        Cell: ({ row }) =>
-            row.original.hasta
-                ? `${dateLabel(row.original.desde)} — ${dateLabel(row.original.hasta)}`
-                : `Desde ${dateLabel(row.original.desde)}`,
-    },
-    {
-        Header: 'Estado',
-        id: 'activa',
-        accessor: (row) => (row.activa ? 1 : 0),
-        Cell: ({ row }) => (
-            <span className={`exp-badge${row.original.activa ? ' exp-badge-done' : ''}`}>
-                {row.original.activa ? 'Activa' : 'Pausada'}
-            </span>
-        ),
-    },
-];
 
 export default function RecurringView() {
     const { canList, canManageExpenses, canManageRecurring } = useExpensesAccess();
@@ -81,6 +21,9 @@ export default function RecurringView() {
     const refresh = useRefreshExpenses();
     const { data: checklist, error: checklistError, mutate: reloadChecklist } = useExpenseChecklist(mes);
     const { data: recurrences, error: recurrencesError, mutate: reloadRecurrences } = useExpenseRecurrences();
+
+    const templates = useMemo(() => (recurrences?.data || []).map((row) => ({ ...row, key: row.id })), [recurrences]);
+    const checklistById = useMemo(() => new Map((checklist?.items || []).map((item) => [item.id, item])), [checklist]);
 
     const openRegister = (item) =>
         setDrawer({
@@ -108,14 +51,117 @@ export default function RecurringView() {
         }
     };
 
-    const items = checklist?.items || [];
-    const templates = useMemo(() => (recurrences?.data || []).map((row) => ({ ...row, key: row.id })), [recurrences]);
+    const monthState = (template) => {
+        if (!template.activa) return <span className="exp-badge">Pausada</span>;
+        if (!checklist && !checklistError) return <span className="exp-muted">…</span>;
+        const item = checklistById.get(template.id);
+        if (!item) return <span className="exp-muted">—</span>;
+        if (item.gastoId) {
+            return (
+                <span className="exp-status-actions">
+                    <span className="exp-badge exp-badge-done">Registrado</span>
+                    {canList && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline-secondary"
+                            disabled={opening === item.gastoId}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                viewExpense(item.gastoId);
+                            }}
+                        >
+                            {opening === item.gastoId ? 'Abriendo…' : 'Ver gasto'}
+                        </Button>
+                    )}
+                </span>
+            );
+        }
+        if (isScheduled(item.diaDelMes, mes)) {
+            return (
+                <span className="exp-badge" title={`Disponible el ${dateLabel(suggestedDate(item.diaDelMes, mes))}`}>
+                    Programado · día {item.diaDelMes}
+                </span>
+            );
+        }
+        return (
+            <span className="exp-status-actions">
+                <span className="exp-badge exp-badge-pending">Pendiente</span>
+                {canManageRecurring && canManageExpenses && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            openRegister(item);
+                        }}
+                    >
+                        Registrar
+                    </Button>
+                )}
+            </span>
+        );
+    };
+
+    const columns = [
+        { Header: 'Nombre', accessor: 'nombre' },
+        {
+            Header: 'Proveedor',
+            id: 'proveedor',
+            accessor: (row) => row.proveedor?.nombre || '',
+            Cell: ({ value }) => value || <span className="exp-muted">—</span>,
+        },
+        {
+            Header: 'Categorías',
+            id: 'categorias',
+            disableSortBy: true,
+            Cell: ({ row }) => {
+                const names = row.original.lineas.map((line) => line.categoria);
+                return (
+                    <span title={names.join(', ')}>
+                        {names[0]}
+                        {names.length > 1 && <span className="exp-muted"> +{names.length - 1}</span>}
+                    </span>
+                );
+            },
+        },
+        {
+            Header: 'Monto base',
+            id: 'montoBase',
+            accessor: (row) => baseAmount(row.lineas),
+            Cell: ({ row }) => (
+                <span className="exp-numeric">{amountLabel(baseAmount(row.original.lineas), row.original.moneda)}</span>
+            ),
+        },
+        {
+            Header: 'Día',
+            accessor: 'diaDelMes',
+            Cell: ({ value }) => <span className="exp-numeric">{value}</span>,
+        },
+        {
+            Header: 'Vigencia',
+            id: 'vigencia',
+            accessor: (row) => row.desde,
+            Cell: ({ row }) =>
+                row.original.hasta
+                    ? `${dateLabel(row.original.desde)} — ${dateLabel(row.original.hasta)}`
+                    : `Desde ${dateLabel(row.original.desde)}`,
+        },
+        {
+            Header: 'Estado del mes',
+            id: 'estadoMes',
+            disableSortBy: true,
+            Cell: ({ row }) => monthState(row.original),
+        },
+    ];
 
     return (
         <section className="d-flex flex-column gap-3 exp-view">
             <header className="clients-content-wrapper report-page-header">
                 <h4 className="m-0 text-light">Recurrentes</h4>
                 <div className="report-page-filters">
+                    <MonthStepper mes={mes} onChange={setMes} />
                     {canManageRecurring && <Button onClick={() => openTemplate(null)}>Nueva recurrente</Button>}
                 </div>
             </header>
@@ -124,92 +170,14 @@ export default function RecurringView() {
                     {openError}
                 </Alert>
             )}
-            <div className="dashboard-panel clients-content-wrapper exp-checklist">
-                <div className="dashboard-panel-header exp-checklist-header">
-                    <h3>Gastos recurrentes del mes</h3>
-                    <MonthStepper mes={mes} onChange={setMes} />
-                </div>
-                <div className="exp-checklist-body">
-                    {checklistError && (
-                        <Alert variant="danger" role="alert">
-                            {checklistError.message}
-                            <Button variant="link" onClick={() => reloadChecklist()}>
-                                Reintentar
-                            </Button>
-                        </Alert>
-                    )}
-                    {!checklist && !checklistError && (
-                        <div className="exp-loading" role="status">
-                            <Spinner animation="border" size="sm" /> Cargando recurrentes…
-                        </div>
-                    )}
-                    {checklist && items.length === 0 && (
-                        <p className="exp-empty">
-                            No hay gastos recurrentes activos para este mes. Crea una plantilla para el alquiler, la
-                            nómina o internet y regístrala cada mes en un clic.
-                        </p>
-                    )}
-                    {checklist && items.length > 0 && (
-                        <ul className="exp-checklist-list">
-                            {items.map((item) => {
-                                const scheduled = isScheduled(item.diaDelMes, mes);
-                                const categories = item.lineas.map((line) => line.categoria).join(', ');
-                                const details = [item.proveedor?.nombre, categories].filter(Boolean).join(' · ');
-                                return (
-                                    <li key={item.id} className="exp-checklist-item">
-                                        <div className="exp-checklist-info">
-                                            <strong>{item.nombre}</strong>
-                                            <span className="exp-muted">{details || '—'}</span>
-                                        </div>
-                                        <span className="exp-checklist-amount">
-                                            {amountLabel(baseAmount(item.lineas), item.moneda)}
-                                        </span>
-                                        <div className="exp-checklist-status">
-                                            {item.gastoId ? (
-                                                <>
-                                                    <span className="exp-badge exp-badge-done">Registrado</span>
-                                                    {canList && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline-secondary"
-                                                            disabled={opening === item.gastoId}
-                                                            onClick={() => viewExpense(item.gastoId)}
-                                                        >
-                                                            {opening === item.gastoId ? 'Abriendo…' : 'Ver gasto'}
-                                                        </Button>
-                                                    )}
-                                                </>
-                                            ) : scheduled ? (
-                                                <span
-                                                    className="exp-badge"
-                                                    title={`Disponible el ${dateLabel(
-                                                        suggestedDate(item.diaDelMes, mes),
-                                                    )}`}
-                                                >
-                                                    Programado · día {item.diaDelMes}
-                                                </span>
-                                            ) : (
-                                                <>
-                                                    <span className="exp-badge exp-badge-pending">Pendiente</span>
-                                                    {canManageRecurring && canManageExpenses && (
-                                                        <Button
-                                                            size="sm"
-                                                            variant="primary"
-                                                            onClick={() => openRegister(item)}
-                                                        >
-                                                            Registrar
-                                                        </Button>
-                                                    )}
-                                                </>
-                                            )}
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    )}
-                </div>
-            </div>
+            {checklistError && (
+                <Alert variant="danger" role="alert">
+                    {checklistError.message}
+                    <Button variant="link" onClick={() => reloadChecklist()}>
+                        Reintentar
+                    </Button>
+                </Alert>
+            )}
             {recurrencesError && (
                 <Alert variant="danger" role="alert">
                     {recurrencesError.message}
@@ -224,7 +192,7 @@ export default function RecurringView() {
                     columns={columns}
                     loading={!recurrences && !recurrencesError}
                     onRowClick={openTemplate}
-                    maxHeight={380}
+                    maxHeight={560}
                     sorting={{ enabled: true }}
                     emptyMessage="Todavía no hay gastos recurrentes"
                     emptySubtitle="Crea una plantilla para el alquiler, la nómina o internet y regístrala cada mes en un clic."

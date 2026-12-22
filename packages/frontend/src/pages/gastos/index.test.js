@@ -234,26 +234,38 @@ test('edita un gasto existente y lo anula con motivo', async () => {
     expect(await screen.findByText(/Este gasto está anulado · Se cargó dos veces/)).toBeInTheDocument();
 });
 
-test('la vista de recurrentes muestra el checklist del mes y permite registrar', () => {
+test('la vista de recurrentes muestra el estado del mes en la tabla y permite registrar', () => {
+    const nomina = {
+        id: 5,
+        nombre: 'Nómina mensual',
+        proveedor: null,
+        descripcion: null,
+        moneda: 'USD',
+        diaDelMes: 1,
+        desde: `${currentMonth()}-01`,
+        hasta: null,
+        activa: true,
+        lineas: [{ idCategoria: 3, categoria: 'Sueldos y salarios', comportamiento: 'fijo', montoBase: 1000 }],
+    };
+    const alquiler = {
+        ...nomina,
+        id: 6,
+        nombre: 'Alquiler del local',
+        diaDelMes: 5,
+        lineas: [{ idCategoria: 8, categoria: 'Alquiler', comportamiento: 'fijo', montoBase: 1800 }],
+    };
+    const seguridad = { ...nomina, id: 7, nombre: 'Seguridad y vigilancia', diaDelMes: 2, activa: false };
+    useExpenseRecurrences.mockReturnValue({
+        data: { data: [nomina, alquiler, seguridad] },
+        error: undefined,
+        mutate: jest.fn(),
+    });
     useExpenseChecklist.mockReturnValue({
         data: {
             mes: '2026-01',
             items: [
-                {
-                    id: 5,
-                    nombre: 'Nómina mensual',
-                    proveedor: null,
-                    descripcion: null,
-                    moneda: 'USD',
-                    diaDelMes: 1,
-                    desde: `${currentMonth()}-01`,
-                    hasta: null,
-                    activa: true,
-                    gastoId: null,
-                    lineas: [
-                        { idCategoria: 3, categoria: 'Sueldos y salarios', comportamiento: 'fijo', montoBase: 1000 },
-                    ],
-                },
+                { ...nomina, gastoId: null },
+                { ...alquiler, gastoId: 44 },
             ],
         },
         error: undefined,
@@ -261,9 +273,13 @@ test('la vista de recurrentes muestra el checklist del mes y permite registrar',
     });
     renderPage('recurrentes');
     expect(screen.getByRole('heading', { name: 'Recurrentes' })).toBeInTheDocument();
-    expect(screen.getByText('Gastos recurrentes del mes')).toBeInTheDocument();
     expect(screen.getByText('Nómina mensual')).toBeInTheDocument();
+    expect(screen.getByText('Alquiler del local')).toBeInTheDocument();
+    expect(screen.getByText('Seguridad y vigilancia')).toBeInTheDocument();
     expect(screen.getByText('Pendiente')).toBeInTheDocument();
+    expect(screen.getByText('Registrado')).toBeInTheDocument();
+    expect(screen.getByText('Pausada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver gasto' })).toBeInTheDocument();
     userEvent.click(screen.getByRole('button', { name: 'Registrar' }));
     expect(screen.getByText('Registrar gasto', { selector: '#exp-expense-title' })).toBeInTheDocument();
     expect(screen.getByLabelText('Monto de la línea 1')).toHaveValue('1.000,00');
