@@ -45,7 +45,7 @@ Clasificación editable de los gastos. Tiene un grupo (naturaleza en el estado d
 _Avoid_: Cuenta contable, tipo de gasto
 
 **Gasto recurrente (Expense Recurrence)**:
-Plantilla mensual de un gasto repetitivo (alquiler, nómina, internet). No genera gastos sola: cada mes aparece en el checklist y se registra en un clic con los montos del mes.
+Plantilla mensual de un gasto repetitivo (alquiler, nómina, internet). No genera gastos sola: cada mes, si no se ha registrado, aparece como fila pendiente en el listado de gastos y se registra en un clic con los montos del mes.
 _Avoid_: Gasto fijo (fijo es el comportamiento de una categoría), suscripción
 
 **Utilidad neta (Net Profit)**:

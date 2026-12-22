@@ -1,6 +1,5 @@
 import {
     fetchExpenseCategories,
-    fetchExpenseChecklist,
     fetchExpenseRecurrences,
     fetchExpenseSummary,
     fetchExpenses,
@@ -31,13 +30,13 @@ export function useExpenseRecurrences(enabled = true) {
     return useSWR(enabled ? 'expense-recurrences' : null, fetchExpenseRecurrences, { revalidateOnFocus: true });
 }
 
-export function useExpenseChecklist(mes) {
-    return useSWR(['expense-checklist', mes], () => fetchExpenseChecklist(mes), { revalidateOnFocus: true });
-}
-
-const EXPENSE_KEYS = ['expenses', 'expense-summary', 'expense-checklist'];
+const EXPENSE_KEYS = ['expenses', 'expense-summary'];
 
 export function useRefreshExpenses() {
     const { mutate: globalMutate } = useSWRConfig();
-    return () => globalMutate((key) => Array.isArray(key) && EXPENSE_KEYS.includes(key[0]));
+    return () =>
+        Promise.all([
+            globalMutate((key) => Array.isArray(key) && EXPENSE_KEYS.includes(key[0])),
+            globalMutate('expense-recurrences'),
+        ]);
 }

@@ -42,4 +42,3 @@ export const fetchExpenseRecurrences = () => request('/recurrences');
 export const createExpenseRecurrence = (body) => request('/recurrences', json('POST', body));
 export const updateExpenseRecurrence = (id, body) =>
     request(`/recurrences/${encodeURIComponent(id)}`, json('PUT', body));
-export const fetchExpenseChecklist = (mes) => request(`/checklist?${params({ mes })}`);

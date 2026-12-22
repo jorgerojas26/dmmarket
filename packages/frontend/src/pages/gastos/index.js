@@ -9,7 +9,6 @@ import Container from 'react-bootstrap/Container';
 import { useHistory, useLocation } from 'react-router-dom';
 import CategoriesView from './CategoriesView';
 import ExpensesView from './ExpensesView';
-import RecurringView from './RecurringView';
 import SummaryView from './SummaryView';
 
 const VIEWS = {
@@ -25,12 +24,6 @@ const VIEWS = {
         resource: 'expenses.list',
         capability: 'expenses.list.read',
     },
-    recurrentes: {
-        key: 'recurrentes',
-        label: 'Recurrentes',
-        resource: 'expenses.recurring',
-        capability: 'expenses.recurring.read',
-    },
     categorias: {
         key: 'categorias',
         label: 'Categorías',
@@ -39,7 +32,7 @@ const VIEWS = {
     },
 };
 
-const ORDER = ['utilidad', 'gastos', 'recurrentes', 'categorias'];
+const ORDER = ['utilidad', 'gastos', 'categorias'];
 
 const icon = (children) => (
     <svg
@@ -68,14 +61,6 @@ const ICONS = {
         <>
             <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
             <path d="M8 7h8M8 11h8M8 15h5" />
-        </>,
-    ),
-    recurrentes: icon(
-        <>
-            <polyline points="17 1 21 5 17 9" />
-            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-            <polyline points="7 23 3 19 7 15" />
-            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
         </>,
     ),
     categorias: icon(
@@ -140,7 +125,6 @@ const GastosPage = ({ onLogout, logoutError }) => {
                         <DocumentPreferenceGate onLeave={onLogout} logoutError={logoutError}>
                             {view === 'utilidad' && <SummaryView range={range} onRangeChange={setRange} />}
                             {view === 'gastos' && <ExpensesView range={range} onRangeChange={setRange} />}
-                            {view === 'recurrentes' && <RecurringView />}
                             {view === 'categorias' && <CategoriesView />}
                         </DocumentPreferenceGate>
                     </div>

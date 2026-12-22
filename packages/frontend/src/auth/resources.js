@@ -12,8 +12,7 @@ export function resourceFromLocation(pathname = window.location.pathname, search
     if (pathname === '/vendedores') return `sellers.${view === 'sellers' ? 'directory' : 'dashboard'}`;
     if (pathname === '/proveedores') return 'providers.directory';
     if (pathname === '/inventario') return 'inventory.stock';
-    if (pathname === '/gastos')
-        return `expenses.${{ gastos: 'list', recurrentes: 'recurring', categorias: 'categories' }[view] || 'summary'}`;
+    if (pathname === '/gastos') return `expenses.${{ gastos: 'list', categorias: 'categories' }[view] || 'summary'}`;
     return null;
 }
 export function ResourceBoundary({ resource, children }) {

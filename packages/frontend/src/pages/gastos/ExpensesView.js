@@ -2,9 +2,17 @@ import DateRangePicker from 'components/DateRangePicker';
 import { useExpensesAccess } from 'components/Expenses/access';
 import ExpenseDrawer from 'components/Expenses/ExpenseDrawer';
 import { amountLabel, dateLabel, groupNames } from 'components/Expenses/format';
+import RecurrenceDrawer from 'components/Expenses/RecurrenceDrawer';
+import RecurringManagerModal from 'components/Expenses/RecurringManagerModal';
 import { darkSelectStyles } from 'components/selectStyles';
 import Table from 'components/Table';
-import { useExpenseCategories, useExpenses, useExpenseVendors, useRefreshExpenses } from 'hooks/useExpenses';
+import {
+    useExpenseCategories,
+    useExpenseRecurrences,
+    useExpenses,
+    useExpenseVendors,
+    useRefreshExpenses,
+} from 'hooks/useExpenses';
 import { useMemo, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
@@ -19,85 +27,10 @@ const stateOptions = [
     { value: 'all', label: 'Todos' },
 ];
 
-const columns = [
-    {
-        Header: 'Fecha',
-        accessor: 'fecha',
-        Cell: ({ value }) => dateLabel(value),
-    },
-    {
-        Header: 'Categorías',
-        id: 'categorias',
-        disableSortBy: true,
-        Cell: ({ row }) => {
-            const lines = row.original.lineas || [];
-            if (!lines.length) return <span className="exp-muted">—</span>;
-            const names = lines.map((line) => line.categoria);
-            return (
-                <span title={names.join(', ')}>
-                    {names[0]}
-                    {lines.length > 1 && <span className="exp-muted"> +{lines.length - 1}</span>}
-                </span>
-            );
-        },
-    },
-    {
-        Header: 'Descripción',
-        accessor: 'descripcion',
-        disableSortBy: true,
-        Cell: ({ row }) => {
-            const { descripcion, proveedor } = row.original;
-            if (!descripcion && !proveedor) return <span className="exp-muted">—</span>;
-            return (
-                <span className="exp-description-cell">
-                    <span className="exp-clip" title={descripcion || proveedor.nombre}>
-                        {descripcion || proveedor.nombre}
-                    </span>
-                    {descripcion && proveedor && <small>{proveedor.nombre}</small>}
-                </span>
-            );
-        },
-    },
-    {
-        Header: 'Monto',
-        accessor: 'montoUsd',
-        Cell: ({ row }) => (
-            <span className="exp-numeric exp-amount-cell">
-                <strong>{formatCurrency(row.original.montoUsd)}</strong>
-                {row.original.moneda !== 'USD' && <small>{amountLabel(row.original.monto, row.original.moneda)}</small>}
-            </span>
-        ),
-    },
-    {
-        Header: 'Estado',
-        id: 'estado',
-        disableSortBy: true,
-        Cell: ({ row }) => {
-            const { recurrencia, estado, motivoAnulacion } = row.original;
-            return (
-                <span className="exp-badges">
-                    {recurrencia && (
-                        <span
-                            className="exp-badge exp-badge-recurring"
-                            title={`Generado desde la recurrente «${recurrencia.nombre}»`}
-                        >
-                            <span aria-hidden="true">↻</span> Recurrente
-                        </span>
-                    )}
-                    {estado === 'anulado' && (
-                        <span className="exp-badge exp-badge-void" title={motivoAnulacion || undefined}>
-                            Anulado
-                        </span>
-                    )}
-                    {!recurrencia && estado !== 'anulado' && <span className="exp-muted">—</span>}
-                </span>
-            );
-        },
-    },
-];
+const baseAmount = (lineas = []) => lineas.reduce((sum, line) => sum + Number(line.montoBase), 0);
 
 export default function ExpensesView({ range, onRangeChange }) {
-    const { canManageExpenses } = useExpensesAccess();
+    const { canManageExpenses, canManageRecurring, canReadRecurring } = useExpensesAccess();
     const [categoryId, setCategoryId] = useState('');
     const [vendorId, setVendorId] = useState('');
     const [estado, setEstado] = useState('vigente');
@@ -105,9 +38,12 @@ export default function ExpensesView({ range, onRangeChange }) {
     const [page, setPage] = useState(1);
     const [sort, setSort] = useState({ sortBy: 'fecha', sortDir: 'desc' });
     const [drawer, setDrawer] = useState(null);
+    const [managerOpen, setManagerOpen] = useState(false);
+    const [openError, setOpenError] = useState('');
     const refresh = useRefreshExpenses();
     const { data: categoryCatalog } = useExpenseCategories();
     const { data: vendors } = useExpenseVendors();
+    const { data: recurrences } = useExpenseRecurrences(canReadRecurring);
     const filters = {
         from: range.from,
         to: range.to,
@@ -144,13 +80,158 @@ export default function ExpensesView({ range, onRangeChange }) {
 
     const hasFilters = Boolean(categoryId || vendorId || estado !== 'vigente' || search);
 
-    const openCreate = () => setDrawer({ key: `new-${Date.now()}`, expense: null });
-    const openEdit = (expense) => setDrawer({ key: `edit-${expense.id}-${Date.now()}`, expense });
+    const openCreate = () => setDrawer({ kind: 'expense', key: `new-${Date.now()}`, expense: null });
+    const openEdit = (expense) => setDrawer({ kind: 'expense', key: `edit-${expense.id}-${Date.now()}`, expense });
     const openDuplicate = (expense) =>
         setDrawer({
+            kind: 'expense',
             key: `dup-${expense.id}-${Date.now()}`,
             expense: { ...expense, id: null, recurrencia: null, estado: 'vigente', motivoAnulacion: null },
         });
+    const openRegister = (template) =>
+        setDrawer({
+            kind: 'expense',
+            key: `register-${template.id}-${template.fecha}`,
+            expense: null,
+            recurrence: template,
+            recurrenceDate: template.fecha,
+        });
+    const openRecurrenceEditor = (recurrenceId) => {
+        const template = (recurrences?.data || []).find((row) => row.id === recurrenceId);
+        if (!template) {
+            setOpenError('No se encontró la recurrente. Vuelve a abrir el gasto.');
+            return;
+        }
+        setOpenError('');
+        setDrawer({ kind: 'recurrence', key: `recurrence-${template.id}-${Date.now()}`, template });
+    };
+
+    const columns = [
+        {
+            Header: 'Fecha',
+            accessor: 'fecha',
+            Cell: ({ value }) => dateLabel(value),
+        },
+        {
+            Header: 'Categorías',
+            id: 'categorias',
+            disableSortBy: true,
+            Cell: ({ row }) => {
+                const lines = row.original.lineas || [];
+                if (!lines.length) return <span className="exp-muted">—</span>;
+                const names = lines.map((line) => line.categoria);
+                return (
+                    <span title={names.join(', ')}>
+                        {names[0]}
+                        {lines.length > 1 && <span className="exp-muted"> +{lines.length - 1}</span>}
+                    </span>
+                );
+            },
+        },
+        {
+            Header: 'Descripción',
+            accessor: 'descripcion',
+            disableSortBy: true,
+            Cell: ({ row }) => {
+                const { descripcion, proveedor, pendiente, nombre } = row.original;
+                if (pendiente) {
+                    const secondary = proveedor?.nombre || descripcion;
+                    return (
+                        <span className="exp-description-cell">
+                            <span className="exp-clip" title={nombre}>
+                                {nombre}
+                            </span>
+                            {secondary && <small>{secondary}</small>}
+                        </span>
+                    );
+                }
+                if (!descripcion && !proveedor) return <span className="exp-muted">—</span>;
+                return (
+                    <span className="exp-description-cell">
+                        <span className="exp-clip" title={descripcion || proveedor.nombre}>
+                            {descripcion || proveedor.nombre}
+                        </span>
+                        {descripcion && proveedor && <small>{proveedor.nombre}</small>}
+                    </span>
+                );
+            },
+        },
+        {
+            Header: 'Monto',
+            accessor: 'montoUsd',
+            Cell: ({ row }) => {
+                if (row.original.pendiente) {
+                    return (
+                        <span className="exp-numeric exp-amount-cell">
+                            <span className="exp-muted">
+                                {amountLabel(baseAmount(row.original.lineas), row.original.moneda)}
+                            </span>
+                        </span>
+                    );
+                }
+                return (
+                    <span className="exp-numeric exp-amount-cell">
+                        <strong>{formatCurrency(row.original.montoUsd)}</strong>
+                        {row.original.moneda !== 'USD' && (
+                            <small>{amountLabel(row.original.monto, row.original.moneda)}</small>
+                        )}
+                    </span>
+                );
+            },
+        },
+        {
+            Header: 'Estado',
+            id: 'estado',
+            disableSortBy: true,
+            Cell: ({ row }) => {
+                const { recurrencia, estado, motivoAnulacion, pendiente } = row.original;
+                if (pendiente) {
+                    return (
+                        <span className="exp-badges">
+                            <span className="exp-badge exp-badge-recurring">
+                                <span aria-hidden="true">↻</span> Recurrente
+                            </span>
+                            <span className="exp-badge exp-badge-pending">Pendiente</span>
+                            {canManageRecurring && canManageExpenses && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        openRegister(row.original);
+                                    }}
+                                >
+                                    Registrar
+                                </Button>
+                            )}
+                        </span>
+                    );
+                }
+                return (
+                    <span className="exp-badges">
+                        {recurrencia && (
+                            <span
+                                className="exp-badge exp-badge-recurring"
+                                title={`Generado desde la recurrente «${recurrencia.nombre}»`}
+                            >
+                                <span aria-hidden="true">↻</span> Recurrente
+                            </span>
+                        )}
+                        {estado === 'anulado' && (
+                            <span className="exp-badge exp-badge-void" title={motivoAnulacion || undefined}>
+                                Anulado
+                            </span>
+                        )}
+                        {!recurrencia && estado !== 'anulado' && <span className="exp-muted">—</span>}
+                    </span>
+                );
+            },
+        },
+    ];
+
+    const pendingRows = page === 1 ? data?.pendientes || [] : [];
+    const rows = error ? [] : [...pendingRows, ...(data?.data || [])];
 
     return (
         <section className="d-flex flex-column gap-3 exp-view">
@@ -218,7 +299,17 @@ export default function ExpensesView({ range, onRangeChange }) {
                         menuPlacement="auto"
                     />
                 </div>
+                {canReadRecurring && (
+                    <Button variant="link" size="sm" className="exp-manage-link" onClick={() => setManagerOpen(true)}>
+                        Administrar recurrentes
+                    </Button>
+                )}
             </div>
+            {openError && (
+                <Alert variant="danger" role="alert">
+                    {openError}
+                </Alert>
+            )}
             {error && (
                 <Alert variant="danger" role="alert">
                     {error.message}
@@ -229,10 +320,10 @@ export default function ExpensesView({ range, onRangeChange }) {
             )}
             <div className="report-tab-content exp-table-panel clients-content-wrapper">
                 <Table
-                    data={error ? [] : data?.data || []}
+                    data={rows}
                     columns={columns}
                     loading={!error && (!data || isValidating)}
-                    onRowClick={openEdit}
+                    onRowClick={(row) => (row.pendiente ? openRegister(row) : openEdit(row))}
                     maxHeight={520}
                     search={{
                         enabled: true,
@@ -284,17 +375,41 @@ export default function ExpensesView({ range, onRangeChange }) {
                     }}
                 />
             </div>
-            {drawer && (
+            {drawer?.kind === 'expense' && (
                 <ExpenseDrawer
                     key={drawer.key}
                     expense={drawer.expense}
+                    recurrence={drawer.recurrence}
+                    recurrenceDate={drawer.recurrenceDate}
                     onClose={() => setDrawer(null)}
                     onDuplicate={openDuplicate}
+                    onEditRecurrence={canManageRecurring && canReadRecurring ? openRecurrenceEditor : null}
                     onSaved={(saved, { keepOpen }) => {
                         mutate();
                         refresh();
                         if (!keepOpen) setDrawer(null);
                         else setDrawer((current) => (current ? { ...current, expense: saved } : current));
+                    }}
+                />
+            )}
+            {drawer?.kind === 'recurrence' && (
+                <RecurrenceDrawer
+                    key={drawer.key}
+                    recurrence={drawer.template}
+                    onClose={() => setDrawer(null)}
+                    onSaved={() => {
+                        refresh();
+                        setDrawer(null);
+                    }}
+                />
+            )}
+            {managerOpen && (
+                <RecurringManagerModal
+                    canManage={canManageRecurring}
+                    onClose={() => setManagerOpen(false)}
+                    onEdit={(template) => {
+                        setManagerOpen(false);
+                        setDrawer({ kind: 'recurrence', key: `recurrence-${template.id}-${Date.now()}`, template });
                     }}
                 />
             )}

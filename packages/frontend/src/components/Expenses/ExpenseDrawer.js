@@ -12,6 +12,7 @@ import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
 import CreatableSelect from 'react-select/creatable';
 import { amountValue, formatAmountDisplay, formatAmountInput, formatCurrency } from 'utils/format';
+import { useExpensesAccess } from './access';
 import ExpenseLinesField, { emptyLine, linesFrom, linesPayload, linesTotal, newLineKey } from './ExpenseLinesField';
 import { amountLabel, dateLabel, today } from './format';
 import { useExpenseSelectStyles } from './selectStyles';
@@ -71,9 +72,17 @@ export default function ExpenseDrawer({
     onClose,
     onSaved,
     onDuplicate,
+    onEditRecurrence = null,
 }) {
+    const { canManageRecurring } = useExpensesAccess();
     const editing = Boolean(expense?.id);
     const annulled = expense?.estado === 'anulado';
+    const canRepeat = !editing && !recurrence && canManageRecurring;
+    const [mode, setMode] = useState('gasto');
+    const recurring = mode === 'recurrente' && canRepeat;
+    const [nombre, setNombre] = useState('');
+    const [diaDelMes, setDiaDelMes] = useState('');
+    const [hasta, setHasta] = useState('');
     const initial = useMemo(
         () => buildInitial(expense, recurrence, recurrenceDate),
         [expense, recurrence, recurrenceDate],
@@ -141,6 +150,21 @@ export default function ExpenseDrawer({
         const nombre = expense?.proveedor?.nombre || recurrence?.proveedor?.nombre;
         return { value: idProveedor, label: nombre || `Proveedor ${idProveedor}` };
     }, [idProveedor, vendorOptions, expense, recurrence]);
+
+    const categoryName = (id) => categories.find((row) => row.id === id)?.nombre || '';
+
+    const nameForTemplate = () =>
+        nombre.trim() || descripcion.trim() || categoryName(lines.find((line) => line.idCategoria)?.idCategoria) || '';
+
+    const changeMode = (next) => {
+        if (next === mode || busy) return;
+        setMode(next);
+        setError('');
+        if (next === 'recurrente') {
+            setDiaDelMes((current) => current || String(Number(fecha.slice(8, 10))));
+            setNombre((current) => current.trim() || nameForTemplate());
+        }
+    };
 
     const total = linesTotal(lines);
     const tasaNumber = Number(String(tasaText).replace(',', '.'));
@@ -212,6 +236,12 @@ export default function ExpenseDrawer({
             if (!Number.isFinite(iva) || iva < 0) return 'Indica un IVA válido.';
             if (iva >= total) return 'El IVA debe ser menor que el total del gasto.';
         }
+        if (recurring) {
+            if (!nameForTemplate()) return 'Indica el nombre de la recurrente.';
+            const day = Number(diaDelMes);
+            if (!Number.isInteger(day) || day < 1 || day > 31) return 'Indica un día del mes entre 1 y 31.';
+            if (hasta && hasta < `${fecha.slice(0, 7)}-01`) return 'La fecha de fin no puede ser anterior al inicio.';
+        }
         return '';
     };
 
@@ -224,6 +254,9 @@ export default function ExpenseDrawer({
         ...(moneda === 'BsS' ? { tasa: String(tasaText).replace(',', '.').trim() } : {}),
         iva: showIva && ivaText ? amountValue(ivaText) : null,
         idRecurrencia,
+        ...(recurring
+            ? { recurrencia: { nombre: nameForTemplate(), diaDelMes: Number(diaDelMes), hasta: hasta || null } }
+            : {}),
         lineas: linesPayload(lines),
     });
 
@@ -308,6 +341,33 @@ export default function ExpenseDrawer({
 
     const form = !annulled ? (
         <>
+            {canRepeat && (
+                <div className="report-tab-nav exp-mode-tabs" role="tablist" aria-label="Tipo de gasto">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={!recurring}
+                        className={`report-tab-button${!recurring ? ' active' : ''}`}
+                        disabled={busy}
+                        onClick={() => changeMode('gasto')}
+                    >
+                        Gasto único
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={recurring}
+                        className={`report-tab-button${recurring ? ' active' : ''}`}
+                        disabled={busy}
+                        onClick={() => changeMode('recurrente')}
+                    >
+                        Se repite cada mes
+                    </button>
+                </div>
+            )}
+            {canRepeat && recurring && (
+                <p className="exp-mode-hint">Se guarda la recurrente y se registra este gasto.</p>
+            )}
             {error && (
                 <Alert variant="danger" role="alert" tabIndex={-1} ref={errorElement} className="exp-form-error">
                     {error}
@@ -334,6 +394,21 @@ export default function ExpenseDrawer({
                         submit();
                     }}
                 >
+                    {recurring && (
+                        <Form.Group controlId="exp-expense-template-name">
+                            <Form.Label>Nombre</Form.Label>
+                            <Form.Control
+                                maxLength={80}
+                                required
+                                value={nombre}
+                                placeholder="Ej.: Alquiler del local"
+                                onChange={(event) => {
+                                    setNombre(event.target.value);
+                                    touch();
+                                }}
+                            />
+                        </Form.Group>
+                    )}
                     <div className="exp-form-grid exp-form-grid-top">
                         <Form.Group controlId="exp-expense-date">
                             <Form.Label>Fecha</Form.Label>
@@ -389,6 +464,37 @@ export default function ExpenseDrawer({
                             />
                             <Form.Text className="exp-hint">{rateHint}</Form.Text>
                         </Form.Group>
+                    )}
+                    {recurring && (
+                        <div className="exp-form-grid">
+                            <Form.Group controlId="exp-expense-template-day">
+                                <Form.Label>Se repite el día</Form.Label>
+                                <Form.Control
+                                    type="number"
+                                    inputMode="numeric"
+                                    required
+                                    min="1"
+                                    max="31"
+                                    value={diaDelMes}
+                                    onChange={(event) => {
+                                        setDiaDelMes(event.target.value);
+                                        touch();
+                                    }}
+                                />
+                            </Form.Group>
+                            <Form.Group controlId="exp-expense-template-until">
+                                <Form.Label>Hasta</Form.Label>
+                                <Form.Control
+                                    type="date"
+                                    min={`${fecha.slice(0, 7)}-01`}
+                                    value={hasta}
+                                    onChange={(event) => {
+                                        setHasta(event.target.value);
+                                        touch();
+                                    }}
+                                />
+                            </Form.Group>
+                        </div>
                     )}
                     <Form.Group controlId="exp-expense-vendor">
                         <Form.Label>Proveedor</Form.Label>
@@ -481,6 +587,33 @@ export default function ExpenseDrawer({
                         </span>
                         <strong>{formatCurrency(totalUsd ?? 0)}</strong>
                     </div>
+                    {editing && expense.recurrencia && (
+                        <div className="exp-recurrence-box">
+                            <div className="exp-recurrence-info">
+                                <span className="exp-section-label">Recurrente</span>
+                                <strong>{expense.recurrencia.nombre}</strong>
+                                <small>
+                                    Se repite el día {expense.recurrencia.diaDelMes} · desde{' '}
+                                    {dateLabel(expense.recurrencia.desde)}
+                                    {expense.recurrencia.hasta
+                                        ? ` · hasta ${dateLabel(expense.recurrencia.hasta)}`
+                                        : ''}
+                                    {expense.recurrencia.activa ? '' : ' · pausada'}
+                                </small>
+                            </div>
+                            {onEditRecurrence && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline-secondary"
+                                    disabled={busy}
+                                    onClick={() => onEditRecurrence(expense.recurrencia.id)}
+                                >
+                                    Editar recurrente
+                                </Button>
+                            )}
+                        </div>
+                    )}
                 </Form>
             )}
         </>
@@ -513,7 +646,13 @@ export default function ExpenseDrawer({
             >
                 <Offcanvas.Header closeButton={!busy && !vendorBusy} closeLabel="Cerrar gasto">
                     <Offcanvas.Title id="exp-expense-title" ref={title} tabIndex={-1}>
-                        {annulled ? 'Gasto anulado' : editing ? 'Editar gasto' : 'Registrar gasto'}
+                        {annulled
+                            ? 'Gasto anulado'
+                            : editing
+                              ? 'Editar gasto'
+                              : recurring
+                                ? 'Nueva recurrente'
+                                : 'Registrar gasto'}
                     </Offcanvas.Title>
                 </Offcanvas.Header>
                 <Offcanvas.Body>
@@ -577,6 +716,8 @@ export default function ExpenseDrawer({
                                         <Spinner animation="border" size="sm" aria-hidden="true" />
                                     ) : editing ? (
                                         'Guardar cambios'
+                                    ) : recurring ? (
+                                        'Guardar recurrente'
                                     ) : (
                                         'Guardar gasto'
                                     )}

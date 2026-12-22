@@ -66,17 +66,6 @@ function createExpenseRoutes({ sessions, security }) {
     }),
   );
   router.get(
-    "/expenses/checklist",
-    reply(async (req, res) => {
-      res.json(
-        await read(req, ({ transaction, access }) => {
-          controller.requirePermission(access, "expenses.recurring.read");
-          return controller.checklist(transaction, req.query);
-        }),
-      );
-    }),
-  );
-  router.get(
     "/expenses/summary",
     reply(async (req, res) => {
       res.json(
@@ -105,7 +94,7 @@ function createExpenseRoutes({ sessions, security }) {
       res.json(
         await read(req, ({ transaction, access }) => {
           controller.requirePermission(access, "expenses.list.read");
-          return controller.listExpenses(transaction, req.query);
+          return controller.listExpenses(transaction, access, req.query);
         }),
       );
     }),

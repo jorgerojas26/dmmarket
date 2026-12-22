@@ -65,7 +65,8 @@ describe("acceso y catálogos", () => {
       body: { fecha: "2026-03-10", moneda: "USD", monto: 1, lineas: [] },
     });
     expect(denied.status).toBe(403);
-    expect((await recursions.request("/api/expenses/checklist?mes=2026-03")).status).toBe(200);
+    expect((await recursions.request("/api/expenses/recurrences")).status).toBe(200);
+    expect((await recursions.request("/api/expenses?from=2026-03-01&to=2026-03-31")).status).toBe(403);
     expect((await recursions.request("/api/expenses/recurrences", { method: "POST", body: {} })).status).toBe(403);
   });
 
@@ -254,6 +255,80 @@ describe("registro de gastos", () => {
     expect(missingRate.body.error.message).toMatch(/tasa/i);
   });
 
+  test("registra un gasto como recurrente nueva y deja la plantilla lista", async () => {
+    const seguro = await categoryId("Seguros");
+    const created = await createExpense({
+      fecha: "2026-02-15",
+      descripcion: "Póliza de instalaciones",
+      monto: 90,
+      recurrencia: { nombre: "Seguro de instalaciones", diaDelMes: 15, hasta: null },
+      lineas: [{ idCategoria: seguro, monto: 90 }],
+    });
+    expect(created.recurrencia).toMatchObject({
+      nombre: "Seguro de instalaciones",
+      diaDelMes: 15,
+      desde: "2026-02-01",
+      hasta: null,
+      activa: true,
+    });
+    const templates = await recursions.request("/api/expenses/recurrences");
+    const template = templates.body.data.find((row) => row.id === created.recurrencia.id);
+    expect(template).toMatchObject({ nombre: "Seguro de instalaciones", moneda: "USD", diaDelMes: 15 });
+    expect(template.lineas).toEqual([
+      expect.objectContaining({ idCategoria: seguro, categoria: "Seguros", montoBase: 90 }),
+    ]);
+    const pending = await manager.request("/api/expenses?from=2026-03-01&to=2026-03-31");
+    expect(pending.body.pendientes).toEqual([
+      expect.objectContaining({
+        id: created.recurrencia.id,
+        nombre: "Seguro de instalaciones",
+        fecha: "2026-03-15",
+        pendiente: true,
+      }),
+    ]);
+    for (const [body, expected] of [
+      [{ recurrencia: { diaDelMes: 15 } }, 400],
+      [{ recurrencia: { nombre: "Sin día", diaDelMes: 0 } }, 400],
+      [{ recurrencia: { nombre: "Hasta antes", diaDelMes: 15, hasta: "2026-01-31" } }, 400],
+      [{ recurrencia: { nombre: "Extra", diaDelMes: 15, otra: true } }, 400],
+    ]) {
+      const response = await manager.request("/api/expenses", {
+        method: "POST",
+        body: {
+          fecha: "2026-02-15",
+          moneda: "USD",
+          monto: 10,
+          lineas: [{ idCategoria: seguro, monto: 10 }],
+          ...body,
+        },
+      });
+      expect(response.status).toBe(expected);
+    }
+    const both = await manager.request("/api/expenses", {
+      method: "POST",
+      body: {
+        fecha: "2026-02-15",
+        moneda: "USD",
+        monto: 10,
+        idRecurrencia: created.recurrencia.id,
+        recurrencia: { nombre: "Otra", diaDelMes: 15 },
+        lineas: [{ idCategoria: seguro, monto: 10 }],
+      },
+    });
+    expect(both.status).toBe(400);
+    const convert = await manager.request(`/api/expenses/${created.id}`, {
+      method: "PUT",
+      body: {
+        fecha: "2026-02-15",
+        moneda: "USD",
+        monto: 90,
+        recurrencia: { nombre: "No permitido", diaDelMes: 15 },
+        lineas: [{ idCategoria: seguro, monto: 90 }],
+      },
+    });
+    expect(convert.status).toBe(400);
+  });
+
   test("edita, duplica, lista con filtros y anula conservando el registro", async () => {
     const rent = await categoryId("Alquiler");
     const created = await createExpense({
@@ -331,7 +406,7 @@ describe("registro de gastos", () => {
 });
 
 describe("recurrentes", () => {
-  test("crea plantillas, registra cada mes y marca el checklist", async () => {
+  test("crea plantillas y alimenta los pendientes del listado mes a mes", async () => {
     const salaries = await categoryId("Sueldos y salarios");
     const charges = await categoryId("Cargas sociales");
     const created = await manager.request("/api/expenses/recurrences", {
@@ -379,11 +454,17 @@ describe("recurrentes", () => {
     for (const body of invalid) {
       expect((await manager.request("/api/expenses/recurrences", { method: "POST", body })).status).toBe(400);
     }
-    const checklist = await recursions.request("/api/expenses/checklist?mes=2026-03");
-    expect(checklist.status).toBe(200);
-    const item = checklist.body.items.find((row) => row.id === created.body.id);
-    expect(item).toMatchObject({ nombre: "Nómina mensual", gastoId: null });
-    expect(item.lineas).toHaveLength(2);
+    const pendingMarch = await manager.request("/api/expenses?from=2026-03-01&to=2026-03-31");
+    expect(pendingMarch.status).toBe(200);
+    expect(pendingMarch.body.pendientes.map((row) => row.id)).toContain(created.body.id);
+    const pendingItem = pendingMarch.body.pendientes.find((row) => row.id === created.body.id);
+    expect(pendingItem).toMatchObject({
+      pendiente: true,
+      nombre: "Nómina mensual",
+      fecha: "2026-03-28",
+      diaDelMes: 28,
+    });
+    expect(pendingItem.lineas).toHaveLength(2);
 
     const registered = await createExpense({
       fecha: "2026-03-28",
@@ -395,7 +476,14 @@ describe("recurrentes", () => {
         { idCategoria: charges, monto: 300 },
       ],
     });
-    expect(registered.recurrencia).toMatchObject({ id: created.body.id, nombre: "Nómina mensual" });
+    expect(registered.recurrencia).toMatchObject({
+      id: created.body.id,
+      nombre: "Nómina mensual",
+      diaDelMes: 28,
+      desde: "2026-01-01",
+      hasta: null,
+      activa: true,
+    });
     const duplicate = await createExpense(
       {
         fecha: "2026-03-30",
@@ -409,12 +497,30 @@ describe("recurrentes", () => {
       409,
     );
     expect(duplicate.error.message).toMatch(/recurrencia/i);
-    const afterRegister = await recursions.request("/api/expenses/checklist?mes=2026-03");
-    expect(afterRegister.body.items.find((row) => row.id === created.body.id).gastoId).toBe(registered.id);
-    const nextMonth = await recursions.request("/api/expenses/checklist?mes=2026-04");
-    expect(nextMonth.body.items.find((row) => row.id === created.body.id).gastoId).toBeNull();
-    const beforeStart = await recursions.request("/api/expenses/checklist?mes=2025-12");
-    expect(beforeStart.body.items.map((row) => row.id)).not.toContain(created.body.id);
+    const afterRegister = await manager.request("/api/expenses?from=2026-03-01&to=2026-03-31");
+    expect(afterRegister.body.pendientes.map((row) => row.id)).not.toContain(created.body.id);
+    expect(afterRegister.body.data.map((row) => row.id)).toContain(registered.id);
+    const nextMonth = await manager.request("/api/expenses?from=2026-04-01&to=2026-04-30");
+    expect(nextMonth.body.pendientes.find((row) => row.id === created.body.id)).toMatchObject({
+      pendiente: true,
+      fecha: "2026-04-28",
+    });
+    const beforeStart = await manager.request("/api/expenses?from=2025-12-01&to=2025-12-31");
+    expect(beforeStart.body.pendientes.map((row) => row.id)).not.toContain(created.body.id);
+    const notDue = await manager.request("/api/expenses?from=2099-01-01&to=2099-01-31");
+    expect(notDue.body.pendientes.map((row) => row.id)).not.toContain(created.body.id);
+    const annulledFilter = await manager.request("/api/expenses?from=2026-04-01&to=2026-04-30&estado=anulado");
+    expect(annulledFilter.body.pendientes).toEqual([]);
+    const byCategory = await manager.request(`/api/expenses?from=2026-04-01&to=2026-04-30&categoryId=${charges}`);
+    expect(byCategory.body.pendientes.map((row) => row.id)).toContain(created.body.id);
+    const byOtherCategory = await manager.request(
+      `/api/expenses?from=2026-04-01&to=2026-04-30&categoryId=${await categoryId("Alquiler")}`,
+    );
+    expect(byOtherCategory.body.pendientes.map((row) => row.id)).not.toContain(created.body.id);
+    const bySearch = await manager.request("/api/expenses?from=2026-04-01&to=2026-04-30&search=n%C3%B3mina");
+    expect(bySearch.body.pendientes.map((row) => row.id)).toContain(created.body.id);
+    const listingOnly = await listings.request("/api/expenses?from=2026-04-01&to=2026-04-30");
+    expect(listingOnly.body.pendientes).toEqual([]);
     const paused = await manager.request(`/api/expenses/recurrences/${created.body.id}`, {
       method: "PUT",
       body: {
@@ -430,11 +536,11 @@ describe("recurrentes", () => {
       },
     });
     expect(paused.body.activa).toBe(false);
-    const pausedChecklist = await recursions.request("/api/expenses/checklist?mes=2026-04");
-    expect(pausedChecklist.body.items.map((row) => row.id)).not.toContain(created.body.id);
+    const pausedMonth = await manager.request("/api/expenses?from=2026-04-01&to=2026-04-30");
+    expect(pausedMonth.body.pendientes.map((row) => row.id)).not.toContain(created.body.id);
     const all = await recursions.request("/api/expenses/recurrences");
     expect(all.body.data.find((row) => row.id === created.body.id).activa).toBe(false);
-    expect((await recursions.request("/api/expenses/checklist?mes=2026-13")).status).toBe(400);
+    expect((await manager.request("/api/expenses?from=2026-13-01&to=2026-13-31")).status).toBe(400);
   });
 });
 
