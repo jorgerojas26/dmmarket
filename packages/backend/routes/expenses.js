@@ -1,15 +1,10 @@
 const express = require("express");
 const { requestSession } = require("../auth/resource-policy");
 const { RECENT_AUTH_MONEY_MS } = require("../auth/http-security");
-const { features } = require("../features");
 const controller = require("../controllers/expenses");
 
 function createExpenseRoutes({ sessions, security }) {
   const router = express.Router();
-  router.use("/expenses", (_req, res, next) => {
-    if (features().expenses) return next();
-    res.status(404).json({ error: { code: "EXPENSES_DISABLED", message: "El módulo de gastos no está habilitado." } });
-  });
   const reply = (work) => async (req, res, next) => {
     try {
       await work(req, res);

@@ -120,7 +120,6 @@ async function startEnvironment({
   executablePath = null,
   proxyClientAddress = null,
   seedCurrency = true,
-  features = {},
 } = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "dmmarket-auth-test-"));
   fs.chmodSync(directory, 0o700);
@@ -187,7 +186,6 @@ async function startEnvironment({
       ...(executablePath ? { EXPECTED_TEST_EXECUTABLE: executablePath } : {}),
       AUTH_SESSION_SECRET: authKeys?.sessionSecret || randomBytes(32).toString("base64"),
       AUTH_MFA_KEY: authKeys?.mfaKey || randomBytes(32).toString("base64"),
-      FEATURE_EXPENSES: features.expenses ? "1" : "0",
     };
     db = knex({
       client: MySql2Client,

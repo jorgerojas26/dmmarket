@@ -37,7 +37,7 @@ _Avoid_: Purchases, gasto de adquisición, procurement
 _Avoid_: Ganancia, profit margin (usar solo al referirse al porcentaje), Utilidad neta
 
 **Gasto (Expense)**:
-Costo operativo del negocio registrado a mano: fecha, proveedor opcional, moneda (USD o Bs), monto total con IVA y una o más líneas por categoría. Se edita o se anula con motivo; un gasto anulado no se borra ni cuenta en la utilidad. Pertenece al módulo Gastos (`/gastos`), habilitado con `FEATURE_EXPENSES=1`.
+Costo operativo del negocio registrado a mano: fecha, proveedor opcional, moneda (USD o Bs), monto total con IVA y una o más líneas por categoría. Se edita o se anula con motivo; un gasto anulado no se borra ni cuenta en la utilidad. Pertenece al módulo Gastos (`/gastos`), disponible para quien tenga permisos `expenses.*`.
 _Avoid_: Egreso, factura de gasto, costo de ventas
 
 **Categoría de gasto (Expense Category)**:

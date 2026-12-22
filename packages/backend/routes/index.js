@@ -17,7 +17,6 @@ const { forbidden } = require("../auth/router");
 const { createPreferenceRoutes } = require("./preferences");
 const { createIdentityRoutes } = require("./identity");
 const { createSettingsRoutes } = require("./settings");
-const { createFeatureRoutes } = require("./features");
 const { createExpenseRoutes } = require("./expenses");
 
 function createBusinessRouter({ sessions, security, db, services }) {
@@ -25,7 +24,6 @@ function createBusinessRouter({ sessions, security, db, services }) {
   router.use(createPreferenceRoutes({ sessions, security }));
   router.use(createIdentityRoutes({ sessions, security }));
   router.use(createSettingsRoutes({ sessions, security }));
-  router.use(createFeatureRoutes({ sessions }));
   router.use(createExpenseRoutes({ sessions, security }));
   router.use(createSalesRoutes({ sessions }));
   router.use(createPartyRoutes({ sessions }));

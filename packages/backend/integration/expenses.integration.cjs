@@ -42,7 +42,7 @@ async function createExpense(body, expectedStatus = 200) {
 }
 
 beforeAll(async () => {
-  environment = await startEnvironment({ web: true, features: { expenses: true } });
+  environment = await startEnvironment({ web: true });
   await seedSales(environment.db);
   manager = (await client(MANAGER)).connection;
   listings = (await client(grants("expenses.list.read"))).connection;
@@ -53,8 +53,7 @@ beforeAll(async () => {
 afterAll(async () => environment?.close());
 
 describe("acceso y catálogos", () => {
-  test("el flag habilita el módulo y cada capacidad protege su superficie", async () => {
-    expect((await manager.request("/api/features")).body).toEqual({ expenses: true });
+  test("cada capacidad protege su superficie en el módulo de gastos", async () => {
     expect((await environment.client().request("/api/expenses")).status).toBe(401);
     expect((await listings.request("/api/expenses?from=2026-03-01&to=2026-03-31")).status).toBe(200);
     expect((await listings.request("/api/expenses/summary?from=2026-03-01&to=2026-03-31")).status).toBe(403);

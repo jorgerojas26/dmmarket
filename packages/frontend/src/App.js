@@ -9,7 +9,6 @@ import { useIdentity } from 'context/identity';
 import { ReportCurrencyGate } from 'context/report_settings';
 import { useSidebar } from 'context/sidebar';
 import { useCurrencyRates } from 'hooks/useCurrencyRates';
-import useFeatures from 'hooks/useFeatures';
 import { useContext, useEffect, useState } from 'react';
 import Container from 'react-bootstrap/Container';
 import Nav from 'react-bootstrap/Nav';
@@ -34,15 +33,11 @@ export default function App({ onLogout, logoutError, pending = false }) {
     const { currencyRate, setCurrencyRate } = useContext(CurrencyRateContext);
     const { identity } = useIdentity();
     const { data: currencies } = useCurrencyRates(can('rates.read'));
-    const { expenses: expensesEnabled } = useFeatures();
     useEffect(() => {
         if (currencies?.status === 200) setCurrencyRate(currencies.data.find((currency) => currency.Simbolo === 'BsS'));
     }, [currencies, setCurrencyRate]);
     const [expanded, setExpanded] = useState(false);
-    const hasModule = (module) =>
-        !pending &&
-        (module !== 'expenses' || expensesEnabled) &&
-        modulePermissions(session?.permissions || [], module).length > 0;
+    const hasModule = (module) => !pending && modulePermissions(session?.permissions || [], module).length > 0;
     const configuration =
         can('preferences.read') ||
         can('settings.currency.read') ||
