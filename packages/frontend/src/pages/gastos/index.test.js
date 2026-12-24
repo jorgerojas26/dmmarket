@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { annulExpense, createExpense } from 'api/expenses';
+import { annulExpense, createExpense, updateExpense } from 'api/expenses';
 import { today } from 'components/Expenses/format';
 import { CurrencyRateContext } from 'context/currency_rate';
 import { ShowNoeContext } from 'context/show_noe';
@@ -150,7 +150,7 @@ beforeEach(() => {
         mutate: jest.fn(),
     });
     useExpenses.mockReturnValue({
-        data: { data: [EXPENSE], total: 1, totalUsd: 120, pagina: 1, limite: 20, pendientes: [] },
+        data: { data: [EXPENSE], total: 1, totalUsd: 120, pagina: 1, limite: 20 },
         error: undefined,
         isValidating: false,
         mutate: jest.fn(),
@@ -283,7 +283,7 @@ test('un gasto recurrente muestra sus propiedades y abre la recurrente', () => {
         recurrencia: { id: 5, nombre: 'Nómina mensual', diaDelMes: 28, desde: '2026-01-01', hasta: null, activa: true },
     };
     useExpenses.mockReturnValue({
-        data: { data: [recurringExpense], total: 1, totalUsd: 120, pendientes: [] },
+        data: { data: [recurringExpense], total: 1, totalUsd: 120 },
         error: undefined,
         isValidating: false,
         mutate: jest.fn(),
@@ -297,68 +297,36 @@ test('un gasto recurrente muestra sus propiedades y abre la recurrente', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Nómina mensual');
 });
 
-test('los recurrentes pendientes aparecen como filas y se registran desde la tabla', () => {
+test('una ocurrencia con fecha futura se marca como programada y se edita conservando la fecha', async () => {
+    const future = new Date(`${today()}T00:00:00Z`);
+    future.setUTCDate(future.getUTCDate() + 2);
+    const futureDate = future.toISOString().slice(0, 10);
+    const programmed = {
+        ...EXPENSE,
+        id: 15,
+        fecha: futureDate,
+        descripcion: 'Nómina de diciembre',
+        recurrencia: { id: 5, nombre: 'Nómina mensual', diaDelMes: 28, desde: '2026-01-01', hasta: null, activa: true },
+    };
+    updateExpense.mockResolvedValue({ ...programmed, monto: 150, montoUsd: 150 });
     useExpenses.mockReturnValue({
-        data: {
-            data: [],
-            total: 0,
-            totalUsd: 0,
-            pendientes: [
-                {
-                    id: 5,
-                    pendiente: true,
-                    fecha: '2026-12-20',
-                    nombre: 'Electricidad',
-                    proveedor: { id: 6, nombre: 'CORPOELEC' },
-                    descripcion: 'Factura de electricidad del galpón',
-                    moneda: 'BsS',
-                    diaDelMes: 20,
-                    desde: '2026-01-01',
-                    hasta: null,
-                    activa: true,
-                    lineas: [{ idCategoria: 7, categoria: 'Electricidad', comportamiento: 'mixto', montoBase: 180000 }],
-                },
-            ],
-        },
+        data: { data: [programmed], total: 1, totalUsd: 120 },
         error: undefined,
         isValidating: false,
         mutate: jest.fn(),
     });
     renderPage('gastos');
-    expect(screen.getByText('CORPOELEC')).toBeInTheDocument();
-    expect(screen.getByText('Pendiente')).toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: 'Registrar' }));
-    expect(screen.getByText('Registrar gasto', { selector: '#exp-expense-title' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Monto de la línea 1')).toHaveValue('180.000,00');
-});
-
-test('administrar recurrentes abre el modal con las plantillas', () => {
-    useExpenseRecurrences.mockReturnValue({
-        data: {
-            data: [
-                {
-                    id: 5,
-                    nombre: 'Nómina mensual',
-                    proveedor: null,
-                    descripcion: null,
-                    moneda: 'USD',
-                    diaDelMes: 28,
-                    desde: '2026-01-01',
-                    hasta: null,
-                    activa: true,
-                    lineas: [
-                        { idCategoria: 3, categoria: 'Sueldos y salarios', comportamiento: 'fijo', montoBase: 1000 },
-                    ],
-                },
-            ],
-        },
-        error: undefined,
-        mutate: jest.fn(),
-    });
-    renderPage('gastos');
-    userEvent.click(screen.getByRole('button', { name: 'Administrar recurrentes' }));
-    expect(screen.getByText('Gastos recurrentes', { selector: '#exp-manager-title' })).toBeInTheDocument();
-    expect(screen.getByText('Nómina mensual')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+    expect(screen.getByText('Programado')).toBeInTheDocument();
+    expect(screen.getByText('Recurrente')).toBeInTheDocument();
+    userEvent.click(screen.getByText('Nómina de diciembre'));
+    expect(screen.getByText('Editar gasto', { selector: '#exp-expense-title' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Fecha')).toHaveValue(futureDate);
+    fireEvent.change(screen.getByLabelText('Monto de la línea 1'), { target: { value: '15000' } });
+    userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() =>
+        expect(updateExpense).toHaveBeenCalledWith(
+            15,
+            expect.objectContaining({ fecha: futureDate, monto: '150.00', idRecurrencia: 5 }),
+        ),
+    );
 });

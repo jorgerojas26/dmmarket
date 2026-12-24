@@ -344,7 +344,9 @@ async function parseExpense(transaction, body, { excludeId = null, allowRecurren
     ...(allowRecurrence ? ["recurrencia"] : []),
   ]);
   const fecha = isoDate(body.fecha, "la fecha del gasto");
-  if (fecha > todayInCaracas()) invalid("La fecha del gasto no puede ser futura.");
+  const existing = excludeId === null ? null : await expenseById(transaction, excludeId);
+  if (fecha > todayInCaracas() && !(existing && existing.fecha === fecha))
+    invalid("La fecha del gasto no puede ser futura.");
   if (!CURRENCIES.includes(body.moneda)) invalid("Selecciona USD o Bs.");
   const monto = positiveAmount(body.monto, 2, "el monto");
   const tasa = body.moneda === "BsS" ? positiveAmount(body.tasa, 6, "la tasa de cambio") : new Decimal(1);
@@ -357,8 +359,7 @@ async function parseExpense(transaction, body, { excludeId = null, allowRecurren
   const categories = await categoriesMap(transaction);
   const lines = parseLines(categories, body.lineas, "monto");
   const currentInactive = new Set();
-  if (excludeId !== null) {
-    const existing = await expenseById(transaction, excludeId);
+  if (existing) {
     for (const line of existing.lineas)
       if (!categories.get(line.idCategoria)?.activa) currentInactive.add(line.idCategoria);
   }
@@ -549,8 +550,9 @@ function parseListQuery(query) {
   };
 }
 
-async function listExpenses(transaction, access, query) {
+async function listExpenses(transaction, query) {
   const filters = parseListQuery(query);
+  await materializeRecurrences(transaction);
   const base = () => {
     const source = transaction("dmmarket_expenses as e")
       .leftJoin("dmmarket_expense_vendors as v", "v.Id", "e.IdProveedor")
@@ -591,14 +593,12 @@ async function listExpenses(transaction, access, query) {
     transaction,
     rows.map((row) => Number(row.Id)),
   );
-  const pendientes = access.hasGlobal("expenses.recurring.read") ? await pendingOccurrences(transaction, filters) : [];
   return {
     data: rows.map((row) => expenseView(row, lines.get(Number(row.Id)) || [])),
     total: Number(countRow.total),
     totalUsd: Number(totalsRow.totalUsd),
     pagina: filters.page,
     limite: PAGE_SIZE,
-    pendientes,
   };
 }
 
@@ -607,88 +607,102 @@ function monthDays(mes) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function monthsBetween(from, to) {
-  const months = [];
-  let [year, month] = from.slice(0, 7).split("-").map(Number);
-  const end = to.slice(0, 7);
-  let current = `${year}-${String(month).padStart(2, "0")}`;
-  while (current <= end) {
-    months.push(current);
-    month += 1;
-    if (month > 12) {
-      month = 1;
-      year += 1;
-    }
-    current = `${year}-${String(month).padStart(2, "0")}`;
-  }
-  return months;
+function shiftMonth(mes, delta) {
+  const [year, month] = mes.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-async function pendingOccurrences(transaction, filters) {
-  if (filters.estado === "anulado") return [];
+async function bcvRateFor(transaction, fecha) {
   const today = todayInCaracas();
-  const rows = await transaction("dmmarket_expense_recurrences as r")
-    .leftJoin("dmmarket_expense_vendors as v", "v.Id", "r.IdProveedor")
-    .where("r.Activa", 1)
-    .where("r.Desde", "<=", filters.to)
-    .where(function () {
-      this.whereNull("r.Hasta").orWhere("r.Hasta", ">=", filters.from);
-    })
-    .select(
-      "r.Id",
-      "r.Nombre",
-      "r.IdProveedor as ProveedorId",
-      "v.Nombre as Proveedor",
-      "r.Descripcion",
-      "r.Moneda",
-      "r.DiaDelMes",
-      "r.Desde",
-      "r.Hasta",
-      "r.Activa",
-    );
-  if (!rows.length) return [];
+  const limit = fecha > today ? today : fecha;
+  const row = await transaction("bcv_tasas").where("Fecha", "<=", limit).orderBy("Fecha", "desc").first("Venta");
+  const rate = row ? Number(row.Venta) : null;
+  return Number.isFinite(rate) && rate > 0 ? rate : 1;
+}
+
+async function insertOccurrence(transaction, recurrence, lines, mes) {
+  const day = Math.min(Number(recurrence.DiaDelMes), monthDays(mes));
+  const fecha = `${mes}-${String(day).padStart(2, "0")}`;
+  const desde = String(recurrence.Desde).slice(0, 10);
+  const hasta = recurrence.Hasta ? String(recurrence.Hasta).slice(0, 10) : null;
+  if (fecha < desde || (hasta && fecha > hasta)) return;
+  const rate = recurrence.Moneda === "BsS" ? await bcvRateFor(transaction, fecha) : 1;
+  let monto = new Decimal(0);
+  const usdLines = lines.map((line) => {
+    const amount = new Decimal(line.MontoBase);
+    monto = monto.plus(amount);
+    return {
+      idCategoria: Number(line.IdCategoria),
+      amount,
+      amountUsd: amount.div(rate).toDecimalPlaces(4, Decimal.ROUND_HALF_UP),
+    };
+  });
+  const montoUsd = usdLines.reduce((total, line) => total.plus(line.amountUsd), new Decimal(0));
+  const [id] = await transaction("dmmarket_expenses").insert({
+    Fecha: fecha,
+    IdProveedor: recurrence.IdProveedor,
+    Descripcion: recurrence.Descripcion || recurrence.Nombre,
+    Moneda: recurrence.Moneda,
+    Monto: monto.toFixed(4),
+    Tasa: new Decimal(rate).toFixed(6),
+    MontoUsd: montoUsd.toFixed(4),
+    Iva: null,
+    IdRecurrencia: Number(recurrence.Id),
+    Estado: "vigente",
+    MotivoAnulacion: null,
+    FechaRegistro: new Date(),
+  });
+  await transaction("dmmarket_expense_lines").insert(
+    usdLines.map((line) => ({
+      IdGasto: Number(id),
+      IdCategoria: line.idCategoria,
+      Monto: line.amount.toFixed(4),
+      MontoUsd: line.amountUsd.toFixed(4),
+    })),
+  );
+}
+
+async function ensureOccurrences(transaction, rows) {
+  if (!rows.length) return;
   const ids = rows.map((row) => Number(row.Id));
-  const lines = await recurrenceLines(transaction, ids);
   const linked = await transaction("dmmarket_expenses")
-    .where("Estado", "vigente")
     .whereNotNull("IdRecurrencia")
-    .whereBetween("Fecha", [filters.from, filters.to])
+    .whereIn("IdRecurrencia", ids)
     .select("IdRecurrencia", "Fecha");
   const taken = new Set(linked.map((row) => `${Number(row.IdRecurrencia)}:${String(row.Fecha).slice(0, 7)}`));
-  const months = monthsBetween(filters.from, filters.to);
-  const search = filters.search.toLowerCase();
-  const pending = [];
+  const lines = await recurrenceLines(transaction, ids);
+  const currentMonth = todayInCaracas().slice(0, 7);
   for (const row of rows) {
-    const recurrence = recurrenceView(row, lines.get(Number(row.Id)) || []);
-    if (filters.vendorId && recurrence.proveedor?.id !== filters.vendorId) continue;
-    if (filters.categoryId && !recurrence.lineas.some((line) => line.idCategoria === filters.categoryId)) continue;
-    if (search) {
-      const haystack = [
-        recurrence.nombre,
-        recurrence.descripcion,
-        recurrence.proveedor?.nombre,
-        ...recurrence.lineas.map((line) => line.categoria),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(search)) continue;
+    const id = Number(row.Id);
+    const desde = String(row.Desde).slice(0, 7);
+    const hasta = row.Hasta ? String(row.Hasta).slice(0, 7) : null;
+    const generated = row.GeneradoHasta ? String(row.GeneradoHasta).slice(0, 7) : null;
+    let cursor = generated ? shiftMonth(generated, 1) : desde;
+    if (cursor < desde) cursor = desde;
+    let horizon = currentMonth;
+    if (hasta && hasta < horizon) horizon = hasta;
+    if (cursor > horizon) continue;
+    const templateLines = lines.get(id) || [];
+    while (cursor <= horizon) {
+      if (templateLines.length && !taken.has(`${id}:${cursor}`)) {
+        await insertOccurrence(transaction, row, templateLines, cursor);
+        taken.add(`${id}:${cursor}`);
+      }
+      cursor = shiftMonth(cursor, 1);
     }
-    for (const mes of months) {
-      const { first, last } = monthBounds(mes);
-      if (last < recurrence.desde || (recurrence.hasta && first > recurrence.hasta)) continue;
-      const day = Math.min(recurrence.diaDelMes, monthDays(mes));
-      const suggested = `${mes}-${String(day).padStart(2, "0")}`;
-      if (suggested < filters.from || suggested > filters.to) continue;
-      if (suggested > today) continue;
-      if (suggested < recurrence.desde || (recurrence.hasta && suggested > recurrence.hasta)) continue;
-      if (taken.has(`${recurrence.id}:${mes}`)) continue;
-      pending.push({ ...recurrence, pendiente: true, fecha: suggested });
-    }
+    await transaction("dmmarket_expense_recurrences")
+      .where("Id", id)
+      .update({ GeneradoHasta: `${horizon}-01` });
   }
-  return pending.sort(
-    (first, second) => first.fecha.localeCompare(second.fecha) || first.nombre.localeCompare(second.nombre),
-  );
+}
+
+async function materializeRecurrences(transaction) {
+  const rows = await transaction("dmmarket_expense_recurrences")
+    .where("Activa", 1)
+    .select("Id", "Nombre", "IdProveedor", "Descripcion", "Moneda", "DiaDelMes", "Desde", "Hasta", "GeneradoHasta")
+    .forUpdate();
+  await ensureOccurrences(transaction, rows);
 }
 
 function recurrenceView(row, lines) {
@@ -795,6 +809,15 @@ async function saveRecurrence(transaction, id, body) {
   const existing = id === null ? null : await transaction("dmmarket_expense_recurrences").where("Id", id).first();
   if (id !== null && !existing) invalid("La recurrente ya no existe.", 404);
   const parsed = await parseRecurrence(transaction, body, { id });
+  const wasActive = id !== null && Number(existing.Activa) === 1;
+  const nextActive =
+    id === null
+      ? parsed.activa === undefined
+        ? true
+        : parsed.activa
+      : parsed.activa === undefined
+        ? wasActive
+        : parsed.activa;
   const values = {
     Nombre: parsed.nombre,
     IdProveedor: parsed.idProveedor,
@@ -803,15 +826,23 @@ async function saveRecurrence(transaction, id, body) {
     DiaDelMes: parsed.diaDelMes,
     Desde: parsed.desde,
     Hasta: parsed.hasta,
-    Activa:
-      id === null
-        ? parsed.activa === undefined
-          ? true
-          : parsed.activa
-        : parsed.activa === undefined
-          ? existing.Activa
-          : parsed.activa,
+    Activa: nextActive,
   };
+  if (id !== null) {
+    const previousMonth = shiftMonth(todayInCaracas().slice(0, 7), -1);
+    if (wasActive && !nextActive) {
+      const locked = await transaction("dmmarket_expense_recurrences").where("Id", id).forUpdate().first();
+      await ensureOccurrences(transaction, [locked]);
+      const paused = await transaction("dmmarket_expense_recurrences").where("Id", id).first();
+      values.GeneradoHasta = paused.GeneradoHasta;
+    } else if (!wasActive && nextActive) {
+      const current = existing.GeneradoHasta ? String(existing.GeneradoHasta).slice(0, 7) : "";
+      const skip = current > previousMonth ? current : previousMonth;
+      values.GeneradoHasta = `${skip}-01`;
+    } else if (parsed.desde < String(existing.Desde).slice(0, 10)) {
+      values.GeneradoHasta = null;
+    }
+  }
   let savedId = id;
   if (id === null) {
     [savedId] = await transaction("dmmarket_expense_recurrences").insert(values);
@@ -938,6 +969,7 @@ async function summary(transaction, query) {
   const span = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
   if (span < 0 || span > 366 * 86400000) invalid("El rango de fechas no es válido.");
   const showNoe = query.showNoe === undefined ? "false" : query.showNoe;
+  await materializeRecurrences(transaction);
   const ventas = await salesTotals(transaction, from, to, showNoe);
   const expenses = summarizeExpenses(await expensesByCategory(transaction, from, to));
   const ventasDecimal = plain(ventas.total);

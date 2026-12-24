@@ -45,7 +45,7 @@ Clasificación editable de los gastos. Tiene un grupo (naturaleza en el estado d
 _Avoid_: Cuenta contable, tipo de gasto
 
 **Gasto recurrente (Expense Recurrence)**:
-Plantilla mensual de un gasto repetitivo (alquiler, nómina, internet). No genera gastos sola: cada mes, si no se ha registrado, aparece como fila pendiente en el listado de gastos y se registra en un clic con los montos del mes.
+Plantilla mensual de un gasto repetitivo (alquiler, nómina, internet). Genera sola un gasto vigente por mes desde su fecha de inicio hasta el mes en curso, con el monto base de sus líneas; la ocurrencia se edita o se anula como cualquier gasto y no se regenera. Pausarla no borra lo generado y los meses pausados quedan vacíos. Una ocurrencia con fecha futura dentro del mes en curso se muestra como «Programado».
 _Avoid_: Gasto fijo (fijo es el comportamiento de una categoría), suscripción
 
 **Utilidad neta (Net Profit)**:

@@ -1,7 +1,7 @@
 import DateRangePicker from 'components/DateRangePicker';
 import { useExpensesAccess } from 'components/Expenses/access';
 import ExpenseDrawer from 'components/Expenses/ExpenseDrawer';
-import { amountLabel, dateLabel, groupNames } from 'components/Expenses/format';
+import { amountLabel, dateLabel, groupNames, today } from 'components/Expenses/format';
 import RecurrenceDrawer from 'components/Expenses/RecurrenceDrawer';
 import RecurringManagerModal from 'components/Expenses/RecurringManagerModal';
 import { darkSelectStyles } from 'components/selectStyles';
@@ -26,8 +26,6 @@ const stateOptions = [
     { value: 'anulado', label: 'Anulados' },
     { value: 'all', label: 'Todos' },
 ];
-
-const baseAmount = (lineas = []) => lineas.reduce((sum, line) => sum + Number(line.montoBase), 0);
 
 export default function ExpensesView({ range, onRangeChange }) {
     const { canManageExpenses, canManageRecurring, canReadRecurring } = useExpensesAccess();
@@ -88,14 +86,6 @@ export default function ExpensesView({ range, onRangeChange }) {
             key: `dup-${expense.id}-${Date.now()}`,
             expense: { ...expense, id: null, recurrencia: null, estado: 'vigente', motivoAnulacion: null },
         });
-    const openRegister = (template) =>
-        setDrawer({
-            kind: 'expense',
-            key: `register-${template.id}-${template.fecha}`,
-            expense: null,
-            recurrence: template,
-            recurrenceDate: template.fecha,
-        });
     const openRecurrenceEditor = (recurrenceId) => {
         const template = (recurrences?.data || []).find((row) => row.id === recurrenceId);
         if (!template) {
@@ -133,18 +123,7 @@ export default function ExpensesView({ range, onRangeChange }) {
             accessor: 'descripcion',
             disableSortBy: true,
             Cell: ({ row }) => {
-                const { descripcion, proveedor, pendiente, nombre } = row.original;
-                if (pendiente) {
-                    const secondary = proveedor?.nombre || descripcion;
-                    return (
-                        <span className="exp-description-cell">
-                            <span className="exp-clip" title={nombre}>
-                                {nombre}
-                            </span>
-                            {secondary && <small>{secondary}</small>}
-                        </span>
-                    );
-                }
+                const { descripcion, proveedor } = row.original;
                 if (!descripcion && !proveedor) return <span className="exp-muted">—</span>;
                 return (
                     <span className="exp-description-cell">
@@ -159,55 +138,22 @@ export default function ExpensesView({ range, onRangeChange }) {
         {
             Header: 'Monto',
             accessor: 'montoUsd',
-            Cell: ({ row }) => {
-                if (row.original.pendiente) {
-                    return (
-                        <span className="exp-numeric exp-amount-cell">
-                            <span className="exp-muted">
-                                {amountLabel(baseAmount(row.original.lineas), row.original.moneda)}
-                            </span>
-                        </span>
-                    );
-                }
-                return (
-                    <span className="exp-numeric exp-amount-cell">
-                        <strong>{formatCurrency(row.original.montoUsd)}</strong>
-                        {row.original.moneda !== 'USD' && (
-                            <small>{amountLabel(row.original.monto, row.original.moneda)}</small>
-                        )}
-                    </span>
-                );
-            },
+            Cell: ({ row }) => (
+                <span className="exp-numeric exp-amount-cell">
+                    <strong>{formatCurrency(row.original.montoUsd)}</strong>
+                    {row.original.moneda !== 'USD' && (
+                        <small>{amountLabel(row.original.monto, row.original.moneda)}</small>
+                    )}
+                </span>
+            ),
         },
         {
             Header: 'Estado',
             id: 'estado',
             disableSortBy: true,
             Cell: ({ row }) => {
-                const { recurrencia, estado, motivoAnulacion, pendiente } = row.original;
-                if (pendiente) {
-                    return (
-                        <span className="exp-badges">
-                            <span className="exp-badge exp-badge-recurring">
-                                <span aria-hidden="true">↻</span> Recurrente
-                            </span>
-                            <span className="exp-badge exp-badge-pending">Pendiente</span>
-                            {canManageRecurring && canManageExpenses && (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="primary"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        openRegister(row.original);
-                                    }}
-                                >
-                                    Registrar
-                                </Button>
-                            )}
-                        </span>
-                    );
-                }
+                const { recurrencia, estado, motivoAnulacion, fecha } = row.original;
+                const programmed = estado === 'vigente' && fecha > today();
                 return (
                     <span className="exp-badges">
                         {recurrencia && (
@@ -218,20 +164,24 @@ export default function ExpensesView({ range, onRangeChange }) {
                                 <span aria-hidden="true">↻</span> Recurrente
                             </span>
                         )}
+                        {programmed && (
+                            <span className="exp-badge exp-badge-programmed" title="Fecha aún no llegada">
+                                Programado
+                            </span>
+                        )}
                         {estado === 'anulado' && (
                             <span className="exp-badge exp-badge-void" title={motivoAnulacion || undefined}>
                                 Anulado
                             </span>
                         )}
-                        {!recurrencia && estado !== 'anulado' && <span className="exp-muted">—</span>}
+                        {!recurrencia && estado !== 'anulado' && !programmed && <span className="exp-muted">—</span>}
                     </span>
                 );
             },
         },
     ];
 
-    const pendingRows = page === 1 ? data?.pendientes || [] : [];
-    const rows = error ? [] : [...pendingRows, ...(data?.data || [])];
+    const rows = error ? [] : data?.data || [];
 
     return (
         <section className="d-flex flex-column gap-3 exp-view">
@@ -323,7 +273,7 @@ export default function ExpensesView({ range, onRangeChange }) {
                     data={rows}
                     columns={columns}
                     loading={!error && (!data || isValidating)}
-                    onRowClick={(row) => (row.pendiente ? openRegister(row) : openEdit(row))}
+                    onRowClick={openEdit}
                     maxHeight={520}
                     search={{
                         enabled: true,
@@ -379,8 +329,6 @@ export default function ExpensesView({ range, onRangeChange }) {
                 <ExpenseDrawer
                     key={drawer.key}
                     expense={drawer.expense}
-                    recurrence={drawer.recurrence}
-                    recurrenceDate={drawer.recurrenceDate}
                     onClose={() => setDrawer(null)}
                     onDuplicate={openDuplicate}
                     onEditRecurrence={canManageRecurring && canReadRecurring ? openRecurrenceEditor : null}

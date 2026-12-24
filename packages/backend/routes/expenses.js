@@ -94,7 +94,7 @@ function createExpenseRoutes({ sessions, security }) {
       res.json(
         await read(req, ({ transaction, access }) => {
           controller.requirePermission(access, "expenses.list.read");
-          return controller.listExpenses(transaction, access, req.query);
+          return controller.listExpenses(transaction, req.query);
         }),
       );
     }),

@@ -13,13 +13,13 @@ import Spinner from 'react-bootstrap/Spinner';
 import CreatableSelect from 'react-select/creatable';
 import { amountValue, formatAmountDisplay, formatAmountInput, formatCurrency } from 'utils/format';
 import { useExpensesAccess } from './access';
-import ExpenseLinesField, { emptyLine, linesFrom, linesPayload, linesTotal, newLineKey } from './ExpenseLinesField';
+import ExpenseLinesField, { emptyLine, linesFrom, linesPayload, linesTotal } from './ExpenseLinesField';
 import { amountLabel, dateLabel, today } from './format';
 import { useExpenseSelectStyles } from './selectStyles';
 import VoidExpenseModal from './VoidExpenseModal';
 import './expenses.css';
 
-const buildInitial = (expense, recurrence, recurrenceDate) => {
+const buildInitial = (expense) => {
     if (expense) {
         return {
             fecha: expense.id ? expense.fecha : today(),
@@ -31,25 +31,6 @@ const buildInitial = (expense, recurrence, recurrenceDate) => {
             iva: expense.iva == null ? '' : formatAmountDisplay(String(expense.iva)),
             showIva: expense.iva != null,
             idRecurrencia: expense.id ? (expense.recurrencia?.id ?? null) : null,
-        };
-    }
-    if (recurrence) {
-        return {
-            fecha: recurrenceDate || today(),
-            idProveedor: recurrence.proveedor?.id ?? null,
-            descripcion: recurrence.descripcion || '',
-            moneda: recurrence.moneda || 'USD',
-            tasa: '',
-            lines: recurrence.lineas?.length
-                ? recurrence.lineas.map((line) => ({
-                      key: newLineKey(),
-                      idCategoria: line.idCategoria,
-                      amountText: formatAmountDisplay(String(line.montoBase)),
-                  }))
-                : [emptyLine()],
-            iva: '',
-            showIva: false,
-            idRecurrencia: recurrence.id,
         };
     }
     return {
@@ -65,28 +46,17 @@ const buildInitial = (expense, recurrence, recurrenceDate) => {
     };
 };
 
-export default function ExpenseDrawer({
-    expense = null,
-    recurrence = null,
-    recurrenceDate = null,
-    onClose,
-    onSaved,
-    onDuplicate,
-    onEditRecurrence = null,
-}) {
+export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDuplicate, onEditRecurrence = null }) {
     const { canManageRecurring } = useExpensesAccess();
     const editing = Boolean(expense?.id);
     const annulled = expense?.estado === 'anulado';
-    const canRepeat = !editing && !recurrence && canManageRecurring;
+    const canRepeat = !editing && canManageRecurring;
     const [mode, setMode] = useState('gasto');
     const recurring = mode === 'recurrente' && canRepeat;
     const [nombre, setNombre] = useState('');
     const [diaDelMes, setDiaDelMes] = useState('');
     const [hasta, setHasta] = useState('');
-    const initial = useMemo(
-        () => buildInitial(expense, recurrence, recurrenceDate),
-        [expense, recurrence, recurrenceDate],
-    );
+    const initial = useMemo(() => buildInitial(expense), [expense]);
     const { can } = useAuth();
     const refRate = useContext(CurrencyRateContext)?.currencyRate?.Cambio;
     const selectStyles = useExpenseSelectStyles();
@@ -147,9 +117,9 @@ export default function ExpenseDrawer({
         if (idProveedor == null) return null;
         const option = vendorOptions.find((row) => row.value === idProveedor);
         if (option) return option;
-        const nombre = expense?.proveedor?.nombre || recurrence?.proveedor?.nombre;
+        const nombre = expense?.proveedor?.nombre;
         return { value: idProveedor, label: nombre || `Proveedor ${idProveedor}` };
-    }, [idProveedor, vendorOptions, expense, recurrence]);
+    }, [idProveedor, vendorOptions, expense]);
 
     const categoryName = (id) => categories.find((row) => row.id === id)?.nombre || '';
 
@@ -219,7 +189,7 @@ export default function ExpenseDrawer({
     const validate = () => {
         if (!catalog) return 'Espera a que carguen las categorías.';
         if (!fecha) return 'Indica la fecha del gasto.';
-        if (fecha > today()) return 'La fecha del gasto no puede ser futura.';
+        if (fecha > today() && !(editing && expense?.fecha === fecha)) return 'La fecha del gasto no puede ser futura.';
         if (moneda === 'BsS' && !(tasaNumber > 0)) return 'Indica una tasa mayor que cero.';
         const seen = new Set();
         for (const line of lines) {
@@ -415,7 +385,7 @@ export default function ExpenseDrawer({
                             <Form.Control
                                 type="date"
                                 required
-                                max={today()}
+                                max={editing && expense?.fecha > today() ? expense.fecha : today()}
                                 value={fecha}
                                 onChange={(event) => {
                                     setFecha(event.target.value);
