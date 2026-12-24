@@ -144,7 +144,7 @@ export default function ExpensesView({ range, onRangeChange }) {
             disableSortBy: true,
             Cell: ({ row }) => {
                 const { descripcion, proveedor } = row.original;
-                if (!descripcion && !proveedor) return <span className="exp-muted">—</span>;
+                if (!descripcion && !proveedor) return <span className="exp-muted exp-description-cell">—</span>;
                 return (
                     <span className="exp-description-cell">
                         <span className="exp-clip" title={descripcion || proveedor.nombre}>

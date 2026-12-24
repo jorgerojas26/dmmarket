@@ -25,19 +25,19 @@
 }
 
 .exp-clip {
-    display: inline-block;
-    max-width: 240px;
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    vertical-align: bottom;
 }
 
 .exp-description-cell {
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     gap: 1px;
-    max-width: 100%;
+    width: 100%;
+    min-width: 0;
     text-align: left;
 }
 .exp-description-cell small {
