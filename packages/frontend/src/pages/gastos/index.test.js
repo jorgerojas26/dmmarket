@@ -14,7 +14,9 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import GastosPage from './index';
 
-jest.mock('auth/context', () => ({ useAuth: () => ({ has: () => true, can: () => true }) }));
+jest.mock('auth/context', () => ({
+    useAuth: () => ({ has: () => true, can: () => true, runPrivileged: (work) => work() }),
+}));
 jest.mock('pages/configuracion/PreferencesRecovery', () => ({ DocumentPreferenceGate: ({ children }) => children }));
 jest.mock('components/Sidebar', () => () => null);
 jest.mock('hooks/useBcvRates', () => ({ useBcvRateByDate: () => ({ data: null }) }));

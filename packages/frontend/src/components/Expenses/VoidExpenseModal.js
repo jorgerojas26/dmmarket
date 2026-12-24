@@ -1,4 +1,5 @@
 import { annulExpense } from 'api/expenses';
+import { useAuth } from 'auth/context';
 import Modal from 'components/Modal';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
@@ -8,6 +9,7 @@ import Spinner from 'react-bootstrap/Spinner';
 import { formatCurrency } from 'utils/format';
 
 export default function VoidExpenseModal({ expense, onCancel, onAnnulled }) {
+    const { runPrivileged } = useAuth();
     const [motivo, setMotivo] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -33,10 +35,10 @@ export default function VoidExpenseModal({ expense, onCancel, onAnnulled }) {
         setBusy(true);
         setError('');
         try {
-            const updated = await annulExpense(expense.id, trimmed);
+            const updated = await runPrivileged(() => annulExpense(expense.id, trimmed));
             onAnnulled(updated);
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setBusy(false);
         }

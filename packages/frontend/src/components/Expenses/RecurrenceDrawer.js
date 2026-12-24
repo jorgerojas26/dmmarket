@@ -1,4 +1,5 @@
 import { createExpenseRecurrence, createExpenseVendor, updateExpenseRecurrence } from 'api/expenses';
+import { useAuth } from 'auth/context';
 import { modalManager } from 'components/Modal';
 import { useExpenseCategories, useExpenseVendors } from 'hooks/useExpenses';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -61,6 +62,7 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
     const [activa, setActiva] = useState(initial.activa);
     const [lines, setLines] = useState(initial.lines);
     const [busy, setBusy] = useState(false);
+    const { runPrivileged } = useAuth();
     const [vendorBusy, setVendorBusy] = useState(false);
     const [error, setError] = useState('');
     const [dirty, setDirty] = useState(false);
@@ -116,12 +118,12 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
         setVendorBusy(true);
         setError('');
         try {
-            const created = await createExpenseVendor(trimmed);
+            const created = await runPrivileged(() => createExpenseVendor(trimmed));
             await reloadVendors();
             touch();
             setIdProveedor(created.id);
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setVendorBusy(false);
         }
@@ -166,13 +168,13 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
             lineas: lines.map((line) => ({ idCategoria: line.idCategoria, montoBase: amountValue(line.amountText) })),
         };
         try {
-            const saved = editing
-                ? await updateExpenseRecurrence(recurrence.id, payload)
-                : await createExpenseRecurrence(payload);
+            const saved = await runPrivileged(() =>
+                editing ? updateExpenseRecurrence(recurrence.id, payload) : createExpenseRecurrence(payload),
+            );
             setDirty(false);
             onSaved(saved);
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setBusy(false);
         }

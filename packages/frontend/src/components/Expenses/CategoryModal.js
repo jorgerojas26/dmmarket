@@ -1,4 +1,5 @@
 import { createExpenseCategory, updateExpenseCategory } from 'api/expenses';
+import { useAuth } from 'auth/context';
 import Modal from 'components/Modal';
 import { useEffect, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
@@ -13,6 +14,7 @@ const BEHAVIOR_HELP = {
 };
 
 export default function CategoryModal({ category, catalog, onClose, onSaved }) {
+    const { runPrivileged } = useAuth();
     const editing = Boolean(category?.id);
     const [nombre, setNombre] = useState(category?.nombre || '');
     const [grupo, setGrupo] = useState(category?.grupo || catalog.grupos[0]?.key || '');
@@ -43,10 +45,12 @@ export default function CategoryModal({ category, catalog, onClose, onSaved }) {
         setError('');
         try {
             const body = { nombre: trimmed, grupo, comportamiento, ...(editing ? { activa } : {}) };
-            const saved = editing ? await updateExpenseCategory(category.id, body) : await createExpenseCategory(body);
+            const saved = await runPrivileged(() =>
+                editing ? updateExpenseCategory(category.id, body) : createExpenseCategory(body),
+            );
             onSaved(saved);
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setBusy(false);
         }

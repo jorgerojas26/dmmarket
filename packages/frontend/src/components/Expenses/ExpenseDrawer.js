@@ -57,7 +57,7 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
     const [diaDelMes, setDiaDelMes] = useState('');
     const [hasta, setHasta] = useState('');
     const initial = useMemo(() => buildInitial(expense), [expense]);
-    const { can } = useAuth();
+    const { can, runPrivileged } = useAuth();
     const refRate = useContext(CurrencyRateContext)?.currencyRate?.Cambio;
     const selectStyles = useExpenseSelectStyles();
     const { data: catalog, error: catalogError, mutate: reloadCatalog } = useExpenseCategories();
@@ -167,12 +167,12 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
         setVendorBusy(true);
         setError('');
         try {
-            const created = await createExpenseVendor(nombre);
+            const created = await runPrivileged(() => createExpenseVendor(nombre));
             await reloadVendors();
             touch();
             setIdProveedor(created.id);
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setVendorBusy(false);
         }
@@ -240,13 +240,13 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
         setBusy(true);
         setError('');
         try {
-            const saved = editing
-                ? await updateExpense(expense.id, buildPayload())
-                : await createExpense(buildPayload());
+            const saved = await runPrivileged(() =>
+                editing ? updateExpense(expense.id, buildPayload()) : createExpense(buildPayload()),
+            );
             setDirty(false);
             onSaved(saved, { keepOpen: false });
         } catch (failure) {
-            setError(failure.message);
+            if (failure.name !== 'AbortError') setError(failure.message);
         } finally {
             setBusy(false);
         }

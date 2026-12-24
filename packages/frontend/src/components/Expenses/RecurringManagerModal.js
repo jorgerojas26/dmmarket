@@ -1,4 +1,5 @@
 import { updateExpenseRecurrence } from 'api/expenses';
+import { useAuth } from 'auth/context';
 import Modal from 'components/Modal';
 import { useExpenseRecurrences, useRefreshExpenses } from 'hooks/useExpenses';
 import { useState } from 'react';
@@ -12,6 +13,7 @@ const baseAmount = (lineas = []) => lineas.reduce((sum, line) => sum + Number(li
 export default function RecurringManagerModal({ canManage, onClose, onEdit }) {
     const { data, error, mutate } = useExpenseRecurrences();
     const refresh = useRefreshExpenses();
+    const { runPrivileged } = useAuth();
     const [busyId, setBusyId] = useState(null);
     const [actionError, setActionError] = useState('');
 
@@ -22,21 +24,26 @@ export default function RecurringManagerModal({ canManage, onClose, onEdit }) {
         setBusyId(template.id);
         setActionError('');
         try {
-            await updateExpenseRecurrence(template.id, {
-                nombre: template.nombre,
-                idProveedor: template.proveedor?.id ?? null,
-                descripcion: template.descripcion || null,
-                moneda: template.moneda,
-                diaDelMes: template.diaDelMes,
-                desde: template.desde,
-                hasta: template.hasta || null,
-                activa: !template.activa,
-                lineas: template.lineas.map((line) => ({ idCategoria: line.idCategoria, montoBase: line.montoBase })),
-            });
+            await runPrivileged(() =>
+                updateExpenseRecurrence(template.id, {
+                    nombre: template.nombre,
+                    idProveedor: template.proveedor?.id ?? null,
+                    descripcion: template.descripcion || null,
+                    moneda: template.moneda,
+                    diaDelMes: template.diaDelMes,
+                    desde: template.desde,
+                    hasta: template.hasta || null,
+                    activa: !template.activa,
+                    lineas: template.lineas.map((line) => ({
+                        idCategoria: line.idCategoria,
+                        montoBase: line.montoBase,
+                    })),
+                }),
+            );
             await mutate();
             refresh();
         } catch (failure) {
-            setActionError(failure.message);
+            if (failure.name !== 'AbortError') setActionError(failure.message);
         } finally {
             setBusyId(null);
         }
