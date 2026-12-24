@@ -38,7 +38,10 @@
     gap: 1px;
     width: 100%;
     min-width: 0;
-    text-align: left;
+    text-align: center;
+}
+.data-table.exp-gastos-table td:first-child {
+    text-align: center;
 }
 .exp-description-cell small {
     color: #8b92a0;

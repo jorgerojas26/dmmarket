@@ -301,6 +301,7 @@ export default function ExpensesView({ range, onRangeChange }) {
             )}
             <div className="report-tab-content exp-table-panel clients-content-wrapper">
                 <Table
+                    className="exp-gastos-table"
                     data={rows}
                     columns={columns}
                     loading={!error && (!data || isValidating)}
