@@ -228,7 +228,9 @@ test('edita un gasto existente y lo anula con motivo', async () => {
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Se cargó dos veces' } });
     userEvent.click(screen.getByRole('button', { name: 'Anular gasto' }));
     await waitFor(() => expect(annulExpense).toHaveBeenCalledWith(11, 'Se cargó dos veces'));
-    expect(await screen.findByText(/Este gasto está anulado · Se cargó dos veces/)).toBeInTheDocument();
+    expect(await screen.findByText('Motivo de anulación')).toBeInTheDocument();
+    expect(screen.getByText('Se cargó dos veces')).toBeInTheDocument();
+    expect(screen.getByText('No cuenta en la utilidad ni en los totales del período.')).toBeInTheDocument();
 });
 
 test('la pestaña "Se repite cada mes" crea la recurrente y registra el gasto', async () => {

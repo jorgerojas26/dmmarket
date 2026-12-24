@@ -254,10 +254,29 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
 
     const annulledView = annulled ? (
         <div className="exp-annulled">
-            <Alert variant="warning" role="status">
-                Este gasto está anulado{expense.motivoAnulacion ? ` · ${expense.motivoAnulacion}` : ''}. No cuenta en la
-                utilidad.
-            </Alert>
+            <div className="exp-annulled-banner" role="status">
+                <span className="exp-annulled-icon" aria-hidden="true">
+                    <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <circle cx="12" cy="12" r="9" />
+                        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+                    </svg>
+                </span>
+                <div className="exp-annulled-body">
+                    <span className="exp-annulled-label">Motivo de anulación</span>
+                    <p className="exp-annulled-reason">{expense.motivoAnulacion || 'Sin motivo registrado'}</p>
+                    <span className="exp-annulled-note">No cuenta en la utilidad ni en los totales del período.</span>
+                </div>
+            </div>
             <dl className="exp-detail-list">
                 <div>
                     <dt>Fecha</dt>
