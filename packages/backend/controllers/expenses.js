@@ -1042,7 +1042,6 @@ function summarizeExpenses(rows) {
     operativo,
     fijos: behaviors.get("fijo"),
     variables: behaviors.get("variable"),
-    mixtos: behaviors.get("mixto"),
     groups: GROUPS.map((group) => {
       const entry = groups.get(group.key);
       return {
@@ -1116,7 +1115,6 @@ async function summary(transaction, query) {
       total: round2(expenses.total),
       fijos: round2(expenses.fijos),
       variables: round2(expenses.variables),
-      mixtos: round2(expenses.mixtos),
       grupos: expenses.groups,
     },
     indicadores: {

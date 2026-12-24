@@ -41,7 +41,7 @@ Costo operativo del negocio registrado a mano: fecha, proveedor opcional, moneda
 _Avoid_: Egreso, factura de gasto, costo de ventas
 
 **Categoría de gasto (Expense Category)**:
-Clasificación editable de los gastos. Tiene un grupo (naturaleza en el estado de resultados: Personal, Local y servicios, Logística y transporte, Comercialización, Administración, Impuestos y tasas, Financieros, Otros) y un comportamiento: fijo, variable o mixto.
+Clasificación editable de los gastos. Tiene un grupo (naturaleza en el estado de resultados: Personal, Local y servicios, Logística y transporte, Comercialización, Administración, Impuestos y tasas, Financieros, Otros) y un comportamiento: fijo o variable.
 _Avoid_: Cuenta contable, tipo de gasto
 
 **Gasto recurrente (Expense Recurrence)**:

@@ -121,22 +121,22 @@ describe("acceso y catálogos", () => {
       "otros",
     ]);
     expect(response.body.grupos.filter((group) => group.operativo)).toHaveLength(6);
-    expect(response.body.comportamientos.map((behavior) => behavior.key)).toEqual(["fijo", "variable", "mixto"]);
+    expect(response.body.comportamientos.map((behavior) => behavior.key)).toEqual(["fijo", "variable"]);
     expect(response.body.data).toHaveLength(33);
     expect(response.body.data.find((row) => row.nombre === "Electricidad")).toMatchObject({
       grupo: "local",
-      comportamiento: "mixto",
+      comportamiento: "variable",
       activa: true,
     });
     const created = await manager.request("/api/expenses/categories", {
       method: "POST",
-      body: { nombre: "Pruebas de laboratorio", grupo: "administracion", comportamiento: "mixto" },
+      body: { nombre: "Pruebas de laboratorio", grupo: "administracion", comportamiento: "variable" },
     });
     expect(created.status).toBe(200);
     expect(created.body).toMatchObject({
       nombre: "Pruebas de laboratorio",
       grupo: "administracion",
-      comportamiento: "mixto",
+      comportamiento: "variable",
       activa: true,
     });
     const duplicate = await manager.request("/api/expenses/categories", {
@@ -246,11 +246,11 @@ describe("registro de gastos", () => {
     const electricity = await categoryId("Electricidad");
     const inactive = await manager.request("/api/expenses/categories", {
       method: "POST",
-      body: { nombre: "Categoría apagada", grupo: "otros", comportamiento: "mixto" },
+      body: { nombre: "Categoría apagada", grupo: "otros", comportamiento: "variable" },
     });
     await manager.request(`/api/expenses/categories/${inactive.body.id}`, {
       method: "PUT",
-      body: { nombre: "Categoría apagada", grupo: "otros", comportamiento: "mixto", activa: false },
+      body: { nombre: "Categoría apagada", grupo: "otros", comportamiento: "variable", activa: false },
     });
     const before = await environment.db("dmmarket_expenses").count("* as total").first();
     const cases = [
@@ -890,7 +890,8 @@ describe("utilidad", () => {
     const body = summary.body;
     expect(body.periodo).toEqual({ desde: "2026-01-01", hasta: "2026-01-31" });
     expect(body.ventas).toEqual({ total: 300, costo: 154, utilidadBruta: 146 });
-    expect(body.gastos).toMatchObject({ total: 78, fijos: 40, variables: 15, mixtos: 23 });
+    expect(body.gastos).toMatchObject({ total: 78, fijos: 43, variables: 35 });
+    expect(body.gastos.mixtos).toBeUndefined();
     expect(body.gastos.grupos.map((group) => group.key)).toEqual([
       "personal",
       "local",
@@ -912,9 +913,9 @@ describe("utilidad", () => {
     expect(body.gastos.grupos.find((group) => group.key === "financieros").operativo).toBe(false);
     expect(body.indicadores.utilidadOperativa).toBe(71);
     expect(body.indicadores.utilidadNeta).toBe(68);
-    expect(body.indicadores.margenContribucion).toBe(131);
-    expect(body.indicadores.margenContribucionPct).toBeCloseTo(43.67, 2);
-    expect(body.indicadores.puntoEquilibrio).toBeCloseTo(91.6, 2);
+    expect(body.indicadores.margenContribucion).toBe(111);
+    expect(body.indicadores.margenContribucionPct).toBeCloseTo(37, 2);
+    expect(body.indicadores.puntoEquilibrio).toBeCloseTo(116.22, 2);
     expect(body.indicadores.gastosSobreVentasPct).toBe(26);
     expect(body.anterior).toMatchObject({
       desde: "2025-12-01",

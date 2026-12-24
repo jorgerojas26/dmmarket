@@ -8,9 +8,8 @@ import Form from 'react-bootstrap/Form';
 import Spinner from 'react-bootstrap/Spinner';
 
 const BEHAVIOR_HELP = {
-    fijo: 'Se paga igual cada mes, aunque vendas más o menos (alquiler, sueldos).',
-    variable: 'Cambia con el nivel de ventas o actividad (comisiones, combustible, fletes).',
-    mixto: 'Tiene una parte fija y otra que varía (electricidad, mantenimiento).',
+    fijo: 'Se paga igual cada mes, aunque vendas más o menos (alquiler, sueldos, internet).',
+    variable: 'Cambia con el nivel de ventas o actividad (comisiones, combustible, fletes, electricidad).',
 };
 
 export default function CategoryModal({ category, catalog, onClose, onSaved }) {

@@ -226,6 +226,7 @@ async function startEnvironment({
     await backend("./migrations/20261217_add_expenses_permissions").up(db);
     await backend("./migrations/20261218_add_expenses_recurrence_generated").up(db);
     await backend("./migrations/20261219_add_expenses_recurrence_iva_and_annulment").up(db);
+    await backend("./migrations/20261220_remove_mixed_behavior").up(db);
     environment.db = db;
     environment.configuration = configuration;
     environment.mfa = createMfa(configuration.AUTH_MFA_KEY);

@@ -110,10 +110,6 @@
     border-color: #f59e0b;
     color: #fbbf24;
 }
-.exp-badge-mixed {
-    border-color: #6b7280;
-    color: #adb5bd;
-}
 .exp-badges {
     display: inline-flex;
     gap: 0.35rem;

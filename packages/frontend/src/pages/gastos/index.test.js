@@ -57,10 +57,9 @@ const GROUPS = [
 const BEHAVIORS = [
     { key: 'fijo', nombre: 'Fijo' },
     { key: 'variable', nombre: 'Variable' },
-    { key: 'mixto', nombre: 'Mixto' },
 ];
 const CATEGORIES = [
-    { id: 7, nombre: 'Electricidad', grupo: 'local', comportamiento: 'mixto', activa: true },
+    { id: 7, nombre: 'Electricidad', grupo: 'local', comportamiento: 'variable', activa: true },
     { id: 8, nombre: 'Alquiler', grupo: 'local', comportamiento: 'fijo', activa: true },
     { id: 3, nombre: 'Sueldos y salarios', grupo: 'personal', comportamiento: 'fijo', activa: true },
 ];
@@ -72,7 +71,6 @@ const SUMMARY = {
         total: 78,
         fijos: 40,
         variables: 15,
-        mixtos: 23,
         grupos: [
             {
                 key: 'personal',

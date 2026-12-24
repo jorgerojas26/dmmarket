@@ -11,8 +11,8 @@ export const shortMonth = (mes) =>
 export const amountLabel = (value, moneda = 'USD') =>
     `${moneda === 'BsS' ? 'Bs ' : '$'}${Number(value ?? 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const behaviorLabel = (key) => ({ fijo: 'Fijo', variable: 'Variable', mixto: 'Mixto' })[key] || key;
+export const behaviorLabel = (key) => ({ fijo: 'Fijo', variable: 'Variable' })[key] || key;
 
-export const behaviorTone = (key) => ({ fijo: 'fixed', variable: 'variable', mixto: 'mixed' })[key] || 'mixed';
+export const behaviorTone = (key) => ({ fijo: 'fixed', variable: 'variable' })[key] || 'variable';
 
 export const groupNames = (grupos = []) => Object.fromEntries(grupos.map((group) => [group.key, group.nombre]));

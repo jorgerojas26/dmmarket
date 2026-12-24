@@ -32,13 +32,13 @@ const kpiHelp = {
     },
     gastos: {
         que: 'Todo lo que gastaste en el período, sin contar los gastos anulados.',
-        leer: 'Incluye gastos fijos, variables y mixtos, por el total del comprobante.',
+        leer: 'Incluye gastos fijos y variables, por el total del comprobante.',
         servir: 'Medir cuánto cuesta operar el negocio.',
         accion: 'Compáralo con la utilidad neta: si los gastos crecen más rápido que las ventas, el margen cae.',
     },
     fijos: {
         que: 'Gastos que se pagan igual aunque vendas más o menos (alquiler, sueldos).',
-        leer: 'Se calculan por el comportamiento de la categoría: fijo, variable o mixto.',
+        leer: 'Se calculan por el comportamiento de la categoría: fijo o variable.',
         servir: 'Saber cuánto cuesta mantener la estructura abierta.',
         accion: 'Revísalos primero: son los que más pesan cuando las ventas bajan.',
     },
