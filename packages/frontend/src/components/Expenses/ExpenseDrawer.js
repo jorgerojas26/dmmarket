@@ -335,9 +335,6 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                     </button>
                 </div>
             )}
-            {canRepeat && recurring && (
-                <p className="exp-mode-hint">Se guarda la recurrente y se registra este gasto.</p>
-            )}
             {error && (
                 <Alert variant="danger" role="alert" tabIndex={-1} ref={errorElement} className="exp-form-error">
                     {error}
@@ -615,15 +612,22 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                 aria-hidden={discard ? 'true' : undefined}
             >
                 <Offcanvas.Header closeButton={!busy && !vendorBusy} closeLabel="Cerrar gasto">
-                    <Offcanvas.Title id="exp-expense-title" ref={title} tabIndex={-1}>
-                        {annulled
-                            ? 'Gasto anulado'
-                            : editing
-                              ? 'Editar gasto'
-                              : recurring
-                                ? 'Nueva recurrente'
-                                : 'Registrar gasto'}
-                    </Offcanvas.Title>
+                    <div className="exp-drawer-heading">
+                        <Offcanvas.Title id="exp-expense-title" ref={title} tabIndex={-1}>
+                            {annulled
+                                ? 'Gasto anulado'
+                                : editing
+                                  ? 'Editar gasto'
+                                  : recurring
+                                    ? 'Nueva recurrente'
+                                    : 'Registrar gasto'}
+                        </Offcanvas.Title>
+                        {canRepeat && recurring && (
+                            <span className="exp-drawer-subtitle">
+                                Se guarda la recurrente y se registra este gasto.
+                            </span>
+                        )}
+                    </div>
                 </Offcanvas.Header>
                 <Offcanvas.Body>
                     {annulledView}
