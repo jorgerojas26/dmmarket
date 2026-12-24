@@ -330,3 +330,37 @@ test('una ocurrencia con fecha futura se marca como programada y se edita conser
         ),
     );
 });
+
+test('el botón Recurrentes muestra el conteo de activas y abre el modal', () => {
+    useExpenseRecurrences.mockReturnValue({
+        data: {
+            data: [
+                {
+                    id: 5,
+                    nombre: 'Nómina mensual',
+                    proveedor: null,
+                    descripcion: null,
+                    moneda: 'USD',
+                    diaDelMes: 28,
+                    desde: '2026-01-01',
+                    hasta: null,
+                    activa: true,
+                    lineas: [
+                        { idCategoria: 3, categoria: 'Sueldos y salarios', comportamiento: 'fijo', montoBase: 1000 },
+                    ],
+                },
+            ],
+        },
+        error: undefined,
+        mutate: jest.fn(),
+    });
+    renderPage('gastos');
+    const manage = screen.getByRole('button', { name: 'Administrar recurrentes' });
+    expect(manage).toHaveTextContent('Recurrentes');
+    expect(manage).toHaveTextContent('1');
+    userEvent.click(manage);
+    expect(screen.getByText('Gastos recurrentes', { selector: '#exp-manager-title' })).toBeInTheDocument();
+    expect(screen.getByText('Nómina mensual')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+});

@@ -21,6 +21,25 @@ import { formatCurrency } from 'utils/format';
 
 const PAGE_SIZE = 20;
 
+const RepeatIcon = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="17 1 21 5 17 9" />
+        <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+        <polyline points="7 23 3 19 7 15" />
+        <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+    </svg>
+);
+
 const stateOptions = [
     { value: 'vigente', label: 'Vigentes' },
     { value: 'anulado', label: 'Anulados' },
@@ -77,6 +96,7 @@ export default function ExpensesView({ range, onRangeChange }) {
     );
 
     const hasFilters = Boolean(categoryId || vendorId || estado !== 'vigente' || search);
+    const activeRecurrences = (recurrences?.data || []).filter((row) => row.activa).length;
 
     const openCreate = () => setDrawer({ kind: 'expense', key: `new-${Date.now()}`, expense: null });
     const openEdit = (expense) => setDrawer({ kind: 'expense', key: `edit-${expense.id}-${Date.now()}`, expense });
@@ -250,8 +270,19 @@ export default function ExpensesView({ range, onRangeChange }) {
                     />
                 </div>
                 {canReadRecurring && (
-                    <Button variant="link" size="sm" className="exp-manage-link" onClick={() => setManagerOpen(true)}>
-                        Administrar recurrentes
+                    <Button
+                        type="button"
+                        variant="outline-secondary"
+                        className="exp-recurring-button"
+                        title="Administrar recurrentes"
+                        aria-label="Administrar recurrentes"
+                        onClick={() => setManagerOpen(true)}
+                    >
+                        <RepeatIcon />
+                        <span>Recurrentes</span>
+                        {recurrences && activeRecurrences > 0 && (
+                            <span className="exp-recurring-count">{activeRecurrences}</span>
+                        )}
                     </Button>
                 )}
             </div>
