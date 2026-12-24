@@ -1,5 +1,6 @@
 import {
     fetchExpenseCategories,
+    fetchExpenseRate,
     fetchExpenseRecurrences,
     fetchExpenseSummary,
     fetchExpenses,
@@ -20,6 +21,10 @@ export function useExpenses(filters) {
 
 export function useExpenseCategories(enabled = true) {
     return useSWR(enabled ? 'expense-categories' : null, fetchExpenseCategories);
+}
+
+export function useExpenseRateByDate(fecha, enabled = true) {
+    return useSWR(enabled && fecha ? ['expense-rate', fecha] : null, () => fetchExpenseRate(fecha));
 }
 
 export function useExpenseVendors(enabled = true) {

@@ -36,6 +36,7 @@ export const annulExpense = (id, motivo) => request(`/${encodeURIComponent(id)}/
 export const fetchExpenseCategories = () => request('/categories');
 export const createExpenseCategory = (body) => request('/categories', json('POST', body));
 export const updateExpenseCategory = (id, body) => request(`/categories/${encodeURIComponent(id)}`, json('PUT', body));
+export const fetchExpenseRate = (date) => request(`/rate?${params({ date })}`);
 export const fetchExpenseVendors = () => request('/vendors');
 export const createExpenseVendor = (nombre) => request('/vendors', json('POST', { nombre }));
 export const fetchExpenseRecurrences = () => request('/recurrences');

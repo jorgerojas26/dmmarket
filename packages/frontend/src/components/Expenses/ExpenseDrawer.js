@@ -2,8 +2,7 @@ import { createExpense, createExpenseVendor, updateExpense } from 'api/expenses'
 import { useAuth } from 'auth/context';
 import { modalManager } from 'components/Modal';
 import { CurrencyRateContext } from 'context/currency_rate';
-import { useBcvRateByDate } from 'hooks/useBcvRates';
-import { useExpenseCategories, useExpenseVendors } from 'hooks/useExpenses';
+import { useExpenseCategories, useExpenseRateByDate, useExpenseVendors } from 'hooks/useExpenses';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
@@ -46,18 +45,25 @@ const buildInitial = (expense) => {
     };
 };
 
-export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDuplicate, onEditRecurrence = null }) {
+export default function ExpenseDrawer({
+    expense = null,
+    canManage = true,
+    onClose,
+    onSaved,
+    onDuplicate,
+    onEditRecurrence = null,
+}) {
     const { canManageRecurring } = useExpensesAccess();
     const editing = Boolean(expense?.id);
     const annulled = expense?.estado === 'anulado';
-    const canRepeat = !editing && canManageRecurring;
+    const canRepeat = !editing && canManageRecurring && canManage;
     const [mode, setMode] = useState('gasto');
     const recurring = mode === 'recurrente' && canRepeat;
     const [nombre, setNombre] = useState('');
     const [diaDelMes, setDiaDelMes] = useState('');
     const [hasta, setHasta] = useState('');
     const initial = useMemo(() => buildInitial(expense), [expense]);
-    const { can, runPrivileged } = useAuth();
+    const { runPrivileged } = useAuth();
     const refRate = useContext(CurrencyRateContext)?.currencyRate?.Cambio;
     const selectStyles = useExpenseSelectStyles();
     const { data: catalog, error: catalogError, mutate: reloadCatalog } = useExpenseCategories();
@@ -83,7 +89,7 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
     const safeChoice = useRef(null);
     const discardChoice = useRef(null);
 
-    const { data: bcv } = useBcvRateByDate(fecha, moneda === 'BsS' && !annulled && can('rates.read'));
+    const { data: bcv } = useExpenseRateByDate(fecha, moneda === 'BsS' && !annulled && canManage);
     const bcvRate = bcv && Number(bcv.tasa) > 0 ? Number(bcv.tasa) : null;
     const ref = fecha === today() && Number(refRate) > 0 ? Number(refRate) : null;
     const suggestedRate = bcvRate || ref;
@@ -252,31 +258,8 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
         }
     };
 
-    const annulledView = annulled ? (
-        <div className="exp-annulled">
-            <div className="exp-annulled-banner" role="status">
-                <span className="exp-annulled-icon" aria-hidden="true">
-                    <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    >
-                        <circle cx="12" cy="12" r="9" />
-                        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
-                    </svg>
-                </span>
-                <div className="exp-annulled-body">
-                    <span className="exp-annulled-label">Motivo de anulación</span>
-                    <p className="exp-annulled-reason">{expense.motivoAnulacion || 'Sin motivo registrado'}</p>
-                    <span className="exp-annulled-note">No cuenta en la utilidad ni en los totales del período.</span>
-                </div>
-            </div>
+    const details = expense ? (
+        <>
             <dl className="exp-detail-list">
                 <div>
                     <dt>Fecha</dt>
@@ -308,8 +291,67 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                     </li>
                 ))}
             </ul>
+        </>
+    ) : null;
+
+    const recurrenceSummary = expense?.recurrencia ? (
+        <div className="exp-recurrence-box">
+            <div className="exp-recurrence-info">
+                <span className="exp-section-label">Recurrente</span>
+                <strong>{expense.recurrencia.nombre}</strong>
+                <small>
+                    Se repite el día {expense.recurrencia.diaDelMes} · desde {dateLabel(expense.recurrencia.desde)}
+                    {expense.recurrencia.hasta ? ` · hasta ${dateLabel(expense.recurrencia.hasta)}` : ''}
+                    {expense.recurrencia.activa ? '' : ' · pausada'}
+                </small>
+            </div>
         </div>
     ) : null;
+
+    const annulledView = annulled ? (
+        <div className="exp-annulled">
+            <div className="exp-annulled-banner" role="status">
+                <span className="exp-annulled-icon" aria-hidden="true">
+                    <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <circle cx="12" cy="12" r="9" />
+                        <line x1="5.6" y1="5.6" x2="18.4" y2="18.4" />
+                    </svg>
+                </span>
+                <div className="exp-annulled-body">
+                    <span className="exp-annulled-label">Motivo de anulación</span>
+                    <p className="exp-annulled-reason">{expense.motivoAnulacion || 'Sin motivo registrado'}</p>
+                    <span className="exp-annulled-note">No cuenta en la utilidad ni en los totales del período.</span>
+                    {(expense.anuladoPor || expense.fechaAnulacion) && (
+                        <span className="exp-annulled-meta">
+                            {expense.anuladoPor?.usuario ? `Anulado por ${expense.anuladoPor.usuario}` : 'Anulado'}
+                            {expense.fechaAnulacion
+                                ? ` · ${dateLabel(String(expense.fechaAnulacion).slice(0, 10))}`
+                                : ''}
+                        </span>
+                    )}
+                </div>
+            </div>
+            {details}
+        </div>
+    ) : null;
+
+    const detailView =
+        expense && !annulled && !canManage ? (
+            <div className="exp-detail-view">
+                {details}
+                {recurrenceSummary}
+            </div>
+        ) : null;
 
     const ivaToggle = !showIva ? (
         <Button
@@ -328,282 +370,283 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
 
     const rateHint = bcvRate ? `BCV · ${dateLabel(fecha)}` : ref ? 'REF · hoy' : 'Indica la tasa aplicada';
 
-    const form = !annulled ? (
-        <>
-            {canRepeat && (
-                <div className="report-tab-nav exp-mode-tabs" role="tablist" aria-label="Tipo de gasto">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={!recurring}
-                        className={`report-tab-button${!recurring ? ' active' : ''}`}
-                        disabled={busy}
-                        onClick={() => changeMode('gasto')}
-                    >
-                        Gasto único
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={recurring}
-                        className={`report-tab-button${recurring ? ' active' : ''}`}
-                        disabled={busy}
-                        onClick={() => changeMode('recurrente')}
-                    >
-                        Se repite cada mes
-                    </button>
-                </div>
-            )}
-            {error && (
-                <Alert variant="danger" role="alert" tabIndex={-1} ref={errorElement} className="exp-form-error">
-                    {error}
-                </Alert>
-            )}
-            {catalogError && (
-                <Alert variant="danger" role="alert">
-                    No se pudieron cargar las categorías.
-                    <Button variant="link" onClick={() => reloadCatalog()}>
-                        Reintentar
-                    </Button>
-                </Alert>
-            )}
-            {!catalog && !catalogError && (
-                <div className="exp-loading" role="status">
-                    <Spinner animation="border" size="sm" /> Cargando categorías…
-                </div>
-            )}
-            {catalog && (
-                <Form
-                    className="exp-form"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        submit();
-                    }}
-                >
-                    {recurring && (
-                        <Form.Group controlId="exp-expense-template-name">
-                            <Form.Label>Nombre</Form.Label>
-                            <Form.Control
-                                maxLength={80}
-                                required
-                                value={nombre}
-                                placeholder="Ej.: Alquiler del local"
-                                onChange={(event) => {
-                                    setNombre(event.target.value);
-                                    touch();
-                                }}
-                            />
-                        </Form.Group>
-                    )}
-                    <div className="exp-form-grid exp-form-grid-top">
-                        <Form.Group controlId="exp-expense-date">
-                            <Form.Label>Fecha</Form.Label>
-                            <Form.Control
-                                type="date"
-                                required
-                                max={editing && expense?.fecha > today() ? expense.fecha : today()}
-                                value={fecha}
-                                onChange={(event) => {
-                                    setFecha(event.target.value);
-                                    touch();
-                                }}
-                            />
-                        </Form.Group>
-                        <Form.Group controlId="exp-expense-currency">
-                            <Form.Label>Moneda</Form.Label>
-                            <fieldset className="exp-currency-toggle" aria-label="Moneda del gasto">
-                                {[
-                                    { key: 'USD', label: 'USD' },
-                                    { key: 'BsS', label: 'Bs' },
-                                ].map((option) => (
-                                    <Button
-                                        key={option.key}
-                                        type="button"
-                                        size="sm"
-                                        variant={moneda === option.key ? 'primary' : 'outline-secondary'}
-                                        aria-pressed={moneda === option.key}
-                                        disabled={busy}
-                                        onClick={() => changeCurrency(option.key)}
-                                    >
-                                        {option.label}
-                                    </Button>
-                                ))}
-                            </fieldset>
-                        </Form.Group>
+    const form =
+        !annulled && canManage ? (
+            <>
+                {canRepeat && (
+                    <div className="report-tab-nav exp-mode-tabs" role="tablist" aria-label="Tipo de gasto">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={!recurring}
+                            className={`report-tab-button${!recurring ? ' active' : ''}`}
+                            disabled={busy}
+                            onClick={() => changeMode('gasto')}
+                        >
+                            Gasto único
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={recurring}
+                            className={`report-tab-button${recurring ? ' active' : ''}`}
+                            disabled={busy}
+                            onClick={() => changeMode('recurrente')}
+                        >
+                            Se repite cada mes
+                        </button>
                     </div>
-                    {moneda === 'BsS' && (
-                        <Form.Group controlId="exp-expense-rate">
-                            <Form.Label>Tasa Bs/USD</Form.Label>
-                            <Form.Control
-                                type="number"
-                                inputMode="decimal"
-                                required
-                                min="0.000001"
-                                step="0.000001"
-                                value={tasaText}
-                                placeholder="0,00"
-                                onChange={(event) => {
-                                    setTasaText(event.target.value);
-                                    setManualRate(true);
-                                    touch();
-                                }}
-                            />
-                            <Form.Text className="exp-hint">{rateHint}</Form.Text>
-                        </Form.Group>
-                    )}
-                    {recurring && (
-                        <div className="exp-form-grid">
-                            <Form.Group controlId="exp-expense-template-day">
-                                <Form.Label>Se repite el día</Form.Label>
+                )}
+                {error && (
+                    <Alert variant="danger" role="alert" tabIndex={-1} ref={errorElement} className="exp-form-error">
+                        {error}
+                    </Alert>
+                )}
+                {catalogError && (
+                    <Alert variant="danger" role="alert">
+                        No se pudieron cargar las categorías.
+                        <Button variant="link" onClick={() => reloadCatalog()}>
+                            Reintentar
+                        </Button>
+                    </Alert>
+                )}
+                {!catalog && !catalogError && (
+                    <div className="exp-loading" role="status">
+                        <Spinner animation="border" size="sm" /> Cargando categorías…
+                    </div>
+                )}
+                {catalog && (
+                    <Form
+                        className="exp-form"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            submit();
+                        }}
+                    >
+                        {recurring && (
+                            <Form.Group controlId="exp-expense-template-name">
+                                <Form.Label>Nombre</Form.Label>
                                 <Form.Control
-                                    type="number"
-                                    inputMode="numeric"
+                                    maxLength={80}
                                     required
-                                    min="1"
-                                    max="31"
-                                    value={diaDelMes}
+                                    value={nombre}
+                                    placeholder="Ej.: Alquiler del local"
                                     onChange={(event) => {
-                                        setDiaDelMes(event.target.value);
+                                        setNombre(event.target.value);
                                         touch();
                                     }}
                                 />
                             </Form.Group>
-                            <Form.Group controlId="exp-expense-template-until">
-                                <Form.Label>Hasta</Form.Label>
+                        )}
+                        <div className="exp-form-grid exp-form-grid-top">
+                            <Form.Group controlId="exp-expense-date">
+                                <Form.Label>Fecha</Form.Label>
                                 <Form.Control
                                     type="date"
-                                    min={`${fecha.slice(0, 7)}-01`}
-                                    value={hasta}
+                                    required
+                                    max={editing && expense?.fecha > today() ? expense.fecha : today()}
+                                    value={fecha}
                                     onChange={(event) => {
-                                        setHasta(event.target.value);
+                                        setFecha(event.target.value);
                                         touch();
                                     }}
                                 />
+                            </Form.Group>
+                            <Form.Group controlId="exp-expense-currency">
+                                <Form.Label>Moneda</Form.Label>
+                                <fieldset className="exp-currency-toggle" aria-label="Moneda del gasto">
+                                    {[
+                                        { key: 'USD', label: 'USD' },
+                                        { key: 'BsS', label: 'Bs' },
+                                    ].map((option) => (
+                                        <Button
+                                            key={option.key}
+                                            type="button"
+                                            size="sm"
+                                            variant={moneda === option.key ? 'primary' : 'outline-secondary'}
+                                            aria-pressed={moneda === option.key}
+                                            disabled={busy}
+                                            onClick={() => changeCurrency(option.key)}
+                                        >
+                                            {option.label}
+                                        </Button>
+                                    ))}
+                                </fieldset>
                             </Form.Group>
                         </div>
-                    )}
-                    <Form.Group controlId="exp-expense-vendor">
-                        <Form.Label>Proveedor</Form.Label>
-                        <CreatableSelect
-                            inputId="exp-expense-vendor"
-                            aria-label="Proveedor"
-                            isClearable
-                            isDisabled={busy || vendorBusy}
-                            isLoading={vendorBusy}
-                            options={vendorOptions}
-                            value={vendorValue}
-                            onChange={changeVendor}
-                            onCreateOption={createVendor}
-                            placeholder="Selecciona o crea un proveedor"
-                            formatCreateLabel={(input) => `Crear «${input.trim()}»`}
-                            isValidNewOption={(input) => input.trim().length > 0 && input.trim().length <= 120}
-                            styles={selectStyles}
-                            classNamePrefix="search-select"
-                            menuPortalTarget={document.body}
-                            menuPlacement="auto"
-                        />
-                    </Form.Group>
-                    <Form.Group controlId="exp-expense-description">
-                        <Form.Label>Descripción</Form.Label>
-                        <Form.Control
-                            maxLength={255}
-                            value={descripcion}
-                            placeholder="Ej.: Alquiler de diciembre"
-                            onChange={(event) => {
-                                setDescripcion(event.target.value);
-                                touch();
-                            }}
-                        />
-                    </Form.Group>
-                    <div className="exp-section">
-                        <span className="exp-section-label">Detalle del gasto</span>
-                        <ExpenseLinesField
-                            lines={lines}
-                            onChange={(next) => {
-                                setLines(next);
-                                touch();
-                            }}
-                            categories={categories}
-                            groups={groups}
-                            extraAction={ivaToggle}
-                        />
-                    </div>
-                    {showIva && (
-                        <div className="exp-iva">
-                            <Form.Group controlId="exp-expense-iva">
-                                <Form.Label>IVA incluido en el total</Form.Label>
+                        {moneda === 'BsS' && (
+                            <Form.Group controlId="exp-expense-rate">
+                                <Form.Label>Tasa Bs/USD</Form.Label>
                                 <Form.Control
-                                    type="text"
+                                    type="number"
                                     inputMode="decimal"
+                                    required
+                                    min="0.000001"
+                                    step="0.000001"
+                                    value={tasaText}
                                     placeholder="0,00"
-                                    value={ivaText}
                                     onChange={(event) => {
-                                        setIvaText(formatAmountInput(event.target.value));
+                                        setTasaText(event.target.value);
+                                        setManualRate(true);
                                         touch();
                                     }}
                                 />
-                                <Form.Text className="exp-hint">
-                                    Solo informativo: la utilidad usa el total del gasto.
-                                </Form.Text>
+                                <Form.Text className="exp-hint">{rateHint}</Form.Text>
                             </Form.Group>
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                className="exp-iva-remove"
-                                onClick={() => {
-                                    setShowIva(false);
-                                    setIvaText('');
+                        )}
+                        {recurring && (
+                            <div className="exp-form-grid">
+                                <Form.Group controlId="exp-expense-template-day">
+                                    <Form.Label>Se repite el día</Form.Label>
+                                    <Form.Control
+                                        type="number"
+                                        inputMode="numeric"
+                                        required
+                                        min="1"
+                                        max="31"
+                                        value={diaDelMes}
+                                        onChange={(event) => {
+                                            setDiaDelMes(event.target.value);
+                                            touch();
+                                        }}
+                                    />
+                                </Form.Group>
+                                <Form.Group controlId="exp-expense-template-until">
+                                    <Form.Label>Hasta</Form.Label>
+                                    <Form.Control
+                                        type="date"
+                                        min={`${fecha.slice(0, 7)}-01`}
+                                        value={hasta}
+                                        onChange={(event) => {
+                                            setHasta(event.target.value);
+                                            touch();
+                                        }}
+                                    />
+                                </Form.Group>
+                            </div>
+                        )}
+                        <Form.Group controlId="exp-expense-vendor">
+                            <Form.Label>Proveedor</Form.Label>
+                            <CreatableSelect
+                                inputId="exp-expense-vendor"
+                                aria-label="Proveedor"
+                                isClearable
+                                isDisabled={busy || vendorBusy}
+                                isLoading={vendorBusy}
+                                options={vendorOptions}
+                                value={vendorValue}
+                                onChange={changeVendor}
+                                onCreateOption={createVendor}
+                                placeholder="Selecciona o crea un proveedor"
+                                formatCreateLabel={(input) => `Crear «${input.trim()}»`}
+                                isValidNewOption={(input) => input.trim().length > 0 && input.trim().length <= 120}
+                                styles={selectStyles}
+                                classNamePrefix="search-select"
+                                menuPortalTarget={document.body}
+                                menuPlacement="auto"
+                            />
+                        </Form.Group>
+                        <Form.Group controlId="exp-expense-description">
+                            <Form.Label>Descripción</Form.Label>
+                            <Form.Control
+                                maxLength={255}
+                                value={descripcion}
+                                placeholder="Ej.: Alquiler de diciembre"
+                                onChange={(event) => {
+                                    setDescripcion(event.target.value);
                                     touch();
                                 }}
-                            >
-                                Quitar
-                            </Button>
+                            />
+                        </Form.Group>
+                        <div className="exp-section">
+                            <span className="exp-section-label">Detalle del gasto</span>
+                            <ExpenseLinesField
+                                lines={lines}
+                                onChange={(next) => {
+                                    setLines(next);
+                                    touch();
+                                }}
+                                categories={categories}
+                                groups={groups}
+                                extraAction={ivaToggle}
+                            />
                         </div>
-                    )}
-                    <div className="exp-total" aria-live="polite">
-                        <span className="exp-total-label">
-                            Total
-                            {moneda === 'BsS' && totalUsd != null && (
-                                <small>
-                                    {amountLabel(total, 'BsS')} ÷{' '}
-                                    {Number(tasaText).toLocaleString('es-VE', { maximumFractionDigits: 4 })}
-                                </small>
-                            )}
-                        </span>
-                        <strong>{formatCurrency(totalUsd ?? 0)}</strong>
-                    </div>
-                    {editing && expense.recurrencia && (
-                        <div className="exp-recurrence-box">
-                            <div className="exp-recurrence-info">
-                                <span className="exp-section-label">Recurrente</span>
-                                <strong>{expense.recurrencia.nombre}</strong>
-                                <small>
-                                    Se repite el día {expense.recurrencia.diaDelMes} · desde{' '}
-                                    {dateLabel(expense.recurrencia.desde)}
-                                    {expense.recurrencia.hasta
-                                        ? ` · hasta ${dateLabel(expense.recurrencia.hasta)}`
-                                        : ''}
-                                    {expense.recurrencia.activa ? '' : ' · pausada'}
-                                </small>
-                            </div>
-                            {onEditRecurrence && (
+                        {showIva && (
+                            <div className="exp-iva">
+                                <Form.Group controlId="exp-expense-iva">
+                                    <Form.Label>IVA incluido en el total</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0,00"
+                                        value={ivaText}
+                                        onChange={(event) => {
+                                            setIvaText(formatAmountInput(event.target.value));
+                                            touch();
+                                        }}
+                                    />
+                                    <Form.Text className="exp-hint">
+                                        Solo informativo: la utilidad usa el total del gasto.
+                                    </Form.Text>
+                                </Form.Group>
                                 <Button
                                     type="button"
+                                    variant="link"
                                     size="sm"
-                                    variant="outline-secondary"
-                                    disabled={busy}
-                                    onClick={() => onEditRecurrence(expense.recurrencia.id)}
+                                    className="exp-iva-remove"
+                                    onClick={() => {
+                                        setShowIva(false);
+                                        setIvaText('');
+                                        touch();
+                                    }}
                                 >
-                                    Editar recurrente
+                                    Quitar
                                 </Button>
-                            )}
+                            </div>
+                        )}
+                        <div className="exp-total" aria-live="polite">
+                            <span className="exp-total-label">
+                                Total
+                                {moneda === 'BsS' && totalUsd != null && (
+                                    <small>
+                                        {amountLabel(total, 'BsS')} ÷{' '}
+                                        {Number(tasaText).toLocaleString('es-VE', { maximumFractionDigits: 4 })}
+                                    </small>
+                                )}
+                            </span>
+                            <strong>{formatCurrency(totalUsd ?? 0)}</strong>
                         </div>
-                    )}
-                </Form>
-            )}
-        </>
-    ) : null;
+                        {editing && expense.recurrencia && (
+                            <div className="exp-recurrence-box">
+                                <div className="exp-recurrence-info">
+                                    <span className="exp-section-label">Recurrente</span>
+                                    <strong>{expense.recurrencia.nombre}</strong>
+                                    <small>
+                                        Se repite el día {expense.recurrencia.diaDelMes} · desde{' '}
+                                        {dateLabel(expense.recurrencia.desde)}
+                                        {expense.recurrencia.hasta
+                                            ? ` · hasta ${dateLabel(expense.recurrencia.hasta)}`
+                                            : ''}
+                                        {expense.recurrencia.activa ? '' : ' · pausada'}
+                                    </small>
+                                </div>
+                                {onEditRecurrence && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline-secondary"
+                                        disabled={busy}
+                                        onClick={() => onEditRecurrence(expense.recurrencia.id)}
+                                    >
+                                        Editar recurrente
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                    </Form>
+                )}
+            </>
+        ) : null;
 
     return (
         <Offcanvas
@@ -635,11 +678,13 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                         <Offcanvas.Title id="exp-expense-title" ref={title} tabIndex={-1}>
                             {annulled
                                 ? 'Gasto anulado'
-                                : editing
-                                  ? 'Editar gasto'
-                                  : recurring
-                                    ? 'Nueva recurrente'
-                                    : 'Registrar gasto'}
+                                : !canManage
+                                  ? 'Detalle del gasto'
+                                  : editing
+                                    ? 'Editar gasto'
+                                    : recurring
+                                      ? 'Nueva recurrente'
+                                      : 'Registrar gasto'}
                         </Offcanvas.Title>
                         {canRepeat && recurring && (
                             <span className="exp-drawer-subtitle">
@@ -650,6 +695,7 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                 </Offcanvas.Header>
                 <Offcanvas.Body>
                     {annulledView}
+                    {detailView}
                     {form}
                 </Offcanvas.Body>
                 <footer className="exp-drawer-footer">
@@ -658,11 +704,19 @@ export default function ExpenseDrawer({ expense = null, onClose, onSaved, onDupl
                             <Button variant="outline-secondary" onClick={requestClose}>
                                 Cerrar
                             </Button>
-                            {onDuplicate && (
+                            {onDuplicate && canManage && (
                                 <Button variant="primary" onClick={() => onDuplicate(expense)}>
                                     Duplicar
                                 </Button>
                             )}
+                        </div>
+                    ) : !canManage ? (
+                        <div className="exp-footer-actions">
+                            <div className="exp-footer-left">
+                                <Button variant="outline-secondary" onClick={requestClose}>
+                                    Cerrar
+                                </Button>
+                            </div>
                         </div>
                     ) : (
                         <div className="exp-footer-actions">

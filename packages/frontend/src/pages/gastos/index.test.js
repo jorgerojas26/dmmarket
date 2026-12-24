@@ -14,12 +14,15 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import GastosPage from './index';
 
+let mockDenied = [];
+function mockHas(capability) {
+    return !mockDenied.includes(capability);
+}
 jest.mock('auth/context', () => ({
-    useAuth: () => ({ has: () => true, can: () => true, runPrivileged: (work) => work() }),
+    useAuth: () => ({ has: mockHas, can: mockHas, runPrivileged: (work) => work() }),
 }));
 jest.mock('pages/configuracion/PreferencesRecovery', () => ({ DocumentPreferenceGate: ({ children }) => children }));
 jest.mock('components/Sidebar', () => () => null);
-jest.mock('hooks/useBcvRates', () => ({ useBcvRateByDate: () => ({ data: null }) }));
 jest.mock('@nivo/pie', () => ({ ResponsivePie: () => <div data-testid="pie" /> }));
 jest.mock('@nivo/bar', () => ({ ResponsiveBar: () => <div data-testid="bars" /> }));
 jest.mock('api/expenses', () => ({
@@ -35,6 +38,7 @@ jest.mock('hooks/useExpenses', () => ({
     useExpenseSummary: jest.fn(),
     useExpenses: jest.fn(),
     useExpenseCategories: jest.fn(),
+    useExpenseRateByDate: () => ({ data: null }),
     useExpenseVendors: jest.fn(),
     useExpenseRecurrences: jest.fn(),
     useRefreshExpenses: () => jest.fn(),
@@ -145,6 +149,7 @@ const renderPage = (view = 'utilidad') =>
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockDenied = [];
     useExpenseSummary.mockReturnValue({
         data: SUMMARY,
         error: undefined,
@@ -213,7 +218,13 @@ test('registra un gasto con líneas desde el drawer y valida antes de guardar', 
 });
 
 test('edita un gasto existente y lo anula con motivo', async () => {
-    annulExpense.mockResolvedValue({ ...EXPENSE, estado: 'anulado', motivoAnulacion: 'Se cargó dos veces' });
+    annulExpense.mockResolvedValue({
+        ...EXPENSE,
+        estado: 'anulado',
+        motivoAnulacion: 'Se cargó dos veces',
+        anuladoPor: { id: 'u-1', usuario: 'jorgerojas26' },
+        fechaAnulacion: '2026-12-23T21:00:00.000Z',
+    });
     renderPage('gastos');
     userEvent.click(screen.getByText('Alquiler de marzo'));
     expect(screen.getByText('Editar gasto', { selector: '#exp-expense-title' })).toBeInTheDocument();
@@ -231,6 +242,7 @@ test('edita un gasto existente y lo anula con motivo', async () => {
     expect(await screen.findByText('Motivo de anulación')).toBeInTheDocument();
     expect(screen.getByText('Se cargó dos veces')).toBeInTheDocument();
     expect(screen.getByText('No cuenta en la utilidad ni en los totales del período.')).toBeInTheDocument();
+    expect(screen.getByText(/Anulado por jorgerojas26 · 23 dic 2026/)).toBeInTheDocument();
 });
 
 test('la pestaña "Se repite cada mes" crea la recurrente y registra el gasto', async () => {
@@ -299,6 +311,7 @@ test('un gasto recurrente muestra sus propiedades y abre la recurrente', () => {
     userEvent.click(screen.getByRole('button', { name: 'Editar recurrente' }));
     expect(screen.getByText('Editar recurrente', { selector: '#exp-recurrence-title' })).toBeInTheDocument();
     expect(screen.getByLabelText('Nombre')).toHaveValue('Nómina mensual');
+    expect(screen.getByRole('button', { name: 'IVA incluido' })).toBeInTheDocument();
 });
 
 test('una ocurrencia con fecha futura se marca como programada y se edita conservando la fecha', async () => {
@@ -367,4 +380,17 @@ test('el botón Recurrentes muestra el conteo de activas y abre el modal', () =>
     expect(screen.getByText('Nómina mensual')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
+});
+
+test('un usuario de solo lectura ve el detalle del gasto sin acciones de edición', () => {
+    mockDenied = ['expenses.list.manage'];
+    renderPage('gastos');
+    expect(screen.queryByRole('button', { name: 'Registrar gasto' })).not.toBeInTheDocument();
+    userEvent.click(screen.getByText('Alquiler de marzo'));
+    expect(screen.getByText('Detalle del gasto', { selector: '#exp-expense-title' })).toBeInTheDocument();
+    expect(screen.getAllByText('Alquiler de marzo').length).toBeGreaterThan(1);
+    expect(screen.queryByRole('button', { name: 'Guardar cambios' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Duplicar' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
 });

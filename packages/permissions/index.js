@@ -139,7 +139,7 @@ const NAVIGATION = {
   sellers: ["dashboard", "directory"],
   providers: ["directory"],
   inventory: ["stock"],
-  expenses: ["summary", "list", "recurring", "categories"],
+  expenses: ["summary", "list", "categories"],
   settings: ["preferences", "currency", "rates", "backups", "updates", "cache"],
   access: ["users", "roles", "profile", "recovery"],
   audit: ["events"],

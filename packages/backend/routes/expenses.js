@@ -77,6 +77,18 @@ function createExpenseRoutes({ sessions, security }) {
     }),
   );
   router.get(
+    "/expenses/rate",
+    reply(async (req, res) => {
+      res.json(
+        await read(req, ({ transaction, access }) => {
+          if (!access.hasGlobal("expenses.list.read") && !access.hasGlobal("expenses.list.manage"))
+            controller.requirePermission(access, "expenses.list.read");
+          return controller.expenseRate(transaction, req.query);
+        }),
+      );
+    }),
+  );
+  router.get(
     "/expenses/:id",
     reply(async (req, res) => {
       noQuery(req);

@@ -13,7 +13,7 @@ import {
     useExpenseVendors,
     useRefreshExpenses,
 } from 'hooks/useExpenses';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Alert from 'react-bootstrap/Alert';
 import Button from 'react-bootstrap/Button';
 import Select from 'react-select';
@@ -97,15 +97,28 @@ export default function ExpensesView({ range, onRangeChange }) {
 
     const hasFilters = Boolean(categoryId || vendorId || estado !== 'vigente' || search);
     const activeRecurrences = (recurrences?.data || []).filter((row) => row.activa).length;
+    const totalPages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
 
-    const openCreate = () => setDrawer({ kind: 'expense', key: `new-${Date.now()}`, expense: null });
-    const openEdit = (expense) => setDrawer({ kind: 'expense', key: `edit-${expense.id}-${Date.now()}`, expense });
-    const openDuplicate = (expense) =>
+    useEffect(() => {
+        if (data && page > totalPages) setPage(totalPages);
+    }, [data, page, totalPages]);
+
+    const openCreate = () => {
+        setOpenError('');
+        setDrawer({ kind: 'expense', key: `new-${Date.now()}`, expense: null });
+    };
+    const openEdit = (expense) => {
+        setOpenError('');
+        setDrawer({ kind: 'expense', key: `edit-${expense.id}-${Date.now()}`, expense });
+    };
+    const openDuplicate = (expense) => {
+        setOpenError('');
         setDrawer({
             kind: 'expense',
             key: `dup-${expense.id}-${Date.now()}`,
             expense: { ...expense, id: null, recurrencia: null, estado: 'vigente', motivoAnulacion: null },
         });
+    };
     const openRecurrenceEditor = (recurrenceId) => {
         const template = (recurrences?.data || []).find((row) => row.id === recurrenceId);
         if (!template) {
@@ -350,7 +363,7 @@ export default function ExpensesView({ range, onRangeChange }) {
                     pagination={{
                         enabled: true,
                         page,
-                        totalPages: Math.ceil((data?.total || 0) / PAGE_SIZE),
+                        totalPages,
                         totalRows: data?.total || 0,
                         pageSize: PAGE_SIZE,
                         onPageChange: setPage,
@@ -361,8 +374,9 @@ export default function ExpensesView({ range, onRangeChange }) {
                 <ExpenseDrawer
                     key={drawer.key}
                     expense={drawer.expense}
+                    canManage={canManageExpenses}
                     onClose={() => setDrawer(null)}
-                    onDuplicate={openDuplicate}
+                    onDuplicate={canManageExpenses ? openDuplicate : null}
                     onEditRecurrence={canManageRecurring && canReadRecurring ? openRecurrenceEditor : null}
                     onSaved={(saved, { keepOpen }) => {
                         mutate();

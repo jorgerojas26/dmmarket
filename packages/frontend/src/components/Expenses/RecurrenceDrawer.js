@@ -9,7 +9,7 @@ import Form from 'react-bootstrap/Form';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 import Spinner from 'react-bootstrap/Spinner';
 import CreatableSelect from 'react-select/creatable';
-import { amountValue, formatAmountDisplay } from 'utils/format';
+import { amountValue, formatAmountDisplay, formatAmountInput } from 'utils/format';
 import ExpenseLinesField, { emptyLine, linesTotal, newLineKey } from './ExpenseLinesField';
 import { amountLabel, today } from './format';
 import { useExpenseSelectStyles } from './selectStyles';
@@ -26,6 +26,8 @@ const fromRecurrence = (recurrence) =>
               desde: recurrence.desde,
               hasta: recurrence.hasta || '',
               activa: recurrence.activa,
+              iva: recurrence.iva == null ? '' : formatAmountDisplay(String(recurrence.iva)),
+              showIva: recurrence.iva != null,
               lines: recurrence.lineas?.length
                   ? recurrence.lineas.map((line) => ({
                         key: newLineKey(),
@@ -43,6 +45,8 @@ const fromRecurrence = (recurrence) =>
               desde: today(),
               hasta: '',
               activa: true,
+              iva: '',
+              showIva: false,
               lines: [emptyLine()],
           };
 
@@ -61,6 +65,8 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
     const [hasta, setHasta] = useState(initial.hasta);
     const [activa, setActiva] = useState(initial.activa);
     const [lines, setLines] = useState(initial.lines);
+    const [ivaText, setIvaText] = useState(initial.iva);
+    const [showIva, setShowIva] = useState(initial.showIva);
     const [busy, setBusy] = useState(false);
     const { runPrivileged } = useAuth();
     const [vendorBusy, setVendorBusy] = useState(false);
@@ -143,6 +149,11 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
             seen.add(line.idCategoria);
             if (!(Number(amountValue(line.amountText)) > 0)) return 'Indica un monto mayor que cero en cada línea.';
         }
+        if (showIva && ivaText) {
+            const iva = Number(amountValue(ivaText));
+            if (!Number.isFinite(iva) || iva < 0) return 'Indica un IVA válido.';
+            if (iva >= total) return 'El IVA debe ser menor que el monto base.';
+        }
         return '';
     };
 
@@ -165,6 +176,7 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
             desde,
             hasta: hasta || null,
             activa,
+            iva: showIva && ivaText ? amountValue(ivaText) : null,
             lineas: lines.map((line) => ({ idCategoria: line.idCategoria, montoBase: amountValue(line.amountText) })),
         };
         try {
@@ -331,8 +343,57 @@ export default function RecurrenceDrawer({ recurrence = null, onClose, onSaved }
                                     }}
                                     categories={categories}
                                     groups={groups}
+                                    extraAction={
+                                        !showIva ? (
+                                            <Button
+                                                type="button"
+                                                variant="link"
+                                                size="sm"
+                                                className="exp-iva-toggle"
+                                                onClick={() => {
+                                                    setShowIva(true);
+                                                    touch();
+                                                }}
+                                            >
+                                                IVA incluido
+                                            </Button>
+                                        ) : null
+                                    }
                                 />
                             </div>
+                            {showIva && (
+                                <div className="exp-iva">
+                                    <Form.Group controlId="exp-recurrence-iva">
+                                        <Form.Label>IVA incluido en el monto base</Form.Label>
+                                        <Form.Control
+                                            type="text"
+                                            inputMode="decimal"
+                                            placeholder="0,00"
+                                            value={ivaText}
+                                            onChange={(event) => {
+                                                setIvaText(formatAmountInput(event.target.value));
+                                                touch();
+                                            }}
+                                        />
+                                        <Form.Text className="exp-hint">
+                                            Solo informativo: las ocurrencias generadas lo conservan.
+                                        </Form.Text>
+                                    </Form.Group>
+                                    <Button
+                                        type="button"
+                                        variant="link"
+                                        size="sm"
+                                        className="exp-iva-remove"
+                                        onClick={() => {
+                                            setShowIva(false);
+                                            setIvaText('');
+                                            touch();
+                                        }}
+                                    >
+                                        Quitar
+                                    </Button>
+                                </div>
+                            )}
                             <div className="exp-total">
                                 <span className="exp-total-label">Monto base</span>
                                 <strong>{amountLabel(total, moneda)}</strong>

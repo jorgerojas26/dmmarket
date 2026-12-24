@@ -71,10 +71,10 @@ const ICONS = {
     ),
 };
 
-const defaultRange = () => ({
-    from: DateTime.now().startOf('month').toISODate(),
-    to: DateTime.now().toISODate(),
-});
+const defaultRange = () => {
+    const now = DateTime.now().setZone('America/Caracas');
+    return { from: now.startOf('month').toISODate(), to: now.toISODate() };
+};
 
 const isoOr = (value, fallback) => (/^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : fallback);
 

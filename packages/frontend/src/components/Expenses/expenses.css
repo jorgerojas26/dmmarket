@@ -837,8 +837,21 @@ p.exp-hint {
     font-size: 0.78rem;
     line-height: 1.35;
 }
+.exp-annulled-meta {
+    color: #8b92a0;
+    font-size: 0.72rem;
+    line-height: 1.35;
+}
+.exp-detail-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
 .exp-detail-list {
     margin: 0 0 0.75rem;
+}
+.exp-detail-view .exp-detail-list {
+    margin-bottom: 0;
 }
 .exp-detail-list > div {
     display: flex;

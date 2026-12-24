@@ -94,6 +94,18 @@ describe("acceso y catálogos", () => {
     expect((await recursions.request("/api/expenses/recurrences")).status).toBe(200);
     expect((await recursions.request("/api/expenses?from=2026-03-01&to=2026-03-31")).status).toBe(403);
     expect((await recursions.request("/api/expenses/recurrences", { method: "POST", body: {} })).status).toBe(403);
+    const rate = await listings.request("/api/expenses/rate?date=2026-03-10");
+    expect(rate.status).toBe(200);
+    expect(rate.body).toMatchObject({ fecha: "2026-01-02", tasa: 201.1234 });
+    expect((await listings.request("/api/expenses/rate?date=2020-01-01")).body).toEqual({
+      fecha: "2026-01-01",
+      tasa: 200.1234,
+    });
+    expect((await environment.client().request("/api/expenses/rate?date=2026-03-10")).status).toBe(401);
+    expect((await recursions.request("/api/expenses/rate?date=2026-03-10")).status).toBe(403);
+    expect((await listings.request("/api/expenses/rate?date=2026-13-01")).status).toBe(400);
+    expect((await listings.request("/api/expenses/rate")).status).toBe(400);
+    expect((await listings.request("/api/expenses/rate?date=2026-03-10&extra=1")).status).toBe(400);
   });
 
   test("el catálogo siembra grupos, comportamientos y categorías editables", async () => {
@@ -262,6 +274,14 @@ describe("registro de gastos", () => {
         { fecha: "2026-03-10", idProveedor: 999999, monto: 10, lineas: [{ idCategoria: electricity, monto: 10 }] },
         "proveedor",
       ],
+      [
+        {
+          fecha: "2026-03-10",
+          monto: 100000000000000,
+          lineas: [{ idCategoria: electricity, monto: 100000000000000 }],
+        },
+        "monto enorme",
+      ],
     ];
     for (const [body, label] of cases) {
       if (label === null) continue;
@@ -287,6 +307,7 @@ describe("registro de gastos", () => {
       fecha: "2026-02-15",
       descripcion: "Póliza de instalaciones",
       monto: 90,
+      iva: 9,
       recurrencia: { nombre: "Seguro de instalaciones", diaDelMes: 15, hasta: null },
       lineas: [{ idCategoria: seguro, monto: 90 }],
     });
@@ -299,7 +320,7 @@ describe("registro de gastos", () => {
     });
     const templates = await recursions.request("/api/expenses/recurrences");
     const template = templates.body.data.find((row) => row.id === created.recurrencia.id);
-    expect(template).toMatchObject({ nombre: "Seguro de instalaciones", moneda: "USD", diaDelMes: 15 });
+    expect(template).toMatchObject({ nombre: "Seguro de instalaciones", moneda: "USD", diaDelMes: 15, iva: 9 });
     expect(template.lineas).toEqual([
       expect.objectContaining({ idCategoria: seguro, categoria: "Seguros", montoBase: 90 }),
     ]);
@@ -315,6 +336,7 @@ describe("registro de gastos", () => {
       monto: 90,
       tasa: 1,
       montoUsd: 90,
+      iva: 9,
       estado: "vigente",
       recurrencia: { id: created.recurrencia.id, nombre: "Seguro de instalaciones", diaDelMes: 15, activa: true },
     });
@@ -324,6 +346,17 @@ describe("registro de gastos", () => {
     expect(march.body.data[1]).toMatchObject({ fecha: "2026-03-15", montoUsd: 90 });
     const again = await manager.request(`/api/expenses?from=2026-03-01&to=2026-04-30&categoryId=${seguro}`);
     expect(again.body.data.map((row) => row.id)).toEqual(march.body.data.map((row) => row.id));
+    const oldStart = await manager.request("/api/expenses", {
+      method: "POST",
+      body: {
+        fecha: "2020-02-15",
+        moneda: "USD",
+        monto: 10,
+        recurrencia: { nombre: "Muy vieja", diaDelMes: 15 },
+        lineas: [{ idCategoria: seguro, monto: 10 }],
+      },
+    });
+    expect(oldStart.status).toBe(400);
     for (const [body, expected] of [
       [{ recurrencia: { diaDelMes: 15 } }, 400],
       [{ recurrencia: { nombre: "Sin día", diaDelMes: 0 } }, 400],
@@ -420,7 +453,12 @@ describe("registro de gastos", () => {
       body: { motivo: "Se cargó dos veces" },
     });
     expect(annulled.status).toBe(200);
-    expect(annulled.body).toMatchObject({ estado: "anulado", motivoAnulacion: "Se cargó dos veces" });
+    expect(annulled.body).toMatchObject({
+      estado: "anulado",
+      motivoAnulacion: "Se cargó dos veces",
+      anuladoPor: expect.objectContaining({ usuario: expect.any(String) }),
+      fechaAnulacion: expect.any(String),
+    });
     expect(
       (await manager.request(`/api/expenses/${created.id}/annul`, { method: "POST", body: { motivo: "x" } })).status,
     ).toBe(409);
@@ -438,6 +476,13 @@ describe("registro de gastos", () => {
     const events = await environment.db("dmmarket_auth_events").where({ action: "expenses.annulled" });
     expect(events).toHaveLength(1);
     expect(events[0].reason).toBe("Se cargó dos veces");
+    expect(JSON.parse(events[0].details)).toEqual({
+      expenseId: created.id,
+      fecha: "2026-03-16",
+      moneda: "USD",
+      montoUsd: 130,
+      idRecurrencia: null,
+    });
     expect((await listings.request("/api/expenses?from=2026-03-01&to=2026-03-31&sortBy=inventado")).status).toBe(400);
     expect((await listings.request("/api/expenses?from=2026-03-31&to=2026-03-01")).status).toBe(400);
   });
@@ -470,6 +515,21 @@ describe("recurrentes", () => {
         desde: "2026-03-01",
         hasta: "2026-02-01",
         lineas: [{ idCategoria: salaries, montoBase: 1 }],
+      },
+      {
+        nombre: "Muy vieja",
+        moneda: "USD",
+        diaDelMes: 1,
+        desde: "2020-01-01",
+        lineas: [{ idCategoria: salaries, montoBase: 1 }],
+      },
+      {
+        nombre: "Iva alto",
+        moneda: "USD",
+        diaDelMes: 1,
+        desde: "2026-03-01",
+        iva: 10,
+        lineas: [{ idCategoria: salaries, montoBase: 10 }],
       },
     ];
     for (const body of invalid) {
@@ -594,18 +654,31 @@ describe("recurrentes", () => {
         moneda: "USD",
         diaDelMes: 10,
         desde: `${older}-01`,
+        iva: 15,
         lineas: [{ idCategoria: fees, montoBase: 120 }],
       },
     });
     expect(changed.status).toBe(200);
+    expect(changed.body.iva).toBe(15);
+    const keptIva = await manager.request(`/api/expenses/recurrences/${template.id}`, {
+      method: "PUT",
+      body: {
+        nombre: "Honorarios de prueba",
+        moneda: "USD",
+        diaDelMes: 10,
+        desde: `${older}-01`,
+        lineas: [{ idCategoria: fees, montoBase: 120 }],
+      },
+    });
+    expect(keptIva.body.iva).toBe(15);
     const expanded = await manager.request(
       `/api/expenses?from=${older}-01&to=${isoDay(mes, daysIn(mes))}&categoryId=${fees}&estado=all`,
     );
     expect(expanded.body.total).toBe(6);
     const byMonth = new Map(expanded.body.data.map((row) => [row.fecha.slice(0, 7), row]));
-    expect(byMonth.get(older).montoUsd).toBe(120);
-    expect(byMonth.get(shiftMonth(older, 1)).montoUsd).toBe(120);
-    expect(byMonth.get(mes).montoUsd).toBe(100);
+    expect(byMonth.get(older)).toMatchObject({ montoUsd: 120, iva: 15 });
+    expect(byMonth.get(shiftMonth(older, 1))).toMatchObject({ montoUsd: 120, iva: 15 });
+    expect(byMonth.get(mes)).toMatchObject({ montoUsd: 100, iva: null });
     expect(byMonth.get(hace3)).toMatchObject({ estado: "anulado", montoUsd: 100 });
   });
 
@@ -706,6 +779,76 @@ describe("recurrentes", () => {
         montoUsd: 100,
       });
     }
+  });
+
+  test("edita ocurrencias de una recurrencia pausada y conserva el vínculo", async () => {
+    const supplies = await categoryId("Papelería y útiles");
+    const today = caracasToday();
+    const mes = today.slice(0, 7);
+    const hace2 = shiftMonth(mes, -2);
+    const template = await createTemplate({
+      nombre: "Papelería de prueba",
+      diaDelMes: 12,
+      desde: `${hace2}-01`,
+      lineas: [{ idCategoria: supplies, montoBase: 40 }],
+    });
+    const range = `from=${hace2}-01&to=${isoDay(mes, daysIn(mes))}&categoryId=${supplies}`;
+    const listed = await manager.request(`/api/expenses?${range}`);
+    expect(listed.body.total).toBe(3);
+    const occurrence = listed.body.data[0];
+    const oldest = listed.body.data.at(-1);
+    expect(occurrence.recurrencia.id).toBe(template.id);
+    const templateBody = (extra = {}) => ({
+      nombre: "Papelería de prueba",
+      moneda: "USD",
+      diaDelMes: 12,
+      desde: `${hace2}-01`,
+      lineas: [{ idCategoria: supplies, montoBase: 40 }],
+      ...extra,
+    });
+    const paused = await manager.request(`/api/expenses/recurrences/${template.id}`, {
+      method: "PUT",
+      body: templateBody({ activa: false }),
+    });
+    expect(paused.body.activa).toBe(false);
+    const editBody = (extra = {}) => ({
+      fecha: occurrence.fecha,
+      idProveedor: null,
+      descripcion: "Ajuste",
+      moneda: "USD",
+      monto: 55,
+      tasa: 1,
+      iva: null,
+      idRecurrencia: template.id,
+      lineas: [{ idCategoria: supplies, monto: 55 }],
+      ...extra,
+    });
+    const edited = await manager.request(`/api/expenses/${occurrence.id}`, { method: "PUT", body: editBody() });
+    expect(edited.status).toBe(200);
+    expect(edited.body.montoUsd).toBe(55);
+    expect(edited.body.recurrencia).toMatchObject({ id: template.id, activa: false });
+    const { idRecurrencia, ...withoutLink } = editBody({ monto: 60, lineas: [{ idCategoria: supplies, monto: 60 }] });
+    const kept = await manager.request(`/api/expenses/${occurrence.id}`, { method: "PUT", body: withoutLink });
+    expect(kept.status).toBe(200);
+    expect(kept.body.recurrencia).toMatchObject({ id: template.id });
+    expect(kept.body.montoUsd).toBe(60);
+    const moved = await manager.request(`/api/expenses/recurrences/${template.id}`, {
+      method: "PUT",
+      body: templateBody({ desde: `${shiftMonth(hace2, 1)}-01` }),
+    });
+    expect(moved.status).toBe(200);
+    const stillEditable = await manager.request(`/api/expenses/${oldest.id}`, {
+      method: "PUT",
+      body: editBody({ fecha: oldest.fecha, monto: 65, lineas: [{ idCategoria: supplies, monto: 65 }] }),
+    });
+    expect(stillEditable.status).toBe(200);
+    expect(stillEditable.body.montoUsd).toBe(65);
+    const unlinked = await manager.request(`/api/expenses/${occurrence.id}`, {
+      method: "PUT",
+      body: editBody({ idRecurrencia: null }),
+    });
+    expect(unlinked.status).toBe(400);
+    expect(unlinked.body.error.message).toMatch(/recurrencia/i);
   });
 });
 
@@ -808,5 +951,49 @@ describe("utilidad", () => {
     expect(withoutSales.body.ventas).toEqual({ total: 0, costo: 0, utilidadBruta: 0 });
     expect(withoutSales.body.indicadores.margenContribucionPct).toBeNull();
     expect(withoutSales.body.indicadores.puntoEquilibrio).toBeNull();
+  });
+});
+
+describe("tasas BCV", () => {
+  test("sin tasas no genera ocurrencias en Bs. y las crea cuando hay tasa", async () => {
+    const gas = await categoryId("Gas");
+    const today = caracasToday();
+    const mes = today.slice(0, 7);
+    const hace2 = shiftMonth(mes, -2);
+    const savedRates = await environment.db("bcv_tasas").select("*");
+    await environment.db("bcv_tasas").del();
+    try {
+      expect((await manager.request(`/api/expenses/rate?date=${isoDay(hace2, 10)}`)).body).toEqual({
+        fecha: null,
+        tasa: null,
+      });
+      const template = await createTemplate({
+        nombre: "Gas sin tasa",
+        diaDelMes: 10,
+        desde: `${hace2}-01`,
+        moneda: "BsS",
+        lineas: [{ idCategoria: gas, montoBase: 40224.68 }],
+      });
+      const range = `from=${hace2}-01&to=${isoDay(mes, daysIn(mes))}&categoryId=${gas}`;
+      const blocked = await manager.request(`/api/expenses?${range}`);
+      expect(blocked.status).toBe(200);
+      expect(blocked.body.total).toBe(0);
+      const stored = await environment.db("dmmarket_expense_recurrences").where("Id", template.id).first();
+      expect(stored.GeneradoHasta).toBeNull();
+      await environment.db("bcv_tasas").insert(savedRates);
+      const generated = await manager.request(`/api/expenses?${range}`);
+      expect(generated.body.total).toBe(3);
+      expect(generated.body.data[0]).toMatchObject({
+        moneda: "BsS",
+        monto: 40224.68,
+        tasa: 201.1234,
+        montoUsd: 200,
+      });
+      const after = await environment.db("dmmarket_expense_recurrences").where("Id", template.id).first();
+      expect(String(after.GeneradoHasta).slice(0, 7)).toBe(mes);
+    } finally {
+      const remaining = await environment.db("bcv_tasas").count("* as total").first();
+      if (!Number(remaining.total)) await environment.db("bcv_tasas").insert(savedRates);
+    }
   });
 });
